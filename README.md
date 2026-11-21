@@ -50,6 +50,61 @@
 ```bash
 npm install   # typescript + esbuild（仅开发用，产物零依赖）
 npm run typecheck
-npm run build # -> dist/decision-engine.js
-npm test      # node:test 针对 dist 产物
+npm run build # -> dist/decision-engine.js + dist/decision-ui.js + dist/od-tokens.css
+npm test      # node:test 针对 dist 产物（引擎 14 例 + 展示层 5 例）
 ```
+
+## 参数输入与结果展示组件（decision-ui.js）
+
+Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引擎，组件本身不做模拟。
+加载顺序：`od-tokens.css` → `decision-engine.js` → `decision-ui.js`。
+
+```html
+<link rel="stylesheet" href="od-tokens.css">
+<script src="decision-engine.js"></script>
+<script src="decision-ui.js"></script>
+
+<!-- 方式一：整块编排组件（双输入面板 + 双结果面板 + 对比区，自动重算） -->
+<od-simulator id="sim"></od-simulator>
+<script>
+  const sim = document.getElementById('sim');
+  sim.routes = [routeInputA, routeInputB];   // Props：初始参数（可选，默认虚构示例）
+  sim.defaults = [defaultA, defaultB];       // Props：「恢复默认参数」的目标（可选）
+  const { resultA, resultB, comparison } = sim.getResults(); // 取回真实计算结果
+</script>
+
+<!-- 方式二：单独使用，全部通过 Props 接收数据 -->
+<od-route-form id="form"></od-route-form>
+<od-route-result id="res"></od-route-result>
+<od-comparison id="cmp"></od-comparison>
+<script>
+  const form = document.getElementById('form');
+  form.value = routeInputA;        // Props：RouteInput
+  form.defaults = defaultA;        // Props：重置目标
+  form.title = '路线 A 参数';
+  form.addEventListener('od-change', (e) => {
+    const { value, validation } = e.detail;   // 每次输入即触发
+    if (validation.valid) {
+      document.getElementById('res').result = OneDecision.simulateRoute(value);
+    }
+  });
+  document.getElementById('res').result = OneDecision.simulateRoute(routeInputA); // Props：RouteResult
+  document.getElementById('cmp').comparison = OneDecision.compareRoutes(a, b);    // Props：ComparisonResult
+</script>
+```
+
+组件清单：
+
+| 元素 | Props | 说明 |
+|---|---|---|
+| `od-route-form` | `value` / `defaults` / `title` | 九类参数输入、实时校验提示、事件增删、恢复默认；派发 `od-change`（含 value 与 validation） |
+| `od-route-result` | `result` / `error` | 三年快照、累计收支、最终存款、最低余额、安全缓冲、风险记录 |
+| `od-comparison` | `comparison` | 存款胜者、安全性胜者（含判定理由）、双方主要风险、双方机会成本 |
+| `od-simulator` | `routes` / `defaults` | 编排以上三者，参数变更自动重算；`getResults()` 取回结果 |
+
+展示层纯函数在 `OneDecisionUI.present`（`pickSavingsWinner` / `pickSaferRoute` /
+`mainRisksOf` / `opportunityCostOf`），只消费引擎结果，可在 Node 中单测。
+
+**设计令牌（临时）**：`od-tokens.css` 的值取自 Tideline 官方样式（日间 + `[data-theme="night"]` 夜航），
+组件内部一律 `var(--od-*)` 引用并带同值回退。成员 A 的 DESIGN.md 发布后仅替换该文件即可整体换肤。
+独立验收页见 `preview/index.html`（不属于成员 A 首页）。

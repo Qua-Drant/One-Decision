@@ -4,9 +4,11 @@
   "description": "One Decision 36-month life-route financial simulation engine (pure TS, browser IIFE artifact)",
   "main": "index.js",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --format=iife --outfile=dist/decision-engine.js",
+    "build": "npm run build:engine && npm run build:ui",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/engine.test.mjs"
+    "test": "node --test test/engine.test.mjs test/present.test.mjs",
+    "build:engine": "esbuild src/index.ts --bundle --format=iife --outfile=dist/decision-engine.js",
+    "build:ui": "esbuild src/ui/index.ts --bundle --format=iife --outfile=dist/decision-ui.js && node -e \"require('fs').copyFileSync('src/ui/tokens.css','dist/od-tokens.css')\""
   },
   "repository": {
     "type": "git",

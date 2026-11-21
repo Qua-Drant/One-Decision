@@ -1,0 +1,146 @@
+import { HtmlElementBase } from './base';
+import type { ComparisonResult, RouteInput, RouteResult } from '../types';
+import type { OdChangeDetail } from './route-form';
+import { OdRouteForm } from './route-form';
+import { OdRouteResult } from './route-result';
+import { OdComparison } from './comparison';
+import { BASE_CSS } from './styles';
+
+function engine() {
+  const od = (globalThis as Record<string, unknown>).OneDecision as
+    | {
+        simulateRoute(input: unknown): RouteResult;
+        compareRoutes(a: unknown, b: unknown): ComparisonResult;
+        EXAMPLE_ROUTES: [RouteInput, RouteInput];
+      }
+    | undefined;
+  if (!od || typeof od.compareRoutes !== 'function') {
+    throw new Error('OneDecision 引擎未加载：请先引入 decision-engine.js，再引入 decision-ui.js。');
+  }
+  return od;
+}
+
+function clone<T>(x: T): T {
+  return JSON.parse(JSON.stringify(x)) as T;
+}
+
+const SIM_CSS = `
+.routes{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.routes{grid-template-columns:1fr}}
+.results{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media (max-width:900px){.results{grid-template-columns:1fr}}
+od-comparison{display:block;margin-top:16px}
+.note{margin-top:12px;color:var(--od-muted,#7A8489);font-size:12px}
+`;
+
+/**
+ * 编排组件：两个参数面板 + 两个结果面板 + 对比区。
+ * Props: routes（[RouteInput, RouteInput]）、defaults（可选，重置目标）。
+ * 所有计算均调用 OneDecision 引擎，本组件只做状态编排。
+ */
+export class OdSimulator extends HtmlElementBase {
+  private _routes: [RouteInput, RouteInput] | null = null;
+  private _defaults: [RouteInput, RouteInput] | null = null;
+  private _forms: [OdRouteForm, OdRouteForm] | null = null;
+  private _results: [OdRouteResult, OdRouteResult] | null = null;
+  private _comparison: OdComparison | null = null;
+
+  set routes(pair: [RouteInput, RouteInput]) {
+    this._routes = clone(pair);
+    if (this._forms) {
+      this._forms[0].value = clone(pair[0]);
+      this._forms[1].value = clone(pair[1]);
+      this.recompute();
+    }
+  }
+  get routes(): [RouteInput, RouteInput] | null {
+    return this._forms ? [this._forms[0].value, this._forms[1].value] : this._routes;
+  }
+  set defaults(pair: [RouteInput, RouteInput]) {
+    this._defaults = clone(pair);
+    if (this._forms) {
+      this._forms[0].defaults = clone(pair[0]);
+      this._forms[1].defaults = clone(pair[1]);
+    }
+  }
+
+  connectedCallback(): void {
+    if (this.shadowRoot) return;
+    const od = engine();
+    const initial = this._routes ?? clone(od.EXAMPLE_ROUTES);
+    const defaults = this._defaults ?? clone(initial);
+    const root = this.attachShadow({ mode: 'open' });
+    const style = document.createElement('style');
+    style.textContent = BASE_CSS + SIM_CSS;
+    root.appendChild(style);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="routes">
+        <od-route-form data-side="0"></od-route-form>
+        <od-route-form data-side="1"></od-route-form>
+      </div>
+      <div class="results">
+        <od-route-result data-side="0"></od-route-result>
+        <od-route-result data-side="1"></od-route-result>
+      </div>
+      <od-comparison></od-comparison>
+      <p class="note">修改任意参数后自动重新模拟（36 个月 · 人民币税后口径）。演示默认值为虚构情景。</p>`;
+    root.appendChild(wrap);
+
+    const forms = wrap.querySelectorAll('od-route-form');
+    const results = wrap.querySelectorAll('od-route-result');
+    this._forms = [forms[0] as OdRouteForm, forms[1] as OdRouteForm];
+    this._results = [results[0] as OdRouteResult, results[1] as OdRouteResult];
+    this._comparison = wrap.querySelector('od-comparison') as OdComparison;
+
+    this._forms[0].title = '路线 A 参数';
+    this._forms[1].title = '路线 B 参数';
+    this._forms[0].defaults = clone(defaults[0]);
+    this._forms[1].defaults = clone(defaults[1]);
+    this._forms[0].value = clone(initial[0]);
+    this._forms[1].value = clone(initial[1]);
+
+    wrap.addEventListener('od-change', (ev) => {
+      const detail = (ev as CustomEvent<OdChangeDetail>).detail;
+      const side = Number(((ev.target as HTMLElement).dataset?.side) ?? -1);
+      if (side !== 0 && side !== 1) return;
+      this.recompute(detail.value, side, detail.validation.valid);
+    });
+    this.recompute();
+  }
+
+  private recompute(changed?: RouteInput, side?: 0 | 1, changedValid?: boolean): void {
+    const od = engine();
+    const forms = this._forms!;
+    const values: [RouteInput, RouteInput] = [forms[0].value, forms[1].value];
+    if (changed && side !== undefined) values[side] = changed;
+    const valid: [boolean, boolean] = [true, true];
+    if (side !== undefined && changedValid !== undefined) valid[side] = changedValid;
+
+    for (const i of [0, 1] as const) {
+      if (!valid[i]) {
+        this._results![i].result = null;
+        this._results![i].error = '当前参数存在错误，请根据上方提示修正；结果面板保留提示直至参数有效。';
+        continue;
+      }
+      try {
+        this._results![i].result = od.simulateRoute(values[i]);
+      } catch (err) {
+        this._results![i].result = null;
+        this._results![i].error = err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    const bothOk = this._results![0].result !== null && this._results![1].result !== null;
+    this._comparison!.comparison = bothOk ? od.compareRoutes(values[0], values[1]) : null;
+  }
+
+  /** 供宿主页面取回当前真实计算结果 */
+  getResults(): { resultA: RouteResult | null; resultB: RouteResult | null; comparison: ComparisonResult | null } {
+    return {
+      resultA: this._results?.[0].result ?? null,
+      resultB: this._results?.[1].result ?? null,
+      comparison: this._comparison?.comparison ?? null,
+    };
+  }
+}

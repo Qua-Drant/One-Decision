@@ -1,0 +1,27 @@
+/*
+ * 临时设计令牌：值取自 Tideline（src/styles/prototype.css、container.css）。
+ * 成员 A 的 DESIGN.md 发布后，仅需替换本文件的值，组件无需改动。
+ * 组件内部全部通过 var(--od-*) 引用，并带同值回退。
+ */
+:root {
+  --od-paper: #F4F5F2;
+  --od-ink: #1C2A35;
+  --od-secondary: #5B6871;
+  --od-muted: #7A8489;
+  --od-line: #D9DEE0;
+  --od-tick: #B6C0C5;
+  --od-now: #C8206A;
+  --od-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --od-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', serif;
+  --od-mono: 'IBM Plex Mono', monospace;
+}
+
+[data-theme='night'] {
+  --od-paper: #122029;
+  --od-ink: #E4DFD1;
+  --od-secondary: #A3AEB4;
+  --od-muted: #7F8C94;
+  --od-line: #26363F;
+  --od-tick: #43545F;
+  --od-now: #EC5C97;
+}

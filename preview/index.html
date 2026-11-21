@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Decision · 决策引擎组件预览（独立演示页，非成员 A 首页）</title>
+<link rel="stylesheet" href="../dist/od-tokens.css">
+<style>
+  body{margin:0;padding:24px;background:var(--od-paper);color:var(--od-ink);font-family:var(--od-sans)}
+  main{max-width:1100px;margin:0 auto}
+  h1{font-size:20px;margin:0 0 4px}
+  .sub{color:var(--od-secondary);font-size:13px;margin-bottom:20px}
+  .theme-toggle{position:fixed;top:12px;right:16px}
+</style>
+</head>
+<body>
+<button class="theme-toggle" id="theme">切换夜航主题</button>
+<main>
+  <h1>One Decision · 参数输入与结果展示（组件预览）</h1>
+  <p class="sub">本页仅用于组件独立验收，不属于成员 A 的首页。所有数字来自 decision-engine.js 真实计算；默认参数为虚构演示情景。</p>
+  <od-simulator id="sim"></od-simulator>
+</main>
+<script src="../dist/decision-engine.js"></script>
+<script src="../dist/decision-ui.js"></script>
+<script>
+  document.getElementById('theme').addEventListener('click', () => {
+    const el = document.documentElement;
+    el.dataset.theme = el.dataset.theme === 'night' ? '' : 'night';
+  });
+</script>
+</body>
+</html>
