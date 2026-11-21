@@ -1,0 +1,28 @@
+{
+  "name": "one-decision-engine",
+  "version": "0.1.0",
+  "description": "One Decision 36-month life-route financial simulation engine (pure TS, browser IIFE artifact)",
+  "main": "index.js",
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --format=iife --outfile=dist/decision-engine.js",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/engine.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/florentinoariza23/one-decision.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/florentinoariza23/one-decision/issues"
+  },
+  "homepage": "https://github.com/florentinoariza23/one-decision#readme",
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
