@@ -1,14 +1,16 @@
 {
   "name": "one-decision-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One Decision 36-month life-route financial simulation engine (pure TS, browser IIFE artifact)",
   "main": "index.js",
   "scripts": {
-    "build": "npm run build:engine && npm run build:ui",
+    "build": "npm run build:engine && npm run build:ui && npm run build:trial",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/engine.test.mjs test/present.test.mjs test/scenarios.test.mjs",
+    "test": "node --test test/engine.test.mjs test/present.test.mjs test/scenarios.test.mjs test/events.test.mjs test/ai-validate.test.mjs",
     "build:engine": "esbuild src/index.ts --bundle --format=iife --outfile=dist/decision-engine.js",
-    "build:ui": "esbuild src/ui/index.ts --bundle --format=iife --outfile=dist/decision-ui.js && node -e \"require('fs').copyFileSync('src/ui/tokens.css','dist/od-tokens.css')\""
+    "build:ui": "esbuild src/ui/index.ts --bundle --format=iife --outfile=dist/decision-ui.js && node -e \"require('fs').copyFileSync('src/ui/tokens.css','dist/od-tokens.css')\"",
+    "build:trial": "node scripts/build-trial.mjs",
+    "dev": "node server/index.mjs"
   },
   "repository": {
     "type": "git",

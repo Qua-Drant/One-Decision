@@ -4,6 +4,119 @@
   var SIMULATION_MONTHS = 36;
   var RAISE_INTERVAL_MONTHS = 12;
   var SNAPSHOT_MONTHS = [12, 24, 36];
+  var LIFE_EVENT_TYPES = [
+    "job_start",
+    "promotion",
+    "job_change",
+    "pay_cut",
+    "pay_raise",
+    "unemployment",
+    "reemployment",
+    "postgrad_prep",
+    "postgrad_success",
+    "postgrad_failure",
+    "civil_prep",
+    "civil_success",
+    "civil_failure",
+    "relocation",
+    "rent_change",
+    "major_purchase",
+    "medical_expense",
+    "city_migration"
+  ];
+
+  // src/events.ts
+  var EVENT_PRIORITY = {
+    job_start: 0,
+    promotion: 0,
+    job_change: 0,
+    pay_cut: 0,
+    pay_raise: 0,
+    unemployment: 0,
+    reemployment: 0,
+    postgrad_prep: 0,
+    postgrad_success: 0,
+    postgrad_failure: 0,
+    civil_prep: 0,
+    civil_success: 0,
+    civil_failure: 0,
+    rent_change: 1,
+    city_migration: 1,
+    relocation: 2,
+    major_purchase: 2,
+    medical_expense: 2
+  };
+  function eventPriority(type) {
+    return EVENT_PRIORITY[type];
+  }
+  function isLifeEventType(x) {
+    return typeof x === "string" && LIFE_EVENT_TYPES.includes(x);
+  }
+  var EXPECTED_IMPACT_KIND = {
+    job_start: "income_change",
+    promotion: "income_change",
+    pay_raise: "income_change",
+    pay_cut: "income_change",
+    civil_success: "income_change",
+    postgrad_success: "income_change",
+    job_change: "job_change",
+    unemployment: "income_pause",
+    reemployment: "income_resume",
+    postgrad_prep: "exam_prep",
+    civil_prep: "exam_prep",
+    postgrad_failure: "exam_failure",
+    civil_failure: "exam_failure",
+    relocation: "one_time_expense",
+    major_purchase: "one_time_expense",
+    medical_expense: "one_time_expense",
+    rent_change: "expense_change",
+    city_migration: "expense_change"
+  };
+  function normalizeLegacyEvents(route) {
+    const out = [];
+    route.unemploymentEvents.forEach((e, i) => {
+      out.push({
+        eventId: `legacy-unemployment-${i}`,
+        eventType: "unemployment",
+        month: e.startMonth,
+        title: e.reason ?? "\u5931\u4E1A",
+        financialImpact: { kind: "income_pause", durationMonths: e.durationMonths }
+      });
+    });
+    route.majorExpenses.forEach((e, i) => {
+      out.push({
+        eventId: `legacy-expense-${i}`,
+        eventType: "major_purchase",
+        month: e.month,
+        title: e.label ?? "\u5927\u989D\u652F\u51FA",
+        financialImpact: { kind: "one_time_expense", amount: e.amount }
+      });
+    });
+    return out;
+  }
+  function collectEvents(route) {
+    const all = [...normalizeLegacyEvents(route), ...route.lifeEvents ?? []];
+    return all.map((event, index) => ({ event, index })).sort((a, b) => {
+      if (a.event.month !== b.event.month) return a.event.month - b.event.month;
+      const pa = eventPriority(a.event.eventType);
+      const pb = eventPriority(b.event.eventType);
+      if (pa !== pb) return pa - pb;
+      return a.index - b.index;
+    }).map((x) => x.event);
+  }
+  function groupEventsByMonth(events) {
+    const map = /* @__PURE__ */ new Map();
+    for (const e of events) {
+      const list = map.get(e.month);
+      if (list) list.push(e);
+      else map.set(e.month, [e]);
+    }
+    return map;
+  }
+  function pauseEndMonth(startMonth, durationMonths) {
+    if (durationMonths === null) return SIMULATION_MONTHS;
+    return Math.min(startMonth + durationMonths - 1, SIMULATION_MONTHS);
+  }
 
   // src/validate.ts
   var LIMITS = {
@@ -91,10 +204,120 @@
         }
       });
     }
+    if (obj.lifeEvents !== void 0) {
+      validateLifeEvents(obj.lifeEvents, errors, warnings);
+    }
     if (isFiniteNumber(obj.monthlyExpense) && obj.monthlyExpense === 0) {
       warnings.push("\u6708\u751F\u6D3B\u652F\u51FA\u4E3A 0\uFF0C\u5B89\u5168\u7F13\u51B2\u6708\u6570\u5C06\u8F93\u51FA null\uFF08\u9664\u6570\u4E3A 0\uFF09\u3002");
     }
     return { valid: errors.length === 0, errors, warnings };
+  }
+  function validateLifeEvents(raw, errors, warnings) {
+    if (!Array.isArray(raw)) {
+      errors.push("\u5B57\u6BB5 lifeEvents \u5FC5\u987B\u662F\u6570\u7EC4\uFF08\u53EF\u4E3A\u7A7A\uFF09\u3002");
+      return;
+    }
+    const seenIds = /* @__PURE__ */ new Set();
+    raw.forEach((e, i) => {
+      const prefix = `\u4EBA\u751F\u4E8B\u4EF6[${i}]`;
+      if (typeof e?.eventId !== "string" || e.eventId.trim() === "") {
+        errors.push(`${prefix}\uFF1AeventId \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002`);
+      } else if (seenIds.has(e.eventId)) {
+        errors.push(`${prefix}\uFF1AeventId\u300C${e.eventId}\u300D\u91CD\u590D\u3002`);
+      } else {
+        seenIds.add(e.eventId);
+      }
+      if (!isIntegerInMonthRange(e?.month)) {
+        errors.push(`${prefix}\uFF1Amonth \u5FC5\u987B\u662F 1-${SIMULATION_MONTHS} \u7684\u6574\u6570\u3002`);
+      }
+      if (typeof e?.title !== "string" || e.title.trim() === "") {
+        errors.push(`${prefix}\uFF1Atitle \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002`);
+      }
+      if (e?.description !== void 0 && typeof e.description !== "string") {
+        errors.push(`${prefix}\uFF1Adescription \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\uFF08\u53EF\u7701\u7565\uFF09\u3002`);
+      }
+      if (!isLifeEventType(e?.eventType)) {
+        errors.push(`${prefix}\uFF1AeventType \u975E\u6CD5\uFF0C\u5FC5\u987B\u662F ${LIFE_EVENT_TYPES.join(" / ")} \u4E4B\u4E00\u3002`);
+        return;
+      }
+      const impact = e.financialImpact;
+      const expectedKind = EXPECTED_IMPACT_KIND[e.eventType];
+      if (!impact || typeof impact !== "object" || impact.kind !== expectedKind) {
+        errors.push(`${prefix}\uFF1AfinancialImpact.kind \u5FC5\u987B\u662F ${expectedKind}\uFF08\u4E0E eventType ${e.eventType} \u5BF9\u5E94\uFF09\u3002`);
+        return;
+      }
+      const checkAmount = (key, min, max, exclusiveMin) => {
+        const v = impact[key];
+        if (!isFiniteNumber(v)) {
+          errors.push(`${prefix}\uFF1AfinancialImpact.${key} \u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\uFF08\u4E0D\u5141\u8BB8 NaN/Infinity\uFF09\u3002`);
+          return false;
+        }
+        if (exclusiveMin ? v <= min : v < min) {
+          errors.push(`${prefix}\uFF1AfinancialImpact.${key} \u5FC5\u987B${exclusiveMin ? "\u5927\u4E8E" : "\u4E0D\u5C0F\u4E8E"} ${min}\uFF08\u5F53\u524D ${v}\uFF09\u3002`);
+          return false;
+        }
+        if (v > max) {
+          errors.push(`${prefix}\uFF1AfinancialImpact.${key} \u8D85\u51FA\u5408\u7406\u4E0A\u9650 ${max}\uFF08\u5F53\u524D ${v}\uFF09\u3002`);
+          return false;
+        }
+        return true;
+      };
+      const checkOptionalCost = () => {
+        if (impact.oneTimeCost !== void 0) checkAmount("oneTimeCost", 0, LIMITS.maxAmount, true);
+      };
+      switch (impact.kind) {
+        case "income_change":
+          checkAmount("newMonthlyIncome", 0, LIMITS.maxMonthly, false);
+          if (e.eventType === "postgrad_success") checkOptionalCost();
+          break;
+        case "job_change": {
+          checkAmount("newMonthlyIncome", 0, LIMITS.maxMonthly, false);
+          const gap = impact.gapMonths;
+          if (!isFiniteNumber(gap) || !Number.isInteger(gap) || gap < 0 || gap > SIMULATION_MONTHS) {
+            errors.push(`${prefix}\uFF1AgapMonths \u5FC5\u987B\u662F 0-${SIMULATION_MONTHS} \u7684\u6574\u6570\u3002`);
+          }
+          break;
+        }
+        case "income_pause": {
+          const dur = impact.durationMonths;
+          if (dur !== null) {
+            if (!isFiniteNumber(dur) || !Number.isInteger(dur) || dur < 1) {
+              errors.push(`${prefix}\uFF1AdurationMonths \u5FC5\u987B\u662F >=1 \u7684\u6574\u6570\uFF0C\u6216 null\uFF08\u6301\u7EED\u5230\u518D\u5C31\u4E1A\uFF09\u3002`);
+            } else if (isIntegerInMonthRange(e.month) && e.month + dur - 1 > SIMULATION_MONTHS) {
+              warnings.push(`${prefix}\uFF1A\u5931\u4E1A\u7ED3\u675F\u65F6\u95F4\u8D85\u51FA\u7B2C ${SIMULATION_MONTHS} \u6708\uFF0C\u6A21\u62DF\u4E2D\u6309\u7B2C ${SIMULATION_MONTHS} \u6708\u622A\u65AD\u3002`);
+            }
+          }
+          break;
+        }
+        case "income_resume":
+          if (impact.monthlyIncome !== null) checkAmount("monthlyIncome", 0, LIMITS.maxMonthly, false);
+          break;
+        case "exam_prep":
+          checkAmount("monthlyIncome", 0, LIMITS.maxMonthly, false);
+          checkAmount("prepCostPerMonth", 0, LIMITS.maxMonthly, false);
+          break;
+        case "exam_failure":
+          if (impact.plan !== "continue_prep" && impact.plan !== "work") {
+            errors.push(`${prefix}\uFF1Aplan \u5FC5\u987B\u662F continue_prep \u6216 work\u3002`);
+          } else if (impact.plan === "work") {
+            if (impact.newMonthlyIncome === void 0) {
+              errors.push(`${prefix}\uFF1Aplan \u4E3A work \u65F6\u5FC5\u987B\u63D0\u4F9B newMonthlyIncome\u3002`);
+            } else {
+              checkAmount("newMonthlyIncome", 0, LIMITS.maxMonthly, false);
+            }
+          } else if (impact.newMonthlyIncome !== void 0) {
+            warnings.push(`${prefix}\uFF1Aplan \u4E3A continue_prep \u65F6 newMonthlyIncome \u4F1A\u88AB\u5FFD\u7565\u3002`);
+          }
+          break;
+        case "one_time_expense":
+          checkAmount("amount", 0, LIMITS.maxAmount, true);
+          break;
+        case "expense_change":
+          checkAmount("newMonthlyExpense", 0, LIMITS.maxMonthly, false);
+          if (e.eventType === "city_migration") checkOptionalCost();
+          break;
+      }
+    });
   }
   var RouteInputError = class extends Error {
     constructor(routeName, validation) {
@@ -142,7 +365,7 @@
     const raisesApplied = Math.floor((month - 1) / RAISE_INTERVAL_MONTHS);
     return route.monthlyIncome * Math.pow(1 + route.incomeGrowthRate, raisesApplied);
   }
-  function buildYearlySnapshots(months, monthlyExpense) {
+  function buildYearlySnapshots(months) {
     return SNAPSHOT_MONTHS.map((atMonth) => {
       const slice = months.slice(0, atMonth);
       const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
@@ -154,7 +377,7 @@
         savings,
         cumulativeIncome,
         cumulativeExpense,
-        safetyBufferMonths: bufferMonths(savings, monthlyExpense)
+        safetyBufferMonths: bufferMonths(savings, rec ? rec.livingExpense : 0)
       };
     });
   }
@@ -163,28 +386,206 @@
     if (savings <= 0) return 0;
     return round1(savings / monthlyLivingExpense);
   }
+  function statusOf(state, month) {
+    if (state.zeroUntil !== null && month <= state.zeroUntil) return state.pauseStatus;
+    if (state.prep) return "exam_prep";
+    if (state.student) return "student";
+    return "employed";
+  }
+  function incomeLevelOf(state) {
+    if (state.prep) return state.prep.income;
+    if (state.student) return state.student.income;
+    return state.baseIncome;
+  }
+  function livingTotalOf(state) {
+    return state.livingExpense + (state.prep ? state.prep.costPerMonth : 0);
+  }
+  function clearToEmployed(state) {
+    state.zeroUntil = null;
+    state.pendingJob = null;
+    state.prep = null;
+    state.student = null;
+  }
+  function applyEvent(state, e, month, acc) {
+    const incomeBefore = incomeLevelOf(state);
+    const expenseBefore = livingTotalOf(state);
+    const statusBefore = statusOf(state, month);
+    let summary = "";
+    let oneTime;
+    const addOneTime = (amount) => {
+      oneTime = (oneTime ?? 0) + amount;
+      acc.extra += amount;
+      acc.labels.push(e.title);
+    };
+    switch (e.eventType) {
+      case "job_start":
+      case "civil_success": {
+        clearToEmployed(state);
+        state.baseIncome = e.financialImpact.newMonthlyIncome;
+        summary = e.eventType === "job_start" ? `\u5165\u804C\u65B0\u5DE5\u4F5C\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(state.baseIncome)}\u3002` : `\u8003\u516C\u6210\u529F\uFF0C\u8FDB\u5165\u516C\u52A1\u5458\u9636\u6BB5\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(state.baseIncome)}\u3002`;
+        break;
+      }
+      case "promotion":
+      case "pay_raise":
+      case "pay_cut": {
+        state.baseIncome = e.financialImpact.newMonthlyIncome;
+        const verb = e.eventType === "promotion" ? "\u5347\u804C" : e.eventType === "pay_raise" ? "\u52A0\u85AA" : "\u964D\u85AA";
+        summary = `${verb}\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165\u8C03\u6574\u4E3A ${formatCNY(state.baseIncome)}\uFF08\u540E\u7EED\u5E74\u5EA6\u8C03\u85AA\u5728\u6B64\u57FA\u7840\u4E0A\u590D\u5408\uFF09\u3002`;
+        break;
+      }
+      case "postgrad_success": {
+        state.prep = null;
+        state.student = { income: e.financialImpact.newMonthlyIncome };
+        state.zeroUntil = null;
+        state.pendingJob = null;
+        summary = `\u8003\u7814\u6210\u529F\uFF0C\u8FDB\u5165\u8BFB\u7814\u9636\u6BB5\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(e.financialImpact.newMonthlyIncome)}\uFF08\u7528\u6237\u8BBE\u5B9A\uFF0C\u4E0D\u53C2\u4E0E\u5E74\u5EA6\u8C03\u85AA\uFF09\u3002`;
+        if (e.financialImpact.oneTimeCost !== void 0) {
+          addOneTime(e.financialImpact.oneTimeCost);
+          summary += ` \u4E00\u6B21\u6027\u5B66\u8D39\u7B49\u652F\u51FA ${formatCNY(e.financialImpact.oneTimeCost)}\u3002`;
+        }
+        break;
+      }
+      case "job_change": {
+        const { newMonthlyIncome, gapMonths } = e.financialImpact;
+        state.prep = null;
+        state.student = null;
+        if (gapMonths > 0) {
+          state.zeroUntil = Math.min(month + gapMonths - 1, SIMULATION_MONTHS);
+          state.pauseStatus = "job_gap";
+          state.pendingJob = { fromMonth: month + gapMonths, income: newMonthlyIncome };
+          summary = `\u8DF3\u69FD\uFF0C\u7A7A\u7A97 ${gapMonths} \u4E2A\u6708\u65E0\u5DE5\u8D44\u6536\u5165\uFF0C\u7B2C ${month + gapMonths} \u6708\u8D77\u6708\u6536\u5165 ${formatCNY(newMonthlyIncome)}\u3002`;
+        } else {
+          clearToEmployed(state);
+          state.baseIncome = newMonthlyIncome;
+          summary = `\u8DF3\u69FD\uFF08\u65E0\u7A7A\u7A97\uFF09\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(newMonthlyIncome)}\u3002`;
+        }
+        break;
+      }
+      case "unemployment": {
+        const end = pauseEndMonth(month, e.financialImpact.durationMonths);
+        state.zeroUntil = Math.max(state.zeroUntil ?? 0, end);
+        state.pauseStatus = "unemployed";
+        summary = e.financialImpact.durationMonths === null ? "\u5931\u4E1A\uFF0C\u5F53\u6708\u8D77\u6536\u5165\u5F52\u96F6\uFF0C\u76F4\u81F3\u518D\u5C31\u4E1A\u4E8B\u4EF6\u6216\u6A21\u62DF\u7ED3\u675F\u3002" : `\u5931\u4E1A\uFF0C\u5F53\u6708\u8D77\u6536\u5165\u5F52\u96F6 ${e.financialImpact.durationMonths} \u4E2A\u6708\uFF08\u8D85\u51FA\u7B2C 36 \u6708\u90E8\u5206\u622A\u65AD\uFF09\u3002`;
+        break;
+      }
+      case "reemployment": {
+        clearToEmployed(state);
+        if (e.financialImpact.monthlyIncome !== null) {
+          state.baseIncome = e.financialImpact.monthlyIncome;
+          summary = `\u518D\u5C31\u4E1A\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(state.baseIncome)}\u3002`;
+        } else {
+          summary = `\u518D\u5C31\u4E1A\uFF0C\u5F53\u6708\u8D77\u6062\u590D\u539F\u5DE5\u8D44\u57FA\u6570 ${formatCNY(state.baseIncome)}\u3002`;
+        }
+        break;
+      }
+      case "postgrad_prep":
+      case "civil_prep": {
+        const track = e.eventType === "postgrad_prep" ? "postgrad" : "civil";
+        state.prep = {
+          track,
+          income: e.financialImpact.monthlyIncome,
+          costPerMonth: e.financialImpact.prepCostPerMonth
+        };
+        state.student = null;
+        state.zeroUntil = null;
+        state.pendingJob = null;
+        summary = `\u5F00\u59CB${track === "postgrad" ? "\u8003\u7814" : "\u8003\u516C"}\u5907\u8003\uFF0C\u5907\u8003\u671F\u6708\u6536\u5165 ${formatCNY(state.prep.income)}\uFF08\u7528\u6237\u8BBE\u5B9A\uFF09\uFF0C\u5907\u8003\u6210\u672C ${formatCNY(state.prep.costPerMonth)}/\u6708\u8BA1\u5165\u751F\u6D3B\u652F\u51FA\u3002`;
+        break;
+      }
+      case "postgrad_failure":
+      case "civil_failure": {
+        const exam = e.eventType === "postgrad_failure" ? "\u8003\u7814" : "\u8003\u516C";
+        if (e.financialImpact.plan === "work") {
+          clearToEmployed(state);
+          state.baseIncome = e.financialImpact.newMonthlyIncome;
+          summary = `${exam}\u5931\u8D25\uFF0C\u6309\u7528\u6237\u8BBE\u5B9A\u5C31\u4E1A\uFF0C\u5F53\u6708\u8D77\u6708\u6536\u5165 ${formatCNY(state.baseIncome)}\u3002`;
+        } else {
+          summary = `${exam}\u5931\u8D25\uFF0C\u6309\u7528\u6237\u8BBE\u5B9A\u7EE7\u7EED\u5907\u8003\uFF0C\u6536\u5165\u4E0E\u652F\u51FA\u72B6\u6001\u4E0D\u53D8\u3002`;
+        }
+        break;
+      }
+      case "relocation":
+      case "major_purchase":
+      case "medical_expense": {
+        addOneTime(e.financialImpact.amount);
+        const verb = e.eventType === "relocation" ? "\u642C\u5BB6" : e.eventType === "medical_expense" ? "\u533B\u7597/\u7A81\u53D1\u652F\u51FA" : "\u5927\u989D\u6D88\u8D39";
+        summary = `${verb}\uFF0C\u5F53\u6708\u4E00\u6B21\u6027\u652F\u51FA ${formatCNY(e.financialImpact.amount)}\uFF08\u4EC5\u6263\u4E00\u6B21\uFF09\u3002`;
+        break;
+      }
+      case "rent_change": {
+        state.livingExpense = e.financialImpact.newMonthlyExpense;
+        summary = `\u79DF\u91D1\u53D8\u5316\uFF0C\u5F53\u6708\u8D77\u6708\u751F\u6D3B\u652F\u51FA\u8C03\u6574\u4E3A ${formatCNY(state.livingExpense)}\u3002`;
+        break;
+      }
+      case "city_migration": {
+        state.livingExpense = e.financialImpact.newMonthlyExpense;
+        summary = `\u57CE\u5E02\u8FC1\u79FB\uFF0C\u5F53\u6708\u8D77\u6708\u751F\u6D3B\u652F\u51FA\u8C03\u6574\u4E3A ${formatCNY(state.livingExpense)}`;
+        if (e.financialImpact.oneTimeCost !== void 0) {
+          addOneTime(e.financialImpact.oneTimeCost);
+          summary += `\uFF0C\u4E00\u6B21\u6027\u642C\u8FC1\u5B89\u7F6E\u652F\u51FA ${formatCNY(e.financialImpact.oneTimeCost)}`;
+        }
+        summary += "\u3002";
+        break;
+      }
+    }
+    acc.appliedEventIds.push(e.eventId);
+    acc.timeline.push({
+      month,
+      eventId: e.eventId,
+      eventType: e.eventType,
+      title: e.title,
+      description: e.description,
+      summary,
+      incomeLevelBefore: round2(incomeBefore),
+      incomeLevelAfter: round2(incomeLevelOf(state)),
+      expenseLevelBefore: round2(expenseBefore),
+      expenseLevelAfter: round2(livingTotalOf(state)),
+      oneTimeExpense: oneTime !== void 0 ? round2(oneTime) : void 0,
+      statusBefore,
+      statusAfter: statusOf(state, month)
+    });
+  }
   function simulateRoute(input) {
     assertValidRouteInput(input);
     const route = input;
-    const unemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
-    const extraByMonth = /* @__PURE__ */ new Map();
-    for (const e of route.majorExpenses) {
-      const prev = extraByMonth.get(e.month) ?? { amount: 0, labels: [] };
-      prev.amount += e.amount;
-      prev.labels.push(e.label ?? "\u5927\u989D\u652F\u51FA");
-      extraByMonth.set(e.month, prev);
-    }
+    const events = collectEvents(route);
+    const byMonth = groupEventsByMonth(events);
+    const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
+    const state = {
+      baseIncome: route.monthlyIncome,
+      livingExpense: route.monthlyExpense,
+      zeroUntil: null,
+      pauseStatus: "unemployed",
+      pendingJob: null,
+      prep: null,
+      student: null
+    };
     const months = [];
     const riskEvents = [];
+    const eventTimeline = [];
     let balance = route.initialSavings;
     let minBalance = Infinity;
     let minBalanceMonth = 1;
     for (let m = 1; m <= SIMULATION_MONTHS; m++) {
-      const unemployed = unemploymentMonths.has(m);
-      const income = round2(effectiveIncomeAt(route, m, unemployed));
-      const living = round2(route.monthlyExpense);
-      const extraEntry = extraByMonth.get(m);
-      const extra = extraEntry ? round2(extraEntry.amount) : 0;
+      if (state.pendingJob && m >= state.pendingJob.fromMonth) {
+        state.baseIncome = state.pendingJob.income;
+        state.pendingJob = null;
+        state.zeroUntil = null;
+      }
+      const statusBeforeRaise = statusOf(state, m);
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== "exam_prep" && statusBeforeRaise !== "student") {
+        state.baseIncome *= 1 + route.incomeGrowthRate;
+      }
+      const acc = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
+      for (const e of byMonth.get(m) ?? []) {
+        applyEvent(state, e, m, acc);
+      }
+      eventTimeline.push(...acc.timeline);
+      const status = statusOf(state, m);
+      const unemployed = status === "unemployed" || status === "job_gap";
+      const income = round2(unemployed ? 0 : incomeLevelOf(state));
+      const living = round2(livingTotalOf(state));
+      const extra = round2(acc.extra);
       const opening = round2(balance);
       balance = opening + income - living - extra;
       if (!Number.isFinite(balance)) {
@@ -199,7 +600,9 @@
         extraExpense: extra,
         closingSavings: closing,
         unemployed,
-        majorExpenseLabels: extraEntry ? [...extraEntry.labels] : []
+        majorExpenseLabels: [...acc.labels],
+        careerStatus: status,
+        appliedEventIds: acc.appliedEventIds
       });
       if (closing < minBalance) {
         minBalance = closing;
@@ -214,17 +617,13 @@
           amount: closing
         });
       }
-      if (extra > 0) {
-      }
     }
-    const sortedStarts = [...route.unemploymentEvents].map((e) => e.startMonth).filter((s) => unemploymentMonths.has(s)).sort((a, b) => a - b);
-    const visited = /* @__PURE__ */ new Set();
-    for (const start of sortedStarts) {
-      if (visited.has(start)) continue;
+    for (let start = 1; start <= SIMULATION_MONTHS; start++) {
+      if (!months[start - 1].unemployed) continue;
+      if (start > 1 && months[start - 2].unemployed) continue;
       let span = 0;
       let m = start;
-      while (m <= SIMULATION_MONTHS && unemploymentMonths.has(m)) {
-        visited.add(m);
+      while (m <= SIMULATION_MONTHS && months[m - 1].unemployed) {
         span++;
         m++;
       }
@@ -232,18 +631,19 @@
         month: start,
         type: "unemployment",
         severity: span >= 6 ? "critical" : "warning",
-        message: `\u7B2C ${start} \u6708\u8D77\u5931\u4E1A\uFF0C\u6536\u5165\u5F52\u96F6 ${span} \u4E2A\u6708\uFF0C\u4E4B\u540E\u6309\u539F\u85AA\u8D44\u6C34\u5E73\u6062\u590D\u3002`
+        message: legacyUnemploymentMonths.has(start) ? `\u7B2C ${start} \u6708\u8D77\u5931\u4E1A\uFF0C\u6536\u5165\u5F52\u96F6 ${span} \u4E2A\u6708\uFF0C\u4E4B\u540E\u6309\u539F\u85AA\u8D44\u6C34\u5E73\u6062\u590D\u3002` : `\u7B2C ${start} \u6708\u8D77\u65E0\u5DE5\u8D44\u6536\u5165 ${span} \u4E2A\u6708\uFF08\u5931\u4E1A\u6216\u6C42\u804C\u7A7A\u7A97\uFF09\u3002`
       });
     }
     const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
     const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
     const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
-    const finalSavings = months[months.length - 1].closingSavings;
+    const last = months[months.length - 1];
+    const finalSavings = last.closingSavings;
     return {
       routeId: route.routeId,
       routeName: route.routeName,
       months,
-      yearlySnapshots: buildYearlySnapshots(months, route.monthlyExpense),
+      yearlySnapshots: buildYearlySnapshots(months),
       totals: {
         totalIncome,
         totalLivingExpense,
@@ -252,19 +652,23 @@
         finalSavings,
         minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth }
       },
-      safetyBufferMonths: bufferMonths(finalSavings, route.monthlyExpense),
-      riskEvents
+      safetyBufferMonths: bufferMonths(finalSavings, last.livingExpense),
+      riskEvents,
+      events,
+      eventTimeline,
+      monthlySnapshots: months,
+      careerStatus: last.careerStatus,
+      monthlyIncome: last.effectiveIncome,
+      monthlyExpense: last.livingExpense,
+      savings: finalSavings,
+      risks: riskEvents
     };
   }
   function riskProfileOf(result) {
-    const unemployment = result.riskEvents.filter((e) => e.type === "unemployment");
     const negative = result.riskEvents.filter((e) => e.type === "negative_balance");
     const majorTotal = result.months.reduce((s, r) => s + r.extraExpense, 0);
     return {
-      unemploymentMonths: unemployment.reduce((s, e) => {
-        const mm = e.message.match(/归零 (\d+) 个月/);
-        return s + (mm ? Number(mm[1]) : 1);
-      }, 0),
+      unemploymentMonths: result.months.filter((r) => r.unemployed).length,
       negativeBalanceMonths: negative.length,
       firstDeficitMonth: negative.length > 0 ? negative[0].month : null,
       majorExpenseCount: result.months.filter((r) => r.extraExpense > 0).length,
@@ -385,39 +789,118 @@
   var EXAMPLE_ROUTES = [
     {
       routeId: "route-a",
-      routeName: "\u6DF1\u5733\xB7\u4E92\u8054\u7F51\u5927\u5382",
+      routeName: "\u6DF1\u5733\xB7\u4E92\u8054\u7F51\u4EA7\u54C1\u7ECF\u7406",
       city: "\u6DF1\u5733",
       occupation: "\u4E92\u8054\u7F51\u4EA7\u54C1\u7ECF\u7406",
       initialSavings: 8e4,
       monthlyIncome: 22e3,
       monthlyExpense: 12e3,
       incomeGrowthRate: 0.08,
-      unemploymentEvents: [{ startMonth: 19, durationMonths: 4, reason: "\u884C\u4E1A\u88C1\u5458\uFF08\u865A\u6784\uFF09" }],
-      majorExpenses: [
-        { month: 6, amount: 6e4, label: "\u8D2D\u623F\u9996\u4ED8\u50A8\u5907\uFF08\u865A\u6784\uFF09" },
-        { month: 30, amount: 3e4, label: "\u8FDB\u4FEE\u5B66\u8D39\uFF08\u865A\u6784\uFF09" }
+      unemploymentEvents: [],
+      majorExpenses: [],
+      lifeEvents: [
+        {
+          eventId: "a-promotion-6",
+          eventType: "promotion",
+          month: 6,
+          title: "\u664B\u5347\u9AD8\u7EA7\u4EA7\u54C1\u7ECF\u7406\uFF08\u865A\u6784\uFF09",
+          description: "\u7EE9\u6548\u8FBE\u6807\u540E\u664B\u5347\uFF0C\u6708\u6536\u5165\u4E0A\u8C03\u3002",
+          financialImpact: { kind: "income_change", newMonthlyIncome: 26e3 },
+          parameters: { note: "\u865A\u6784\u6F14\u793A\u60C5\u666F" }
+        },
+        {
+          eventId: "a-jobchange-18",
+          eventType: "job_change",
+          month: 18,
+          title: "\u8DF3\u69FD\u5230\u65B0\u516C\u53F8\uFF08\u865A\u6784\uFF09",
+          description: "\u63A5\u53D7\u66F4\u9AD8\u62A5\u4EF7\uFF0C\u4F46\u5165\u804C\u524D\u6709 2 \u4E2A\u6708\u6C42\u804C\u7A7A\u7A97\u3002",
+          financialImpact: { kind: "job_change", newMonthlyIncome: 3e4, gapMonths: 2 },
+          parameters: { employer: "\u865A\u6784\u516C\u53F8" }
+        },
+        {
+          eventId: "a-medical-24",
+          eventType: "medical_expense",
+          month: 24,
+          title: "\u7A81\u53D1\u533B\u7597\u652F\u51FA\uFF08\u865A\u6784\uFF09",
+          description: "\u4E00\u6B21\u6027\u4F4F\u9662\u81EA\u8D39\u90E8\u5206\u3002",
+          financialImpact: { kind: "one_time_expense", amount: 15e3 }
+        },
+        {
+          eventId: "a-rent-30",
+          eventType: "rent_change",
+          month: 30,
+          title: "\u6362\u79DF\u66F4\u5927\u4F4F\u623F\uFF08\u865A\u6784\uFF09",
+          description: "\u79DF\u91D1\u4E0A\u8C03\uFF0C\u540E\u7EED\u6BCF\u6708\u751F\u6D3B\u652F\u51FA\u589E\u52A0\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: 13500 }
+        }
       ]
     },
     {
       routeId: "route-b",
-      routeName: "\u957F\u6C99\xB7\u56FD\u4F01\u7A33\u5B9A\u5C97",
-      city: "\u957F\u6C99",
-      occupation: "\u56FD\u4F01\u804C\u80FD\u5C97",
-      initialSavings: 8e4,
-      monthlyIncome: 11e3,
-      monthlyExpense: 7500,
+      routeName: "\u5E7F\u5DDE\xB7\u8003\u516C\u8DEF\u7EBF",
+      city: "\u5E7F\u5DDE",
+      occupation: "\u516C\u52A1\u5458\u5907\u8003",
+      initialSavings: 6e4,
+      monthlyIncome: 9e3,
+      monthlyExpense: 7e3,
       incomeGrowthRate: 0.03,
       unemploymentEvents: [],
-      majorExpenses: [{ month: 12, amount: 4e4, label: "\u8D2D\u8F66\uFF08\u865A\u6784\uFF09" }]
+      majorExpenses: [],
+      lifeEvents: [
+        {
+          eventId: "b-migrate-1",
+          eventType: "city_migration",
+          month: 1,
+          title: "\u4ECE\u6DF1\u5733\u642C\u56DE\u5E7F\u5DDE\uFF08\u865A\u6784\uFF09",
+          description: "\u4E00\u6B21\u6027\u642C\u8FC1\u5B89\u7F6E\u8D39\u7528\uFF0C\u6B64\u540E\u6309\u5E7F\u5DDE\u751F\u6D3B\u6210\u672C\u6A21\u62DF\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: 5500, oneTimeCost: 8e3 },
+          parameters: { newCity: "\u5E7F\u5DDE" }
+        },
+        {
+          eventId: "b-prep-2",
+          eventType: "civil_prep",
+          month: 2,
+          title: "\u8F9E\u804C\u5168\u804C\u5907\u8003\u516C\u52A1\u5458\uFF08\u865A\u6784\uFF09",
+          description: "\u5907\u8003\u671F\u65E0\u5DE5\u8D44\u6536\u5165\uFF08\u7528\u6237\u8BBE\u5B9A\uFF09\uFF0C\u6BCF\u6708\u5907\u8003\u6210\u672C 1500 \u5143\u3002",
+          financialImpact: { kind: "exam_prep", monthlyIncome: 0, prepCostPerMonth: 1500 },
+          parameters: { target: "\u865A\u6784\u5C97\u4F4D" }
+        },
+        {
+          eventId: "b-success-14",
+          eventType: "civil_success",
+          month: 14,
+          title: "\u8003\u516C\u6210\u529F\u5165\u804C\uFF08\u865A\u6784\uFF09",
+          description: "\u60C5\u666F\u8BBE\u5B9A\u4E3A\u6210\u529F\u4E0A\u5CB8\uFF0C\u5F00\u59CB\u516C\u52A1\u5458\u9636\u6BB5\u3002",
+          financialImpact: { kind: "income_change", newMonthlyIncome: 8500 }
+        },
+        {
+          eventId: "b-raise-20",
+          eventType: "pay_raise",
+          month: 20,
+          title: "\u804C\u7EA7\u664B\u5347\u52A0\u85AA\uFF08\u865A\u6784\uFF09",
+          description: "\u804C\u7EA7\u5E76\u884C\u8C03\u6574\uFF0C\u6708\u6536\u5165\u4E0A\u8C03\u3002",
+          financialImpact: { kind: "income_change", newMonthlyIncome: 9500 }
+        },
+        {
+          eventId: "b-car-28",
+          eventType: "major_purchase",
+          month: 28,
+          title: "\u8D2D\u8F66\uFF08\u865A\u6784\uFF09",
+          description: "\u4E00\u6B21\u6027\u5927\u989D\u6D88\u8D39\u3002",
+          financialImpact: { kind: "one_time_expense", amount: 3e4 }
+        }
+      ]
     }
   ];
 
   // src/index.ts
   var OneDecision = {
-    version: "0.1.0",
+    version: "0.2.0",
     SIMULATION_MONTHS,
     RAISE_INTERVAL_MONTHS,
     SNAPSHOT_MONTHS,
+    LIFE_EVENT_TYPES,
+    isLifeEventType,
     simulateRoute,
     compareRoutes,
     validateRouteInput,

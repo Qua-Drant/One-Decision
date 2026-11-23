@@ -18,6 +18,130 @@ export interface MajorExpenseInput {
   label?: string;
 }
 
+/** 职业状态：employed 在职；unemployed 失业；job_gap 跳槽空窗；exam_prep 备考；student 读研 */
+export type CareerStatus = 'employed' | 'unemployed' | 'job_gap' | 'exam_prep' | 'student';
+
+export const LIFE_EVENT_TYPES = [
+  'job_start',
+  'promotion',
+  'job_change',
+  'pay_cut',
+  'pay_raise',
+  'unemployment',
+  'reemployment',
+  'postgrad_prep',
+  'postgrad_success',
+  'postgrad_failure',
+  'civil_prep',
+  'civil_success',
+  'civil_failure',
+  'relocation',
+  'rent_change',
+  'major_purchase',
+  'medical_expense',
+  'city_migration',
+] as const;
+
+export type LifeEventType = (typeof LIFE_EVENT_TYPES)[number];
+
+/** 财务影响：按事件类别区分的严格类型载荷 */
+export type FinancialImpact =
+  | { kind: 'income_change'; newMonthlyIncome: number; oneTimeCost?: number }
+  | { kind: 'job_change'; newMonthlyIncome: number; gapMonths: number }
+  | { kind: 'income_pause'; durationMonths: number | null }
+  | { kind: 'income_resume'; monthlyIncome: number | null }
+  | { kind: 'exam_prep'; monthlyIncome: number; prepCostPerMonth: number }
+  | { kind: 'exam_failure'; plan: 'continue_prep' | 'work'; newMonthlyIncome?: number }
+  | { kind: 'one_time_expense'; amount: number }
+  | { kind: 'expense_change'; newMonthlyExpense: number; oneTimeCost?: number };
+
+interface LifeEventBase {
+  eventId: string;
+  /** 事件发生月份，1-36 */
+  month: number;
+  title: string;
+  description?: string;
+}
+
+/**
+ * 人生事件：eventType 与 financialImpact.kind 一一对应。
+ * 收入类金额均为税后口径；income_pause.durationMonths 为 null 表示持续到再就业事件或模拟结束；
+ * income_resume.monthlyIncome 为 null 表示恢复失业前的工资基数；
+ * exam_failure.plan='work' 时必须提供 newMonthlyIncome。
+ */
+export type LifeEvent = LifeEventBase &
+  (
+    | {
+        eventType: 'job_start' | 'promotion' | 'pay_raise' | 'pay_cut' | 'civil_success';
+        financialImpact: { kind: 'income_change'; newMonthlyIncome: number };
+        parameters?: { note?: string };
+      }
+    | {
+        eventType: 'postgrad_success';
+        financialImpact: { kind: 'income_change'; newMonthlyIncome: number; oneTimeCost?: number };
+        parameters?: { school?: string };
+      }
+    | {
+        eventType: 'job_change';
+        financialImpact: { kind: 'job_change'; newMonthlyIncome: number; gapMonths: number };
+        parameters?: { employer?: string };
+      }
+    | {
+        eventType: 'unemployment';
+        financialImpact: { kind: 'income_pause'; durationMonths: number | null };
+        parameters?: { reason?: string };
+      }
+    | {
+        eventType: 'reemployment';
+        financialImpact: { kind: 'income_resume'; monthlyIncome: number | null };
+        parameters?: { occupation?: string };
+      }
+    | {
+        eventType: 'postgrad_prep' | 'civil_prep';
+        financialImpact: { kind: 'exam_prep'; monthlyIncome: number; prepCostPerMonth: number };
+        parameters?: { target?: string };
+      }
+    | {
+        eventType: 'postgrad_failure' | 'civil_failure';
+        financialImpact: { kind: 'exam_failure'; plan: 'continue_prep' | 'work'; newMonthlyIncome?: number };
+        parameters?: { note?: string };
+      }
+    | {
+        eventType: 'relocation' | 'major_purchase' | 'medical_expense';
+        financialImpact: { kind: 'one_time_expense'; amount: number };
+        parameters?: { note?: string };
+      }
+    | {
+        eventType: 'rent_change';
+        financialImpact: { kind: 'expense_change'; newMonthlyExpense: number };
+        parameters?: { reason?: string };
+      }
+    | {
+        eventType: 'city_migration';
+        financialImpact: { kind: 'expense_change'; newMonthlyExpense: number; oneTimeCost?: number };
+        parameters?: { newCity?: string };
+      }
+  );
+
+/** 事件时间线条目：记录事件生效前后的状态变化，用于追溯影响 */
+export interface EventTimelineEntry {
+  month: number;
+  eventId: string;
+  eventType: LifeEventType;
+  title: string;
+  description?: string;
+  /** 中文影响摘要 */
+  summary: string;
+  /** 事件前后的月收入水平（失业/空窗归零前的基数口径） */
+  incomeLevelBefore?: number;
+  incomeLevelAfter?: number;
+  expenseLevelBefore?: number;
+  expenseLevelAfter?: number;
+  oneTimeExpense?: number;
+  statusBefore?: CareerStatus;
+  statusAfter?: CareerStatus;
+}
+
 export interface RouteInput {
   routeId: string;
   routeName: string;
@@ -35,6 +159,8 @@ export interface RouteInput {
   incomeGrowthRate: number;
   unemploymentEvents: UnemploymentEventInput[];
   majorExpenses: MajorExpenseInput[];
+  /** 人生事件（可选）。与旧版 unemploymentEvents/majorExpenses 可共存，统一进入事件管线 */
+  lifeEvents?: LifeEvent[];
 }
 
 export interface MonthRecord {
@@ -50,6 +176,10 @@ export interface MonthRecord {
   closingSavings: number;
   unemployed: boolean;
   majorExpenseLabels: string[];
+  /** 当月职业状态 */
+  careerStatus: CareerStatus;
+  /** 当月生效（含当月施加影响）的事件 id，按处理顺序排列 */
+  appliedEventIds: string[];
 }
 
 export type RiskEventType = 'unemployment' | 'negative_balance';
@@ -92,6 +222,22 @@ export interface RouteResult {
   /** 第 36 月末的安全缓冲月数 */
   safetyBufferMonths: number | null;
   riskEvents: RiskEvent[];
+  /** 完整事件记录（含旧版失业/大额支出归一化后的事件），按处理顺序排列 */
+  events: LifeEvent[];
+  /** 按月份排列的事件时间线，含每个事件的影响追溯 */
+  eventTimeline: EventTimelineEntry[];
+  /** 36 个月月度状态（与 months 为同一数组） */
+  monthlySnapshots: MonthRecord[];
+  /** 第 36 月末职业状态 */
+  careerStatus: CareerStatus;
+  /** 第 36 月实际入账收入 */
+  monthlyIncome: number;
+  /** 第 36 月生活支出（含备考成本） */
+  monthlyExpense: number;
+  /** 第 36 月末累计存款（等于 totals.finalSavings） */
+  savings: number;
+  /** 风险记录（与 riskEvents 为同一数组） */
+  risks: RiskEvent[];
 }
 
 export interface ValidationResult {

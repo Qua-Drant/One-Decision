@@ -1,6 +1,7 @@
 import { HtmlElementBase } from './base';
 import type { RouteInput, ValidationResult } from '../types';
 import { BASE_CSS } from './styles';
+import { OdEventEditor, type OdEventsChangeDetail } from './event-editor';
 
 export interface OdChangeDetail {
   value: RouteInput;
@@ -38,6 +39,7 @@ export const FALLBACK_DEFAULT_ROUTE: RouteInput = {
   incomeGrowthRate: 0.05,
   unemploymentEvents: [],
   majorExpenses: [],
+  lifeEvents: [],
 };
 
 const FORM_CSS = `
@@ -52,6 +54,7 @@ const FORM_CSS = `
 .row button{flex:none;padding:2px 8px}
 .head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .empty{color:var(--od-muted,#7A8489);font-size:12px;margin-top:6px}
+.events{margin-top:14px}
 `;
 
 export class OdRouteForm extends HtmlElementBase {
@@ -120,11 +123,24 @@ export class OdRouteForm extends HtmlElementBase {
             <div data-list="me"></div>
           </section>
         </div>
+        <section class="events">
+          <od-event-editor></od-event-editor>
+        </section>
         <div data-role="alerts"></div>
       </div>`;
     this.renderLists();
     this.bindStatic(wrap);
+    this.bindEventEditor(wrap);
     this.refreshAlerts();
+  }
+
+  private bindEventEditor(wrap: HTMLElement): void {
+    const editor = wrap.querySelector('od-event-editor') as OdEventEditor;
+    editor.events = this._draft.lifeEvents ?? [];
+    editor.addEventListener('od-events-change', (ev) => {
+      this._draft.lifeEvents = (ev as CustomEvent<OdEventsChangeDetail>).detail.events;
+      this.emit();
+    });
   }
 
   private textField(key: 'routeName' | 'city' | 'occupation', label: string, val: string): string {

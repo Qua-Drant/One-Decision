@@ -2,7 +2,10 @@ import {
   RAISE_INTERVAL_MONTHS,
   SIMULATION_MONTHS,
   SNAPSHOT_MONTHS,
+  type CareerStatus,
   type ComparisonResult,
+  type EventTimelineEntry,
+  type LifeEvent,
   type MonthRecord,
   type RiskEvent,
   type RouteInput,
@@ -12,6 +15,7 @@ import {
   type YearlySnapshot,
 } from './types';
 import { assertValidRouteInput } from './validate';
+import { collectEvents, groupEventsByMonth, pauseEndMonth } from './events';
 
 export function round2(x: number): number {
   return Math.round((x + Number.EPSILON) * 100) / 100;
@@ -43,8 +47,10 @@ export function buildUnemploymentMonthSet(events: UnemploymentEventInput[]): Set
 }
 
 /**
+ * 无事件口径的收入公式（保留供外部使用）：
  * 有效收入 = 税后基数 × (1 + 年调薪率) ^ 已完成的调薪次数 − 失业归零
  * 调薪在第 12、24 月末生效：第 1-12 月 0 次，13-24 月 1 次，25-36 月 2 次。
+ * simulateRoute 内部已改用事件驱动的状态机；无事件时两者逐月等价。
  */
 export function effectiveIncomeAt(route: RouteInput, month: number, unemployed: boolean): number {
   if (unemployed) return 0;
@@ -52,7 +58,7 @@ export function effectiveIncomeAt(route: RouteInput, month: number, unemployed: 
   return route.monthlyIncome * Math.pow(1 + route.incomeGrowthRate, raisesApplied);
 }
 
-function buildYearlySnapshots(months: MonthRecord[], monthlyExpense: number): YearlySnapshot[] {
+function buildYearlySnapshots(months: MonthRecord[]): YearlySnapshot[] {
   return SNAPSHOT_MONTHS.map((atMonth) => {
     const slice = months.slice(0, atMonth);
     const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
@@ -64,7 +70,7 @@ function buildYearlySnapshots(months: MonthRecord[], monthlyExpense: number): Ye
       savings,
       cumulativeIncome,
       cumulativeExpense,
-      safetyBufferMonths: bufferMonths(savings, monthlyExpense),
+      safetyBufferMonths: bufferMonths(savings, rec ? rec.livingExpense : 0),
     };
   });
 }
@@ -75,31 +81,254 @@ function bufferMonths(savings: number, monthlyLivingExpense: number): number | n
   return round1(savings / monthlyLivingExpense);
 }
 
+interface SimState {
+  /** 在职月工资基数（年度调薪与加薪/降薪事件作用于此） */
+  baseIncome: number;
+  livingExpense: number;
+  /** 无收入期（失业/空窗）结束月，含当月；null 表示无 */
+  zeroUntil: number | null;
+  pauseStatus: 'unemployed' | 'job_gap';
+  /** 跳槽空窗结束后待生效的新工作 */
+  pendingJob: { fromMonth: number; income: number } | null;
+  prep: { track: 'postgrad' | 'civil'; income: number; costPerMonth: number } | null;
+  student: { income: number } | null;
+}
+
+function statusOf(state: SimState, month: number): CareerStatus {
+  if (state.zeroUntil !== null && month <= state.zeroUntil) return state.pauseStatus;
+  if (state.prep) return 'exam_prep';
+  if (state.student) return 'student';
+  return 'employed';
+}
+
+/** 收入水平（不含失业/空窗归零）：备考与读研收入为用户设定值，不参与年度调薪 */
+function incomeLevelOf(state: SimState): number {
+  if (state.prep) return state.prep.income;
+  if (state.student) return state.student.income;
+  return state.baseIncome;
+}
+
+function livingTotalOf(state: SimState): number {
+  return state.livingExpense + (state.prep ? state.prep.costPerMonth : 0);
+}
+
+interface MonthAccumulator {
+  extra: number;
+  labels: string[];
+  appliedEventIds: string[];
+  timeline: EventTimelineEntry[];
+}
+
+function clearToEmployed(state: SimState): void {
+  state.zeroUntil = null;
+  state.pendingJob = null;
+  state.prep = null;
+  state.student = null;
+}
+
+function applyEvent(state: SimState, e: LifeEvent, month: number, acc: MonthAccumulator): void {
+  const incomeBefore = incomeLevelOf(state);
+  const expenseBefore = livingTotalOf(state);
+  const statusBefore = statusOf(state, month);
+  let summary = '';
+  let oneTime: number | undefined;
+
+  const addOneTime = (amount: number) => {
+    oneTime = (oneTime ?? 0) + amount;
+    acc.extra += amount;
+    acc.labels.push(e.title);
+  };
+
+  switch (e.eventType) {
+    case 'job_start':
+    case 'civil_success': {
+      clearToEmployed(state);
+      state.baseIncome = e.financialImpact.newMonthlyIncome;
+      summary = e.eventType === 'job_start'
+        ? `入职新工作，当月起月收入 ${formatCNY(state.baseIncome)}。`
+        : `考公成功，进入公务员阶段，当月起月收入 ${formatCNY(state.baseIncome)}。`;
+      break;
+    }
+    case 'promotion':
+    case 'pay_raise':
+    case 'pay_cut': {
+      state.baseIncome = e.financialImpact.newMonthlyIncome;
+      const verb = e.eventType === 'promotion' ? '升职' : e.eventType === 'pay_raise' ? '加薪' : '降薪';
+      summary = `${verb}，当月起月收入调整为 ${formatCNY(state.baseIncome)}（后续年度调薪在此基础上复合）。`;
+      break;
+    }
+    case 'postgrad_success': {
+      state.prep = null;
+      state.student = { income: e.financialImpact.newMonthlyIncome };
+      state.zeroUntil = null;
+      state.pendingJob = null;
+      summary = `考研成功，进入读研阶段，当月起月收入 ${formatCNY(e.financialImpact.newMonthlyIncome)}（用户设定，不参与年度调薪）。`;
+      if (e.financialImpact.oneTimeCost !== undefined) {
+        addOneTime(e.financialImpact.oneTimeCost);
+        summary += ` 一次性学费等支出 ${formatCNY(e.financialImpact.oneTimeCost)}。`;
+      }
+      break;
+    }
+    case 'job_change': {
+      const { newMonthlyIncome, gapMonths } = e.financialImpact;
+      state.prep = null;
+      state.student = null;
+      if (gapMonths > 0) {
+        state.zeroUntil = Math.min(month + gapMonths - 1, SIMULATION_MONTHS);
+        state.pauseStatus = 'job_gap';
+        state.pendingJob = { fromMonth: month + gapMonths, income: newMonthlyIncome };
+        summary = `跳槽，空窗 ${gapMonths} 个月无工资收入，第 ${month + gapMonths} 月起月收入 ${formatCNY(newMonthlyIncome)}。`;
+      } else {
+        clearToEmployed(state);
+        state.baseIncome = newMonthlyIncome;
+        summary = `跳槽（无空窗），当月起月收入 ${formatCNY(newMonthlyIncome)}。`;
+      }
+      break;
+    }
+    case 'unemployment': {
+      const end = pauseEndMonth(month, e.financialImpact.durationMonths);
+      state.zeroUntil = Math.max(state.zeroUntil ?? 0, end);
+      state.pauseStatus = 'unemployed';
+      summary = e.financialImpact.durationMonths === null
+        ? '失业，当月起收入归零，直至再就业事件或模拟结束。'
+        : `失业，当月起收入归零 ${e.financialImpact.durationMonths} 个月（超出第 36 月部分截断）。`;
+      break;
+    }
+    case 'reemployment': {
+      clearToEmployed(state);
+      if (e.financialImpact.monthlyIncome !== null) {
+        state.baseIncome = e.financialImpact.monthlyIncome;
+        summary = `再就业，当月起月收入 ${formatCNY(state.baseIncome)}。`;
+      } else {
+        summary = `再就业，当月起恢复原工资基数 ${formatCNY(state.baseIncome)}。`;
+      }
+      break;
+    }
+    case 'postgrad_prep':
+    case 'civil_prep': {
+      const track = e.eventType === 'postgrad_prep' ? 'postgrad' : 'civil';
+      state.prep = {
+        track,
+        income: e.financialImpact.monthlyIncome,
+        costPerMonth: e.financialImpact.prepCostPerMonth,
+      };
+      state.student = null;
+      state.zeroUntil = null;
+      state.pendingJob = null;
+      summary = `开始${track === 'postgrad' ? '考研' : '考公'}备考，备考期月收入 ${formatCNY(state.prep.income)}（用户设定），备考成本 ${formatCNY(state.prep.costPerMonth)}/月计入生活支出。`;
+      break;
+    }
+    case 'postgrad_failure':
+    case 'civil_failure': {
+      const exam = e.eventType === 'postgrad_failure' ? '考研' : '考公';
+      if (e.financialImpact.plan === 'work') {
+        clearToEmployed(state);
+        state.baseIncome = e.financialImpact.newMonthlyIncome!;
+        summary = `${exam}失败，按用户设定就业，当月起月收入 ${formatCNY(state.baseIncome)}。`;
+      } else {
+        summary = `${exam}失败，按用户设定继续备考，收入与支出状态不变。`;
+      }
+      break;
+    }
+    case 'relocation':
+    case 'major_purchase':
+    case 'medical_expense': {
+      addOneTime(e.financialImpact.amount);
+      const verb = e.eventType === 'relocation' ? '搬家' : e.eventType === 'medical_expense' ? '医疗/突发支出' : '大额消费';
+      summary = `${verb}，当月一次性支出 ${formatCNY(e.financialImpact.amount)}（仅扣一次）。`;
+      break;
+    }
+    case 'rent_change': {
+      state.livingExpense = e.financialImpact.newMonthlyExpense;
+      summary = `租金变化，当月起月生活支出调整为 ${formatCNY(state.livingExpense)}。`;
+      break;
+    }
+    case 'city_migration': {
+      state.livingExpense = e.financialImpact.newMonthlyExpense;
+      summary = `城市迁移，当月起月生活支出调整为 ${formatCNY(state.livingExpense)}`;
+      if (e.financialImpact.oneTimeCost !== undefined) {
+        addOneTime(e.financialImpact.oneTimeCost);
+        summary += `，一次性搬迁安置支出 ${formatCNY(e.financialImpact.oneTimeCost)}`;
+      }
+      summary += '。';
+      break;
+    }
+  }
+
+  acc.appliedEventIds.push(e.eventId);
+  acc.timeline.push({
+    month,
+    eventId: e.eventId,
+    eventType: e.eventType,
+    title: e.title,
+    description: e.description,
+    summary,
+    incomeLevelBefore: round2(incomeBefore),
+    incomeLevelAfter: round2(incomeLevelOf(state)),
+    expenseLevelBefore: round2(expenseBefore),
+    expenseLevelAfter: round2(livingTotalOf(state)),
+    oneTimeExpense: oneTime !== undefined ? round2(oneTime) : undefined,
+    statusBefore,
+    statusAfter: statusOf(state, month),
+  });
+}
+
+/**
+ * 事件驱动的 36 个月模拟。处理规则：
+ * 1. 事件按（月份, 优先级, 输入顺序）处理：职业/考试状态 → 支出水平 → 一次性支出；
+ * 2. 第 13/25 月先对工资基数做年度调薪（备考/读研期间冻结），再处理当月事件（事件设定的收入为绝对值）；
+ * 3. 失业/空窗期收入归零，优先级高于备考/读研收入；备考与读研收入为用户设定，不参与年度调薪；
+ * 4. 一次性支出只在事件月份扣除一次；旧版 unemploymentEvents/majorExpenses 归一化后进入同一管线。
+ */
 export function simulateRoute(input: unknown): RouteResult {
   assertValidRouteInput(input);
   const route = input as RouteInput;
 
-  const unemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
-  const extraByMonth = new Map<number, { amount: number; labels: string[] }>();
-  for (const e of route.majorExpenses) {
-    const prev = extraByMonth.get(e.month) ?? { amount: 0, labels: [] };
-    prev.amount += e.amount;
-    prev.labels.push(e.label ?? '大额支出');
-    extraByMonth.set(e.month, prev);
-  }
+  const events = collectEvents(route);
+  const byMonth = groupEventsByMonth(events);
+  const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
+
+  const state: SimState = {
+    baseIncome: route.monthlyIncome,
+    livingExpense: route.monthlyExpense,
+    zeroUntil: null,
+    pauseStatus: 'unemployed',
+    pendingJob: null,
+    prep: null,
+    student: null,
+  };
 
   const months: MonthRecord[] = [];
   const riskEvents: RiskEvent[] = [];
+  const eventTimeline: EventTimelineEntry[] = [];
   let balance = route.initialSavings;
   let minBalance = Infinity;
   let minBalanceMonth = 1;
 
   for (let m = 1; m <= SIMULATION_MONTHS; m++) {
-    const unemployed = unemploymentMonths.has(m);
-    const income = round2(effectiveIncomeAt(route, m, unemployed));
-    const living = round2(route.monthlyExpense);
-    const extraEntry = extraByMonth.get(m);
-    const extra = extraEntry ? round2(extraEntry.amount) : 0;
+    if (state.pendingJob && m >= state.pendingJob.fromMonth) {
+      state.baseIncome = state.pendingJob.income;
+      state.pendingJob = null;
+      state.zeroUntil = null;
+    }
+    // 年度调薪作用于工资基数：失业/空窗期照常累计（恢复工作时含累计调薪，与旧引擎一致）；
+    // 备考/读研期间基数冻结，其收入为用户设定值。
+    const statusBeforeRaise = statusOf(state, m);
+    if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== 'exam_prep' && statusBeforeRaise !== 'student') {
+      state.baseIncome *= 1 + route.incomeGrowthRate;
+    }
+
+    const acc: MonthAccumulator = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
+    for (const e of byMonth.get(m) ?? []) {
+      applyEvent(state, e, m, acc);
+    }
+    eventTimeline.push(...acc.timeline);
+
+    const status = statusOf(state, m);
+    const unemployed = status === 'unemployed' || status === 'job_gap';
+    const income = round2(unemployed ? 0 : incomeLevelOf(state));
+    const living = round2(livingTotalOf(state));
+    const extra = round2(acc.extra);
     const opening = round2(balance);
     balance = opening + income - living - extra;
 
@@ -116,7 +345,9 @@ export function simulateRoute(input: unknown): RouteResult {
       extraExpense: extra,
       closingSavings: closing,
       unemployed,
-      majorExpenseLabels: extraEntry ? [...extraEntry.labels] : [],
+      majorExpenseLabels: [...acc.labels],
+      careerStatus: status,
+      appliedEventIds: acc.appliedEventIds,
     });
 
     if (closing < minBalance) {
@@ -132,22 +363,14 @@ export function simulateRoute(input: unknown): RouteResult {
         amount: closing,
       });
     }
-    if (extra > 0) {
-      // 大额支出本身是计划内事件，不单列为风险，由逐月明细呈现
-    }
   }
 
-  const sortedStarts = [...route.unemploymentEvents]
-    .map((e) => e.startMonth)
-    .filter((s) => unemploymentMonths.has(s))
-    .sort((a, b) => a - b);
-  const visited = new Set<number>();
-  for (const start of sortedStarts) {
-    if (visited.has(start)) continue;
+  for (let start = 1; start <= SIMULATION_MONTHS; start++) {
+    if (!months[start - 1]!.unemployed) continue;
+    if (start > 1 && months[start - 2]!.unemployed) continue;
     let span = 0;
     let m = start;
-    while (m <= SIMULATION_MONTHS && unemploymentMonths.has(m)) {
-      visited.add(m);
+    while (m <= SIMULATION_MONTHS && months[m - 1]!.unemployed) {
       span++;
       m++;
     }
@@ -155,20 +378,23 @@ export function simulateRoute(input: unknown): RouteResult {
       month: start,
       type: 'unemployment',
       severity: span >= 6 ? 'critical' : 'warning',
-      message: `第 ${start} 月起失业，收入归零 ${span} 个月，之后按原薪资水平恢复。`,
+      message: legacyUnemploymentMonths.has(start)
+        ? `第 ${start} 月起失业，收入归零 ${span} 个月，之后按原薪资水平恢复。`
+        : `第 ${start} 月起无工资收入 ${span} 个月（失业或求职空窗）。`,
     });
   }
 
   const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
   const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
   const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
-  const finalSavings = months[months.length - 1]!.closingSavings;
+  const last = months[months.length - 1]!;
+  const finalSavings = last.closingSavings;
 
   return {
     routeId: route.routeId,
     routeName: route.routeName,
     months,
-    yearlySnapshots: buildYearlySnapshots(months, route.monthlyExpense),
+    yearlySnapshots: buildYearlySnapshots(months),
     totals: {
       totalIncome,
       totalLivingExpense,
@@ -177,20 +403,24 @@ export function simulateRoute(input: unknown): RouteResult {
       finalSavings,
       minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth },
     },
-    safetyBufferMonths: bufferMonths(finalSavings, route.monthlyExpense),
+    safetyBufferMonths: bufferMonths(finalSavings, last.livingExpense),
     riskEvents,
+    events,
+    eventTimeline,
+    monthlySnapshots: months,
+    careerStatus: last.careerStatus,
+    monthlyIncome: last.effectiveIncome,
+    monthlyExpense: last.livingExpense,
+    savings: finalSavings,
+    risks: riskEvents,
   };
 }
 
 export function riskProfileOf(result: RouteResult): RouteRiskProfile {
-  const unemployment = result.riskEvents.filter((e) => e.type === 'unemployment');
   const negative = result.riskEvents.filter((e) => e.type === 'negative_balance');
   const majorTotal = result.months.reduce((s, r) => s + r.extraExpense, 0);
   return {
-    unemploymentMonths: unemployment.reduce((s, e) => {
-      const mm = e.message.match(/归零 (\d+) 个月/);
-      return s + (mm ? Number(mm[1]) : 1);
-    }, 0),
+    unemploymentMonths: result.months.filter((r) => r.unemployed).length,
     negativeBalanceMonths: negative.length,
     firstDeficitMonth: negative.length > 0 ? negative[0]!.month : null,
     majorExpenseCount: result.months.filter((r) => r.extraExpense > 0).length,

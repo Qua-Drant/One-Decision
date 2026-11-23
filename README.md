@@ -26,11 +26,50 @@
   校验保证结果不含 NaN/Infinity。
 - `EXAMPLE_ROUTES` 为虚构演示数据，不代表真实就业或薪酬统计。
 
+## 人生事件（LifeEvent）
+
+`RouteInput.lifeEvents?: LifeEvent[]` 为可选事件数组，与旧版 `unemploymentEvents` /
+`majorExpenses` 可共存（旧字段内部归一化为事件，进入同一管线）。每个事件含
+`eventId` / `eventType` / `month`(1-36) / `title` / `description?` / `financialImpact` / `parameters?`，
+`eventType` 与 `financialImpact.kind` 均为判别联合类型，非法组合在校验期拒绝。
+
+18 种事件类型：
+
+| 分组 | 类型 | 财务影响 |
+|---|---|---|
+| 职业 | `job_start` 入职 / `promotion` 升职 / `pay_raise` 加薪 / `pay_cut` 降薪 / `civil_success` 考公成功 | `income_change`：当月起设定新月收入（绝对值） |
+| 职业 | `job_change` 跳槽 | `job_change`：`gapMonths` 个月空窗无工资，之后按新薪入账（0=无缝） |
+| 职业 | `unemployment` 失业 | `income_pause`：`durationMonths` 个月归零；`null`=直到再就业或模拟结束 |
+| 职业 | `reemployment` 再就业 | `income_resume`：`monthlyIncome` 为 `null` 时恢复原工资基数 |
+| 考试 | `postgrad_prep` / `civil_prep` 备考 | `exam_prep`：备考期收入**由用户设定**（可为 0），`prepCostPerMonth` 计入月支出 |
+| 考试 | `postgrad_success` 考研成功 | `income_change`：进入读研阶段（设定补贴不参与年度调薪），可选一次性学费 |
+| 考试 | `postgrad_failure` / `civil_failure` 失败 | `exam_failure`：`plan='work'` 按设定收入就业；`plan='continue_prep'` 继续备考 |
+| 生活 | `relocation` 搬家 / `major_purchase` 大额消费 / `medical_expense` 医疗突发 | `one_time_expense`：仅事件当月扣一次 |
+| 生活 | `rent_change` 租金变化 | `expense_change`：当月起调整月生活支出 |
+| 生活 | `city_migration` 城市迁移 | `expense_change`：调整月支出 + 可选一次性搬迁费 |
+
+处理规则：
+
+1. 事件按（月份, 优先级, 输入顺序）处理：**职业/考试状态事件 → 支出水平变化 → 一次性支出**；
+   同月同优先级按输入顺序，后处理的收入事件覆盖先处理的。
+2. 第 13/25 月先对工资基数做年度调薪，再处理当月事件；失业/空窗期调薪照常累计
+   （恢复工作时含累计调薪），备考/读研期间基数冻结。
+3. 失业/空窗的零收入优先于备考/读研收入；入职、再就业、考公成功、开始备考会结束失业/空窗状态；
+   跳槽空窗以事件设定为准。重叠失业区间合并为连续区间。
+4. 考试成功/失败是**用户显式设定的情景结果**，引擎不模拟任何真实考试概率。
+5. 一次性支出只在事件月份扣除一次；每个事件的影响可在 `eventTimeline` 与
+   逐月 `appliedEventIds` 中追溯。
+
+`RouteResult` 在原有字段之外新增：`events`（含旧字段归一化后的完整事件记录）、
+`eventTimeline`（按月影响摘要与前后状态）、`monthlySnapshots`（= `months`）、
+`careerStatus` / `monthlyIncome` / `monthlyExpense` / `savings`（第 36 月末状态）、`risks`（= `riskEvents`）。
+`MonthRecord` 新增 `careerStatus`（employed/unemployed/job_gap/exam_prep/student）与 `appliedEventIds`。
+
 ## API
 
 | 函数 | 说明 |
 |---|---|
-| `simulateRoute(input)` | 校验并模拟单条路线，返回 `RouteResult`（36 逐月明细、12/24/36 年度快照、三年累计、最低余额、缓冲月数、风险事件） |
+| `simulateRoute(input)` | 校验并模拟单条路线，返回 `RouteResult`（36 逐月明细、12/24/36 年度快照、三年累计、最低余额、缓冲月数、风险事件、事件时间线） |
 | `compareRoutes(a, b)` | 模拟并对比两条路线，差值统一为 A − B，含 `prosCons` 中文要点 |
 | `validateRouteInput(input)` | 不抛错的校验：`{ valid, errors, warnings }`，建议输入组件实时调用 |
 | `formatCNY(x)` | 金额格式化为 `¥1,234.50` |
@@ -43,7 +82,8 @@
 
 `routeId` `routeName` `city` `occupation`（后两者仅展示）｜`initialSavings`（第 0 月存款，元）｜
 `monthlyIncome`（税后，元/月）｜`monthlyExpense`（元/月）｜`incomeGrowthRate`（0.05=年涨5%，-0.9~1.0）｜
-`unemploymentEvents: [{startMonth, durationMonths, reason?}]`｜`majorExpenses: [{month, amount, label?}]`
+`unemploymentEvents: [{startMonth, durationMonths, reason?}]`｜`majorExpenses: [{month, amount, label?}]`｜
+`lifeEvents?: LifeEvent[]`（见上节）
 
 ## 本地开发
 
@@ -51,7 +91,7 @@
 npm install   # typescript + esbuild（仅开发用，产物零依赖）
 npm run typecheck
 npm run build # -> dist/decision-engine.js + dist/decision-ui.js + dist/od-tokens.css
-npm test      # node:test 针对 dist 产物（引擎 14 例 + 展示层 5 例）
+npm test      # node:test 针对 dist 产物（引擎 + 展示层 + 场景 oracle + 事件 + AI Schema 共 63 例）
 ```
 
 ## 参数输入与结果展示组件（decision-ui.js）
@@ -97,8 +137,9 @@ Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引�
 
 | 元素 | Props | 说明 |
 |---|---|---|
-| `od-route-form` | `value` / `defaults` / `title` | 九类参数输入、实时校验提示、事件增删、恢复默认；派发 `od-change`（含 value 与 validation） |
-| `od-route-result` | `result` / `error` | 三年快照、累计收支、最终存款、最低余额、安全缓冲、风险记录 |
+| `od-route-form` | `value` / `defaults` / `title` | 九类参数输入、实时校验提示、失业/大额支出增删、人生事件编辑器、恢复默认；派发 `od-change`（含 value 与 validation） |
+| `od-event-editor` | `events` | 人生事件添加/类型切换/月份与参数修改/删除；派发 `od-events-change`（已嵌入 od-route-form） |
+| `od-route-result` | `result` / `error` | 第 36 月末状态摘要、三年快照、累计收支、最终存款、最低余额、安全缓冲、事件时间线、36 月逐月明细（折叠）、风险记录 |
 | `od-comparison` | `comparison` | 存款胜者、安全性胜者（含判定理由）、双方主要风险、双方机会成本 |
 | `od-simulator` | `routes` / `defaults` | 编排以上三者，参数变更自动重算；`getResults()` 取回结果 |
 
@@ -108,3 +149,62 @@ Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引�
 **设计令牌（临时）**：`od-tokens.css` 的值取自 Tideline 官方样式（日间 + `[data-theme="night"]` 夜航），
 组件内部一律 `var(--od-*)` 引用并带同值回退。成员 A 的 DESIGN.md 发布后仅替换该文件即可整体换肤。
 独立验收页见 `preview/index.html`（不属于成员 A 首页）。
+
+## AI 人生决策顾问（第二阶段）
+
+自然语言描述困境 → AI 提取信息（区分 明确/推断/未知）→ 关键补充问题（≤3 个）→
+生成两条候选路线（LifeEvent 结构）→ 用户编辑并确认 → 交给现有引擎模拟。
+**LLM 不做任何财务计算**；AI 输出经 `validateAIResponse` 严格校验，非法数据绝不进入引擎。
+
+### 启动与配置
+
+```bash
+cp .env.example .env   # 在 .env 填入 DEEPSEEK_API_KEY（.env 已被 git 忽略，严禁提交）
+npm run build
+npm run dev            # http://localhost:8787/ （静态页面 + /api/ai 代理）
+```
+
+零运行时依赖：`server/index.mjs` 用 node:http + Node 原生 fetch + `process.loadEnvFile`。
+API Key 只存在于服务端环境变量：浏览器只调用同源 `/api/ai`，由服务端附 Key 转发 DeepSeek，
+前端代码与页面不含任何密钥。可选变量：`DEEPSEEK_MODEL`（默认 deepseek-chat）、
+`DEEPSEEK_TIMEOUT_MS`（默认 60000）、`PORT`（默认 8787）。
+
+### 服务端 API
+
+| 端点 | 说明 |
+|---|---|
+| `GET /api/health` | `{ ok, aiConfigured }`，页面加载时探测 AI 可用性 |
+| `POST /api/ai` | `{ task: 'analyze'\|'refine', text, answers?, previous? }` → `{ ok, data }`；失败 `{ ok:false, error:{ code, message } }` |
+
+错误码：`BAD_REQUEST` / `MISSING_API_KEY`(503) / `AUTH` / `RATE_LIMIT` / `TIMEOUT`(504) /
+`NETWORK` / `UPSTREAM` / `EMPTY_RESPONSE` / `INVALID_MODEL_JSON` / `INTERNAL`。
+超时与网络/限流/空内容/坏 JSON 自动重试一次；请求体上限 64KB。
+静态服务禁止访问点文件（`.env`/`.git`）、`node_modules`、`server` 目录。
+
+### AI 模块（src/ai/，与财务计算完全隔离）
+
+| 函数 | 说明 |
+|---|---|
+| `extractDecisionContext(text)` | analyze：提取 userProfile / decisionContext / 补充问题（路线可为 null） |
+| `generateClarificationQuestions(response)` | 本地取影响最大的前 3 个问题 |
+| `generateCandidateRoutes(text, answers, previous)` | refine：必须产出两条通过校验的路线 |
+| `validateAIResponse(raw)` | JSON 解析 + 逐字段 Schema 校验 + 复用 `validateRouteInput`；`routes` 仅在两条路线均合法时非 null |
+| `checkAIHealth()` | 探测服务可用性，失败不阻塞手动模式 |
+
+响应契约（`src/ai/types.ts`，与 `server/prompt.mjs` 同步维护）：
+`userProfile`（10 个字段均含 `value` + `source: stated/inferred/unknown` + `basis`）、
+`decisionContext`、`routeA` / `routeB`（RouteInput 字段 + `events: LifeEvent[]` + `assumptions`）、
+`missingInformation`、`assumptions`、`clarificationQuestions`。
+`unknown` 字段 value 必须为 null；考试成功等不确定结果必须标注为情景假设。
+
+### od-advisor 组件
+
+```html
+<od-advisor id="advisor" target="sim"></od-advisor>
+<od-simulator id="sim"></od-simulator>
+```
+
+`target` 指向确认后载入的 od-simulator。确认后派发 `od-advisor-confirm`（detail.routes）；
+错误态「改用手动输入」派发 `od-advisor-manual`。AI 不可用（未启动服务 / 缺 Key / 断网 / 超时 /
+输出非法）时给出明确提示，手动创建路线入口始终可用。离线单文件试用版
+`dist/one-decision-trial.html` 不含 AI 组件，双击即用不受影响。
