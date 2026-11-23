@@ -91,7 +91,7 @@
 npm install   # typescript + esbuild（仅开发用，产物零依赖）
 npm run typecheck
 npm run build # -> dist/decision-engine.js + dist/decision-ui.js + dist/od-tokens.css
-npm test      # node:test 针对 dist 产物（引擎 + 展示层 + 场景 oracle + 事件 + AI Schema 共 63 例）
+npm test      # node:test 针对 dist 产物（引擎 + 展示层 + 场景 oracle + 事件 + AI Schema + What If 分支 + AI What If Schema 共 91 例）
 ```
 
 ## 参数输入与结果展示组件（decision-ui.js）
@@ -141,7 +141,8 @@ Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引�
 | `od-event-editor` | `events` | 人生事件添加/类型切换/月份与参数修改/删除；派发 `od-events-change`（已嵌入 od-route-form） |
 | `od-route-result` | `result` / `error` | 第 36 月末状态摘要、三年快照、累计收支、最终存款、最低余额、安全缓冲、事件时间线、36 月逐月明细（折叠）、风险记录 |
 | `od-comparison` | `comparison` | 存款胜者、安全性胜者（含判定理由）、双方主要风险、双方机会成本 |
-| `od-simulator` | `routes` / `defaults` | 编排以上三者，参数变更自动重算；`getResults()` 取回结果 |
+| `od-simulator` | `routes` / `defaults` | 编排以上组件与 What If 面板，参数变更自动重算；`getResults()` 取回结果 |
+| `od-whatif` | `getBaseRoutes` / `routes` | What If 分支面板：基于路线 A/B 创建独立情景分支、差异对比、分支航线图、多分支切换/删除/返回原始路线；localStorage 持久化，刷新后重算恢复；派发 `od-branches-change`（已嵌入 od-simulator） |
 
 展示层纯函数在 `OneDecisionUI.present`（`pickSavingsWinner` / `pickSaferRoute` /
 `mainRisksOf` / `opportunityCostOf`），只消费引擎结果，可在 Node 中单测。
@@ -174,7 +175,7 @@ API Key 只存在于服务端环境变量：浏览器只调用同源 `/api/ai`�
 | 端点 | 说明 |
 |---|---|
 | `GET /api/health` | `{ ok, aiConfigured }`，页面加载时探测 AI 可用性 |
-| `POST /api/ai` | `{ task: 'analyze'\|'refine', text, answers?, previous? }` → `{ ok, data }`；失败 `{ ok:false, error:{ code, message } }` |
+| `POST /api/ai` | `{ task: 'analyze'\|'refine', text, answers?, previous? }` 或 `{ task: 'whatif', text, baseRoute }` → `{ ok, data }`；失败 `{ ok:false, error:{ code, message } }` |
 
 错误码：`BAD_REQUEST` / `MISSING_API_KEY`(503) / `AUTH` / `RATE_LIMIT` / `TIMEOUT`(504) /
 `NETWORK` / `UPSTREAM` / `EMPTY_RESPONSE` / `INVALID_MODEL_JSON` / `INTERNAL`。
@@ -208,3 +209,46 @@ API Key 只存在于服务端环境变量：浏览器只调用同源 `/api/ai`�
 错误态「改用手动输入」派发 `od-advisor-manual`。AI 不可用（未启动服务 / 缺 Key / 断网 / 超时 /
 输出非法）时给出明确提示，手动创建路线入口始终可用。离线单文件试用版
 `dist/one-decision-trial.html` 不含 AI 组件，双击即用不受影响。
+
+## What If 人生情景分支模拟（第三阶段）
+
+在不改动原始路线的前提下，修改某个财务参数或人生事件，生成独立「情景分支」，
+调用**同一套引擎**重新运行 36 个月模拟，与原路线对比。原路线输入与结果始终保留；
+每条分支持有创建时的原路线快照（`baseRouteInput`）与独立输入（`routeInput`），
+分支之间、分支与原路线之间无任何共享引用（所有边界深拷贝）。
+
+### 引擎 API（OneDecision.whatif）
+
+| 函数 / 类 | 说明 |
+|---|---|
+| `createScenarioBranch(baseRoute, spec, options?)` | 校验原路线 → 深拷贝 → 应用参数/事件修改 → `simulateRoute` 重算 → 返回 `ScenarioBranch`；原路线对象不被触碰 |
+| `buildBranchInput(baseRoute, spec, branchId)` | 只构建分支输入不模拟（AI 提议的引擎闸门也复用它） |
+| `compareScenarioBranch(branch)` | 复用 `compareRoutes(快照, 分支输入)`，附 `firstDivergenceMonth`（逐月规范化比较的首个差异月） |
+| `describeBranchChanges(branch)` | 修改条件的中文摘要（全局参数标注「自第 1 月重新计算」） |
+| `diffEvents(baseEvents, editedEvents)` | 按 eventId + 规范化 JSON 自动识别增/改/删，键顺序无关 |
+| `editableEventsOf(route)` | 旧版失业/大额支出字段归一化为可编辑事件（id `legacy-*`） |
+| `BranchStore(storage?, key?)` | localStorage 持久化（key `od-whatif-branches-v1`，可注入适配器）；**存储不携带计算结果，恢复时一律重算**；损坏条目丢弃并记入 `restoreIssues`；`list/get` 返回深拷贝 |
+
+`ScenarioBranch`：`branchId` / `parentScenarioId` / `baseScenarioId`（v1 两者同为原路线 id）/
+`branchName` / `description` / `createdAt` / `baseRouteInput` / `routeInput` /
+`modifiedParameters`（before→after）/ `modifiedEvents`（op + before/after）/ `simulationResult`。
+
+可修改参数：`initialSavings` / `monthlyIncome` / `monthlyExpense` / `incomeGrowthRate`（全局，自第 1 月重算）；
+事件修改支持全部 18 种 LifeEvent 的增/改/删（时间点修改只影响该月及以后，之前月份历史逐月一致）。
+
+### od-whatif 面板
+
+已嵌入 `od-simulator`（对比区下方），也可独立使用。选择路线 A/B → 「＋ 探索另一种可能」→
+年份节点（第1/2/3年）联动新增事件默认月份 → 修改参数/事件 → 生成 → 差异表
+（三年后存款 / 累计收支 / 最低余额 / 安全缓冲，差异 = 分支 − 原始）+ 分支航线图
+（原路线实线主色、分支虚线强调色、分叉点标注实际月份）→ 返回原始路线 / 删除分支。
+对比文案只陈述「两次模拟仅相差上述条件」，**不把相关性描述成因果关系**。
+
+### AI What If 提议（可选，手动面板始终可用）
+
+自然语言（如「如果我第二年跳槽呢？空窗两个月」）→ `POST /api/ai { task:'whatif', text, baseRoute }`
+→ LLM 输出结构化修改提议（`WhatIfProposal`：parameterChanges / eventChanges / assumptions / explanation）
+→ `validateWhatIfProposal` 严格 Schema 校验 + `buildBranchInput` 引擎闸门
+→ **预填可编辑表单，用户核对确认后**才 `createScenarioBranch` 模拟。
+AI 只理解意图，不做任何计算、不触碰模拟结果；提示词含「忠实原文」最高优先级规则与示例，
+用户明说的数字不得改写，估计值必须进 assumptions。AI 不可用时手动创建分支不受影响。

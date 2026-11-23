@@ -1,7 +1,7 @@
 // AI 顾问客户端服务：只与本地服务端 /api/ai 通信，前端不接触任何 API Key。
 // 与财务计算逻辑完全隔离：本模块只产出经过校验的 RouteInput，计算仍由 OneDecision 引擎完成。
-import { validateAIResponse } from './validate';
-import type { AIAdvisorResponse, AIValidationResult, ClarificationAnswer, ClarificationQuestion } from './types';
+import { validateAIResponse, validateWhatIfProposal } from './validate';
+import type { AIAdvisorResponse, AIValidationResult, ClarificationAnswer, ClarificationQuestion, WhatIfProposal } from './types';
 import type { RouteInput } from '../types';
 
 export class AIRequestError extends Error {
@@ -93,4 +93,21 @@ export async function checkAIHealth(): Promise<{ available: boolean; aiConfigure
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * What If：把自然语言假设转成结构化修改提议。
+ * AI 只产出修改意图；提议经 validateWhatIfProposal 拦截后供用户确认，
+ * 实际模拟仍由引擎在 createScenarioBranch 中完成。
+ */
+export async function proposeWhatIfChanges(
+  text: string,
+  baseRoute: RouteInput
+): Promise<{ proposal: WhatIfProposal; previewInput: RouteInput; warnings: string[] }> {
+  const data = await postAI({ task: 'whatif', text, baseRoute });
+  const result = validateWhatIfProposal(data, baseRoute);
+  if (!result.valid || !result.proposal || !result.previewInput) {
+    throw new AIRequestError('SCHEMA', `AI 的 What If 提议未通过结构校验，已拦截（不会进入计算引擎）：\n- ${result.errors.slice(0, 5).join('\n- ')}`);
+  }
+  return { proposal: result.proposal, previewInput: result.previewInput, warnings: result.warnings };
 }

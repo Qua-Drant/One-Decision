@@ -1,4 +1,5 @@
 import type { LifeEvent, RouteInput } from '../types';
+import type { EventChangeInput, WhatIfParameter } from '../whatif';
 
 /** 信息溯源：用户明确提供 / AI 推断 / 未知。unknown 的 value 必须为 null。 */
 export type InfoSource = 'stated' | 'inferred' | 'unknown';
@@ -74,4 +75,25 @@ export interface AIValidationResult {
 export interface ClarificationAnswer {
   question: string;
   answer: string;
+}
+
+/** AI 对自然语言 What If 请求的结构化修改提议（只含修改意图，不含任何计算结果） */
+export interface WhatIfProposal {
+  branchName: string;
+  description: string;
+  parameterChanges: Array<{ parameter: WhatIfParameter; value: number }>;
+  eventChanges: EventChangeInput[];
+  /** AI 自行估计的数值（如涨薪幅度、空窗时长），必须向用户明示 */
+  assumptions: string[];
+  /** 向用户解释修改了哪些条件、为什么这样映射 */
+  explanation: string;
+}
+
+export interface WhatIfValidationResult {
+  valid: boolean;
+  errors: string[];
+  warnings: string[];
+  proposal: WhatIfProposal | null;
+  /** 提议应用到原路线副本后的完整输入（已通过引擎输入校验），供确认表单预填 */
+  previewInput: RouteInput | null;
 }

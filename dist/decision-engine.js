@@ -893,9 +893,316 @@
     }
   ];
 
+  // src/whatif.ts
+  var WHATIF_PARAMETERS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate"];
+  var WHATIF_PARAMETER_LABELS = {
+    initialSavings: "\u521D\u59CB\u5B58\u6B3E",
+    monthlyIncome: "\u7A0E\u540E\u6708\u6536\u5165",
+    monthlyExpense: "\u6BCF\u6708\u751F\u6D3B\u652F\u51FA",
+    incomeGrowthRate: "\u9884\u671F\u6536\u5165\u589E\u957F\u7387"
+  };
+  var WhatIfError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "WhatIfError";
+    }
+  };
+  function clone(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function canonicalJson(x) {
+    if (x === null || typeof x !== "object") return JSON.stringify(x) ?? "null";
+    if (Array.isArray(x)) return `[${x.map(canonicalJson).join(",")}]`;
+    const obj = x;
+    const keys = Object.keys(obj).filter((k) => obj[k] !== void 0).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+  }
+  var branchSeq = 0;
+  function nextBranchId() {
+    branchSeq += 1;
+    return `branch-${Date.now().toString(36)}-${branchSeq}`;
+  }
+  function isFiniteNumber2(x) {
+    return typeof x === "number" && Number.isFinite(x);
+  }
+  function editableEventsOf(route) {
+    return clone([...normalizeLegacyEvents(route), ...route.lifeEvents ?? []]);
+  }
+  function buildBranchInput(baseRoute, spec, branchId) {
+    assertValidRouteInput(baseRoute);
+    if (typeof branchId !== "string" || branchId.trim() === "") {
+      throw new WhatIfError("branchId \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (!spec || typeof spec.branchName !== "string" || spec.branchName.trim() === "") {
+      throw new WhatIfError("\u5206\u652F\u540D\u79F0\uFF08branchName\uFF09\u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (spec.description !== void 0 && typeof spec.description !== "string") {
+      throw new WhatIfError("\u5206\u652F\u63CF\u8FF0\uFF08description\uFF09\u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    }
+    const base = baseRoute;
+    const working = clone(base);
+    working.lifeEvents = editableEventsOf(base);
+    working.unemploymentEvents = [];
+    working.majorExpenses = [];
+    const modifiedParameters = [];
+    for (const pc of spec.parameterChanges ?? []) {
+      if (!pc || !WHATIF_PARAMETERS.includes(pc.parameter)) {
+        throw new WhatIfError(`\u4E0D\u652F\u6301\u4FEE\u6539\u7684\u53C2\u6570\u300C${String(pc?.parameter)}\u300D\uFF0C\u53EF\u9009\uFF1A${WHATIF_PARAMETERS.join(" / ")}\u3002`);
+      }
+      if (!isFiniteNumber2(pc.value)) {
+        throw new WhatIfError(`\u53C2\u6570 ${pc.parameter} \u7684\u65B0\u503C\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\u3002`);
+      }
+      const before = working[pc.parameter];
+      if (pc.value !== before) {
+        working[pc.parameter] = pc.value;
+        modifiedParameters.push({ parameter: pc.parameter, before, after: pc.value });
+      }
+    }
+    const modifiedEvents = [];
+    const events = working.lifeEvents;
+    for (const change of spec.eventChanges ?? []) {
+      if (!change || change.op !== "add" && change.op !== "modify" && change.op !== "remove") {
+        throw new WhatIfError("\u4E8B\u4EF6\u4FEE\u6539\u7684 op \u5FC5\u987B\u662F add / modify / remove\u3002");
+      }
+      if (change.op === "add") {
+        const e = change.event;
+        if (!e || typeof e.eventId !== "string" || e.eventId.trim() === "") {
+          throw new WhatIfError("\u65B0\u589E\u4E8B\u4EF6\u5FC5\u987B\u643A\u5E26\u975E\u7A7A eventId\u3002");
+        }
+        if (events.some((x) => x.eventId === e.eventId)) {
+          throw new WhatIfError(`\u65B0\u589E\u4E8B\u4EF6\u7684 eventId\u300C${e.eventId}\u300D\u4E0E\u539F\u8DEF\u7EBF\u4E8B\u4EF6\u91CD\u590D\u3002`);
+        }
+        events.push(clone(e));
+        modifiedEvents.push({ op: "add", eventId: e.eventId, after: clone(e) });
+      } else if (change.op === "modify") {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u4FEE\u6539\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        if (!change.event || typeof change.event !== "object") {
+          throw new WhatIfError(`\u4FEE\u6539\u4E8B\u4EF6\u300C${change.eventId}\u300D\u5FC5\u987B\u63D0\u4F9B\u5B8C\u6574\u7684\u4E8B\u4EF6\u5BF9\u8C61\u3002`);
+        }
+        const before = clone(events[i]);
+        const after = { ...clone(change.event), eventId: change.eventId };
+        events[i] = after;
+        modifiedEvents.push({ op: "modify", eventId: change.eventId, before, after: clone(after) });
+      } else {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u5220\u9664\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        const before = clone(events[i]);
+        events.splice(i, 1);
+        modifiedEvents.push({ op: "remove", eventId: change.eventId, before });
+      }
+    }
+    working.routeId = branchId;
+    working.routeName = spec.branchName;
+    assertValidRouteInput(working);
+    return { input: working, modifiedParameters, modifiedEvents };
+  }
+  function createScenarioBranch(baseRoute, spec, options) {
+    assertValidRouteInput(baseRoute);
+    const branchId = options?.branchId ?? nextBranchId();
+    const built = buildBranchInput(baseRoute, spec, branchId);
+    const simulationResult = simulateRoute(built.input);
+    return clone({
+      branchId,
+      parentScenarioId: baseRoute.routeId,
+      baseScenarioId: baseRoute.routeId,
+      branchName: spec.branchName,
+      description: spec.description ?? "",
+      createdAt: options?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString(),
+      baseRouteInput: clone(baseRoute),
+      routeInput: built.input,
+      modifiedParameters: built.modifiedParameters,
+      modifiedEvents: built.modifiedEvents,
+      simulationResult
+    });
+  }
+  function firstDivergenceMonth(a, b) {
+    for (let i = 0; i < a.months.length && i < b.months.length; i++) {
+      if (canonicalJson(a.months[i]) !== canonicalJson(b.months[i])) return i + 1;
+    }
+    return null;
+  }
+  function compareScenarioBranch(branch) {
+    const comparison = compareRoutes(branch.baseRouteInput, branch.routeInput);
+    return {
+      comparison,
+      firstDivergenceMonth: firstDivergenceMonth(comparison.resultA, comparison.resultB)
+    };
+  }
+  function diffEvents(baseEvents, editedEvents) {
+    const baseById = new Map(baseEvents.map((e) => [e.eventId, e]));
+    const editedIds = new Set(editedEvents.map((e) => e.eventId));
+    const out = [];
+    for (const e of editedEvents) {
+      const before = baseById.get(e.eventId);
+      if (!before) out.push({ op: "add", event: clone(e) });
+      else if (canonicalJson(before) !== canonicalJson(e)) out.push({ op: "modify", eventId: e.eventId, event: clone(e) });
+    }
+    for (const e of baseEvents) {
+      if (!editedIds.has(e.eventId)) out.push({ op: "remove", eventId: e.eventId });
+    }
+    return out;
+  }
+  function describeBranchChanges(branch) {
+    const out = [];
+    for (const p of branch.modifiedParameters) {
+      const fmt = (v) => p.parameter === "incomeGrowthRate" ? `${Math.round(v * 1e3) / 10}%/\u5E74` : formatCNY(v);
+      out.push(`${WHATIF_PARAMETER_LABELS[p.parameter]}\uFF1A${fmt(p.before)} \u2192 ${fmt(p.after)}\uFF08\u5168\u5C40\u53C2\u6570\uFF0C\u81EA\u7B2C 1 \u6708\u91CD\u65B0\u8BA1\u7B97\uFF09`);
+    }
+    for (const e of branch.modifiedEvents) {
+      if (e.op === "add" && e.after) {
+        out.push(`\u7B2C ${e.after.month} \u6708\u65B0\u589E\u4E8B\u4EF6\u300C${e.after.title}\u300D`);
+      } else if (e.op === "remove" && e.before) {
+        out.push(`\u5220\u9664\u539F\u7B2C ${e.before.month} \u6708\u4E8B\u4EF6\u300C${e.before.title}\u300D`);
+      } else if (e.op === "modify" && e.before && e.after) {
+        const moved = e.before.month !== e.after.month ? `\u7B2C ${e.before.month} \u6708 \u2192 \u7B2C ${e.after.month} \u6708\uFF0C` : "";
+        out.push(`\u4FEE\u6539\u4E8B\u4EF6\u300C${e.after.title}\u300D\uFF08${moved}\u5F71\u54CD\u53C2\u6570\u5DF2\u66F4\u65B0\uFF09`);
+      }
+    }
+    if (out.length === 0) out.push("\u672A\u68C0\u6D4B\u5230\u4EFB\u4F55\u6761\u4EF6\u4FEE\u6539\uFF08\u5206\u652F\u4E0E\u539F\u8DEF\u7EBF\u8F93\u5165\u4E00\u81F4\uFF09\u3002");
+    return out;
+  }
+
+  // src/whatif-store.ts
+  var BRANCH_STORAGE_KEY = "od-whatif-branches-v1";
+  function memoryStorage() {
+    const map = /* @__PURE__ */ new Map();
+    return {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => {
+        map.set(k, v);
+      },
+      removeItem: (k) => {
+        map.delete(k);
+      }
+    };
+  }
+  function defaultStorage() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        const probe = "__od_probe__";
+        localStorage.setItem(probe, "1");
+        localStorage.removeItem(probe);
+        return localStorage;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function clone2(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function isNonEmptyString(x) {
+    return typeof x === "string" && x.trim() !== "";
+  }
+  function rehydrateBranch(raw) {
+    const obj = raw ?? {};
+    for (const key of ["branchId", "parentScenarioId", "baseScenarioId", "branchName", "createdAt"]) {
+      if (!isNonEmptyString(obj[key])) throw new WhatIfError(`\u5B58\u50A8\u5206\u652F\u7F3A\u5C11\u6709\u6548\u5B57\u6BB5 ${key}\u3002`);
+    }
+    if (typeof obj.description !== "string") throw new WhatIfError("\u5B58\u50A8\u5206\u652F description \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    for (const key of ["baseRouteInput", "routeInput"]) {
+      const v = validateRouteInput(obj[key]);
+      if (!v.valid) throw new WhatIfError(`\u5B58\u50A8\u5206\u652F ${key} \u672A\u901A\u8FC7\u8F93\u5165\u6821\u9A8C\uFF1A${v.errors[0] ?? ""}`);
+    }
+    if (!Array.isArray(obj.modifiedParameters) || !Array.isArray(obj.modifiedEvents)) {
+      throw new WhatIfError("\u5B58\u50A8\u5206\u652F\u7F3A\u5C11 modifiedParameters / modifiedEvents \u6570\u7EC4\u3002");
+    }
+    const routeInput = clone2(obj.routeInput);
+    return {
+      branchId: obj.branchId,
+      parentScenarioId: obj.parentScenarioId,
+      baseScenarioId: obj.baseScenarioId,
+      branchName: obj.branchName,
+      description: obj.description,
+      createdAt: obj.createdAt,
+      baseRouteInput: clone2(obj.baseRouteInput),
+      routeInput,
+      modifiedParameters: clone2(obj.modifiedParameters),
+      modifiedEvents: clone2(obj.modifiedEvents),
+      simulationResult: simulateRoute(routeInput)
+    };
+  }
+  var BranchStore = class {
+    constructor(storage, key = BRANCH_STORAGE_KEY) {
+      this._branches = [];
+      this.restoreIssues = [];
+      this._storage = storage ?? defaultStorage() ?? memoryStorage();
+      this._key = key;
+      this.load();
+    }
+    load() {
+      let raw = null;
+      try {
+        raw = this._storage.getItem(this._key);
+      } catch {
+        return;
+      }
+      if (raw === null) return;
+      let arr;
+      try {
+        arr = JSON.parse(raw);
+      } catch {
+        this.restoreIssues.push("\u5206\u652F\u5B58\u50A8\u6570\u636E\u635F\u574F\uFF08\u975E\u6CD5 JSON\uFF09\uFF0C\u5DF2\u5168\u90E8\u5FFD\u7565\u3002");
+        return;
+      }
+      if (!Array.isArray(arr)) {
+        this.restoreIssues.push("\u5206\u652F\u5B58\u50A8\u683C\u5F0F\u4E0D\u6B63\u786E\uFF08\u5E94\u4E3A\u6570\u7EC4\uFF09\uFF0C\u5DF2\u5168\u90E8\u5FFD\u7565\u3002");
+        return;
+      }
+      for (const item of arr) {
+        try {
+          const branch = rehydrateBranch(item);
+          if (this._branches.some((b) => b.branchId === branch.branchId)) {
+            this.restoreIssues.push(`\u5206\u652F ${branch.branchId} \u91CD\u590D\uFF0C\u4FDD\u7559\u5148\u51FA\u73B0\u7684\u4E00\u6761\u3002`);
+            continue;
+          }
+          this._branches.push(branch);
+        } catch (err) {
+          this.restoreIssues.push(`\u4E00\u6761\u5206\u652F\u65E0\u6CD5\u6062\u590D\uFF1A${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+    save() {
+      const slim = this._branches.map(({ simulationResult: _result, ...rest }) => rest);
+      try {
+        this._storage.setItem(this._key, JSON.stringify(slim));
+      } catch {
+      }
+    }
+    list() {
+      return clone2(this._branches);
+    }
+    listByBase(baseScenarioId) {
+      return clone2(this._branches.filter((b) => b.baseScenarioId === baseScenarioId));
+    }
+    get(branchId) {
+      const found = this._branches.find((b) => b.branchId === branchId);
+      return found ? clone2(found) : null;
+    }
+    add(branch) {
+      if (this._branches.some((b) => b.branchId === branch.branchId)) {
+        throw new WhatIfError(`\u5206\u652F ${branch.branchId} \u5DF2\u5B58\u5728\u3002`);
+      }
+      this._branches.push(rehydrateBranch(branch));
+      this.save();
+    }
+    remove(branchId) {
+      const i = this._branches.findIndex((b) => b.branchId === branchId);
+      if (i < 0) return false;
+      this._branches.splice(i, 1);
+      this.save();
+      return true;
+    }
+  };
+
   // src/index.ts
   var OneDecision = {
-    version: "0.2.0",
+    version: "0.3.0",
     SIMULATION_MONTHS,
     RAISE_INTERVAL_MONTHS,
     SNAPSHOT_MONTHS,
@@ -907,7 +1214,22 @@
     effectiveIncomeAt,
     formatCNY,
     RouteInputError,
-    EXAMPLE_ROUTES
+    EXAMPLE_ROUTES,
+    whatif: {
+      WHATIF_PARAMETERS,
+      WHATIF_PARAMETER_LABELS,
+      WhatIfError,
+      buildBranchInput,
+      createScenarioBranch,
+      compareScenarioBranch,
+      describeBranchChanges,
+      diffEvents,
+      editableEventsOf,
+      firstDivergenceMonth,
+      BranchStore,
+      BRANCH_STORAGE_KEY,
+      defaultStorage
+    }
   };
   if (typeof globalThis !== "undefined") {
     globalThis.OneDecision = OneDecision;

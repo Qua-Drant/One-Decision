@@ -55,11 +55,11 @@ function defaultImpact(type: LifeEventType): FinancialImpact {
   }
 }
 
-function makeEvent(type: LifeEventType): LifeEvent {
+function makeEvent(type: LifeEventType, month = 1): LifeEvent {
   return {
     eventId: nextEventId(),
     eventType: type,
-    month: 1,
+    month,
     title: EVENT_TYPE_LABELS[type],
     financialImpact: defaultImpact(type),
   } as LifeEvent;
@@ -85,6 +85,7 @@ const EDITOR_CSS = `
  */
 export class OdEventEditor extends HtmlElementBase {
   private _events: LifeEvent[] = [];
+  private _defaultMonth = 1;
 
   set events(list: LifeEvent[]) {
     this._events = clone(list);
@@ -92,6 +93,13 @@ export class OdEventEditor extends HtmlElementBase {
   }
   get events(): LifeEvent[] {
     return clone(this._events);
+  }
+  /** 新增事件的默认发生月份（What If 面板年份节点联动用），不影响已有事件 */
+  set defaultMonth(m: number) {
+    if (Number.isInteger(m) && m >= 1 && m <= 36) this._defaultMonth = m;
+  }
+  get defaultMonth(): number {
+    return this._defaultMonth;
   }
 
   connectedCallback(): void {
@@ -182,7 +190,7 @@ export class OdEventEditor extends HtmlElementBase {
 
   private bind(wrap: HTMLElement): void {
     wrap.querySelector('[data-act="add"]')!.addEventListener('click', () => {
-      this._events.push(makeEvent('major_purchase'));
+      this._events.push(makeEvent('major_purchase', this._defaultMonth));
       this.render();
       this.emit();
     });

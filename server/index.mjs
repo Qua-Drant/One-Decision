@@ -5,7 +5,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chatJSON, DeepSeekError } from './deepseek.mjs';
-import { buildSystemPrompt, buildUserMessage } from './prompt.mjs';
+import { buildSystemPrompt, buildUserMessage, buildWhatIfSystemPrompt, buildWhatIfUserMessage } from './prompt.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
 try {
@@ -55,9 +55,12 @@ function readBody(req) {
 
 function validateRequest(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return '请求必须是 JSON 对象。';
-  if (body.task !== 'analyze' && body.task !== 'refine') return 'task 必须是 analyze 或 refine。';
+  if (body.task !== 'analyze' && body.task !== 'refine' && body.task !== 'whatif') return 'task 必须是 analyze、refine 或 whatif。';
   if (typeof body.text !== 'string' || body.text.trim() === '') return 'text 必须是非空字符串。';
   if (body.text.length > 8000) return '困境描述过长（上限 8000 字）。';
+  if (body.task === 'whatif') {
+    if (!body.baseRoute || typeof body.baseRoute !== 'object' || Array.isArray(body.baseRoute)) return 'whatif 任务必须携带 baseRoute 对象（原路线）。';
+  }
   if (body.answers !== undefined) {
     if (!Array.isArray(body.answers)) return 'answers 必须是数组。';
     for (const a of body.answers) {
@@ -88,10 +91,16 @@ async function handleAI(req, res) {
     return;
   }
   try {
-    const data = await chatJSON([
-      { role: 'system', content: buildSystemPrompt() },
-      { role: 'user', content: buildUserMessage(body) },
-    ]);
+    const messages = body.task === 'whatif'
+      ? [
+          { role: 'system', content: buildWhatIfSystemPrompt() },
+          { role: 'user', content: buildWhatIfUserMessage(body) },
+        ]
+      : [
+          { role: 'system', content: buildSystemPrompt() },
+          { role: 'user', content: buildUserMessage(body) },
+        ];
+    const data = await chatJSON(messages);
     sendJSON(res, 200, { ok: true, data });
   } catch (err) {
     if (err instanceof DeepSeekError) {

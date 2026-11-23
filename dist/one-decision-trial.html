@@ -49,7 +49,7 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
 <button class="theme-toggle" id="theme">切换夜航主题</button>
 <main>
   <h1>One Decision · 人生事件模拟试用版</h1>
-  <p class="sub">单文件离线版 v0.2.0 · 36 个月 · 人民币税后口径 · 双击本文件即可使用，无需服务器或网络。</p>
+  <p class="sub">单文件离线版 v0.3.0 · 36 个月 · 人民币税后口径 · 双击本文件即可使用，无需服务器或网络。</p>
   <details class="guide" open>
     <summary>试用指引</summary>
     <ol>
@@ -58,6 +58,7 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
       <li>修改任意参数或事件后结果自动重算；月份越界或金额为负会给出校验提示。</li>
       <li>结果面板可查看第 36 月末状态、年度快照、事件时间线，展开「36 个月逐月明细」追溯每个事件的影响。</li>
       <li>页面底部为两条路线的存款 / 安全性对比与机会成本。</li>
+      <li>「What If · 探索另一种可能」面板：选择路线 A 或 B，点「＋ 探索另一种可能」，修改财务参数或人生事件后生成独立分支；原路线始终保留。分支以虚线航线与原路线对比，标注分叉月份；支持多分支切换、删除与返回原始路线。分支保存在浏览器本地，刷新后自动重算恢复（离线版无 AI 提议，手动创建不受影响）。</li>
     </ol>
   </details>
   <od-simulator id="sim"></od-simulator>
@@ -959,9 +960,316 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
     }
   ];
 
+  // src/whatif.ts
+  var WHATIF_PARAMETERS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate"];
+  var WHATIF_PARAMETER_LABELS = {
+    initialSavings: "\u521D\u59CB\u5B58\u6B3E",
+    monthlyIncome: "\u7A0E\u540E\u6708\u6536\u5165",
+    monthlyExpense: "\u6BCF\u6708\u751F\u6D3B\u652F\u51FA",
+    incomeGrowthRate: "\u9884\u671F\u6536\u5165\u589E\u957F\u7387"
+  };
+  var WhatIfError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "WhatIfError";
+    }
+  };
+  function clone(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function canonicalJson(x) {
+    if (x === null || typeof x !== "object") return JSON.stringify(x) ?? "null";
+    if (Array.isArray(x)) return `[${x.map(canonicalJson).join(",")}]`;
+    const obj = x;
+    const keys = Object.keys(obj).filter((k) => obj[k] !== void 0).sort();
+    return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(",")}}`;
+  }
+  var branchSeq = 0;
+  function nextBranchId() {
+    branchSeq += 1;
+    return `branch-${Date.now().toString(36)}-${branchSeq}`;
+  }
+  function isFiniteNumber2(x) {
+    return typeof x === "number" && Number.isFinite(x);
+  }
+  function editableEventsOf(route) {
+    return clone([...normalizeLegacyEvents(route), ...route.lifeEvents ?? []]);
+  }
+  function buildBranchInput(baseRoute, spec, branchId) {
+    assertValidRouteInput(baseRoute);
+    if (typeof branchId !== "string" || branchId.trim() === "") {
+      throw new WhatIfError("branchId \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (!spec || typeof spec.branchName !== "string" || spec.branchName.trim() === "") {
+      throw new WhatIfError("\u5206\u652F\u540D\u79F0\uFF08branchName\uFF09\u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (spec.description !== void 0 && typeof spec.description !== "string") {
+      throw new WhatIfError("\u5206\u652F\u63CF\u8FF0\uFF08description\uFF09\u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    }
+    const base = baseRoute;
+    const working = clone(base);
+    working.lifeEvents = editableEventsOf(base);
+    working.unemploymentEvents = [];
+    working.majorExpenses = [];
+    const modifiedParameters = [];
+    for (const pc of spec.parameterChanges ?? []) {
+      if (!pc || !WHATIF_PARAMETERS.includes(pc.parameter)) {
+        throw new WhatIfError(`\u4E0D\u652F\u6301\u4FEE\u6539\u7684\u53C2\u6570\u300C${String(pc?.parameter)}\u300D\uFF0C\u53EF\u9009\uFF1A${WHATIF_PARAMETERS.join(" / ")}\u3002`);
+      }
+      if (!isFiniteNumber2(pc.value)) {
+        throw new WhatIfError(`\u53C2\u6570 ${pc.parameter} \u7684\u65B0\u503C\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\u3002`);
+      }
+      const before = working[pc.parameter];
+      if (pc.value !== before) {
+        working[pc.parameter] = pc.value;
+        modifiedParameters.push({ parameter: pc.parameter, before, after: pc.value });
+      }
+    }
+    const modifiedEvents = [];
+    const events = working.lifeEvents;
+    for (const change of spec.eventChanges ?? []) {
+      if (!change || change.op !== "add" && change.op !== "modify" && change.op !== "remove") {
+        throw new WhatIfError("\u4E8B\u4EF6\u4FEE\u6539\u7684 op \u5FC5\u987B\u662F add / modify / remove\u3002");
+      }
+      if (change.op === "add") {
+        const e = change.event;
+        if (!e || typeof e.eventId !== "string" || e.eventId.trim() === "") {
+          throw new WhatIfError("\u65B0\u589E\u4E8B\u4EF6\u5FC5\u987B\u643A\u5E26\u975E\u7A7A eventId\u3002");
+        }
+        if (events.some((x) => x.eventId === e.eventId)) {
+          throw new WhatIfError(`\u65B0\u589E\u4E8B\u4EF6\u7684 eventId\u300C${e.eventId}\u300D\u4E0E\u539F\u8DEF\u7EBF\u4E8B\u4EF6\u91CD\u590D\u3002`);
+        }
+        events.push(clone(e));
+        modifiedEvents.push({ op: "add", eventId: e.eventId, after: clone(e) });
+      } else if (change.op === "modify") {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u4FEE\u6539\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        if (!change.event || typeof change.event !== "object") {
+          throw new WhatIfError(`\u4FEE\u6539\u4E8B\u4EF6\u300C${change.eventId}\u300D\u5FC5\u987B\u63D0\u4F9B\u5B8C\u6574\u7684\u4E8B\u4EF6\u5BF9\u8C61\u3002`);
+        }
+        const before = clone(events[i]);
+        const after = { ...clone(change.event), eventId: change.eventId };
+        events[i] = after;
+        modifiedEvents.push({ op: "modify", eventId: change.eventId, before, after: clone(after) });
+      } else {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u5220\u9664\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        const before = clone(events[i]);
+        events.splice(i, 1);
+        modifiedEvents.push({ op: "remove", eventId: change.eventId, before });
+      }
+    }
+    working.routeId = branchId;
+    working.routeName = spec.branchName;
+    assertValidRouteInput(working);
+    return { input: working, modifiedParameters, modifiedEvents };
+  }
+  function createScenarioBranch(baseRoute, spec, options) {
+    assertValidRouteInput(baseRoute);
+    const branchId = options?.branchId ?? nextBranchId();
+    const built = buildBranchInput(baseRoute, spec, branchId);
+    const simulationResult = simulateRoute(built.input);
+    return clone({
+      branchId,
+      parentScenarioId: baseRoute.routeId,
+      baseScenarioId: baseRoute.routeId,
+      branchName: spec.branchName,
+      description: spec.description ?? "",
+      createdAt: options?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString(),
+      baseRouteInput: clone(baseRoute),
+      routeInput: built.input,
+      modifiedParameters: built.modifiedParameters,
+      modifiedEvents: built.modifiedEvents,
+      simulationResult
+    });
+  }
+  function firstDivergenceMonth(a, b) {
+    for (let i = 0; i < a.months.length && i < b.months.length; i++) {
+      if (canonicalJson(a.months[i]) !== canonicalJson(b.months[i])) return i + 1;
+    }
+    return null;
+  }
+  function compareScenarioBranch(branch) {
+    const comparison = compareRoutes(branch.baseRouteInput, branch.routeInput);
+    return {
+      comparison,
+      firstDivergenceMonth: firstDivergenceMonth(comparison.resultA, comparison.resultB)
+    };
+  }
+  function diffEvents(baseEvents, editedEvents) {
+    const baseById = new Map(baseEvents.map((e) => [e.eventId, e]));
+    const editedIds = new Set(editedEvents.map((e) => e.eventId));
+    const out = [];
+    for (const e of editedEvents) {
+      const before = baseById.get(e.eventId);
+      if (!before) out.push({ op: "add", event: clone(e) });
+      else if (canonicalJson(before) !== canonicalJson(e)) out.push({ op: "modify", eventId: e.eventId, event: clone(e) });
+    }
+    for (const e of baseEvents) {
+      if (!editedIds.has(e.eventId)) out.push({ op: "remove", eventId: e.eventId });
+    }
+    return out;
+  }
+  function describeBranchChanges(branch) {
+    const out = [];
+    for (const p of branch.modifiedParameters) {
+      const fmt = (v) => p.parameter === "incomeGrowthRate" ? `${Math.round(v * 1e3) / 10}%/\u5E74` : formatCNY(v);
+      out.push(`${WHATIF_PARAMETER_LABELS[p.parameter]}\uFF1A${fmt(p.before)} \u2192 ${fmt(p.after)}\uFF08\u5168\u5C40\u53C2\u6570\uFF0C\u81EA\u7B2C 1 \u6708\u91CD\u65B0\u8BA1\u7B97\uFF09`);
+    }
+    for (const e of branch.modifiedEvents) {
+      if (e.op === "add" && e.after) {
+        out.push(`\u7B2C ${e.after.month} \u6708\u65B0\u589E\u4E8B\u4EF6\u300C${e.after.title}\u300D`);
+      } else if (e.op === "remove" && e.before) {
+        out.push(`\u5220\u9664\u539F\u7B2C ${e.before.month} \u6708\u4E8B\u4EF6\u300C${e.before.title}\u300D`);
+      } else if (e.op === "modify" && e.before && e.after) {
+        const moved = e.before.month !== e.after.month ? `\u7B2C ${e.before.month} \u6708 \u2192 \u7B2C ${e.after.month} \u6708\uFF0C` : "";
+        out.push(`\u4FEE\u6539\u4E8B\u4EF6\u300C${e.after.title}\u300D\uFF08${moved}\u5F71\u54CD\u53C2\u6570\u5DF2\u66F4\u65B0\uFF09`);
+      }
+    }
+    if (out.length === 0) out.push("\u672A\u68C0\u6D4B\u5230\u4EFB\u4F55\u6761\u4EF6\u4FEE\u6539\uFF08\u5206\u652F\u4E0E\u539F\u8DEF\u7EBF\u8F93\u5165\u4E00\u81F4\uFF09\u3002");
+    return out;
+  }
+
+  // src/whatif-store.ts
+  var BRANCH_STORAGE_KEY = "od-whatif-branches-v1";
+  function memoryStorage() {
+    const map = /* @__PURE__ */ new Map();
+    return {
+      getItem: (k) => map.get(k) ?? null,
+      setItem: (k, v) => {
+        map.set(k, v);
+      },
+      removeItem: (k) => {
+        map.delete(k);
+      }
+    };
+  }
+  function defaultStorage() {
+    try {
+      if (typeof localStorage !== "undefined") {
+        const probe = "__od_probe__";
+        localStorage.setItem(probe, "1");
+        localStorage.removeItem(probe);
+        return localStorage;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function clone2(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function isNonEmptyString(x) {
+    return typeof x === "string" && x.trim() !== "";
+  }
+  function rehydrateBranch(raw) {
+    const obj = raw ?? {};
+    for (const key of ["branchId", "parentScenarioId", "baseScenarioId", "branchName", "createdAt"]) {
+      if (!isNonEmptyString(obj[key])) throw new WhatIfError(`\u5B58\u50A8\u5206\u652F\u7F3A\u5C11\u6709\u6548\u5B57\u6BB5 ${key}\u3002`);
+    }
+    if (typeof obj.description !== "string") throw new WhatIfError("\u5B58\u50A8\u5206\u652F description \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    for (const key of ["baseRouteInput", "routeInput"]) {
+      const v = validateRouteInput(obj[key]);
+      if (!v.valid) throw new WhatIfError(`\u5B58\u50A8\u5206\u652F ${key} \u672A\u901A\u8FC7\u8F93\u5165\u6821\u9A8C\uFF1A${v.errors[0] ?? ""}`);
+    }
+    if (!Array.isArray(obj.modifiedParameters) || !Array.isArray(obj.modifiedEvents)) {
+      throw new WhatIfError("\u5B58\u50A8\u5206\u652F\u7F3A\u5C11 modifiedParameters / modifiedEvents \u6570\u7EC4\u3002");
+    }
+    const routeInput = clone2(obj.routeInput);
+    return {
+      branchId: obj.branchId,
+      parentScenarioId: obj.parentScenarioId,
+      baseScenarioId: obj.baseScenarioId,
+      branchName: obj.branchName,
+      description: obj.description,
+      createdAt: obj.createdAt,
+      baseRouteInput: clone2(obj.baseRouteInput),
+      routeInput,
+      modifiedParameters: clone2(obj.modifiedParameters),
+      modifiedEvents: clone2(obj.modifiedEvents),
+      simulationResult: simulateRoute(routeInput)
+    };
+  }
+  var BranchStore = class {
+    constructor(storage, key = BRANCH_STORAGE_KEY) {
+      this._branches = [];
+      this.restoreIssues = [];
+      this._storage = storage ?? defaultStorage() ?? memoryStorage();
+      this._key = key;
+      this.load();
+    }
+    load() {
+      let raw = null;
+      try {
+        raw = this._storage.getItem(this._key);
+      } catch {
+        return;
+      }
+      if (raw === null) return;
+      let arr;
+      try {
+        arr = JSON.parse(raw);
+      } catch {
+        this.restoreIssues.push("\u5206\u652F\u5B58\u50A8\u6570\u636E\u635F\u574F\uFF08\u975E\u6CD5 JSON\uFF09\uFF0C\u5DF2\u5168\u90E8\u5FFD\u7565\u3002");
+        return;
+      }
+      if (!Array.isArray(arr)) {
+        this.restoreIssues.push("\u5206\u652F\u5B58\u50A8\u683C\u5F0F\u4E0D\u6B63\u786E\uFF08\u5E94\u4E3A\u6570\u7EC4\uFF09\uFF0C\u5DF2\u5168\u90E8\u5FFD\u7565\u3002");
+        return;
+      }
+      for (const item of arr) {
+        try {
+          const branch = rehydrateBranch(item);
+          if (this._branches.some((b) => b.branchId === branch.branchId)) {
+            this.restoreIssues.push(`\u5206\u652F ${branch.branchId} \u91CD\u590D\uFF0C\u4FDD\u7559\u5148\u51FA\u73B0\u7684\u4E00\u6761\u3002`);
+            continue;
+          }
+          this._branches.push(branch);
+        } catch (err) {
+          this.restoreIssues.push(`\u4E00\u6761\u5206\u652F\u65E0\u6CD5\u6062\u590D\uFF1A${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
+    save() {
+      const slim = this._branches.map(({ simulationResult: _result, ...rest }) => rest);
+      try {
+        this._storage.setItem(this._key, JSON.stringify(slim));
+      } catch {
+      }
+    }
+    list() {
+      return clone2(this._branches);
+    }
+    listByBase(baseScenarioId) {
+      return clone2(this._branches.filter((b) => b.baseScenarioId === baseScenarioId));
+    }
+    get(branchId) {
+      const found = this._branches.find((b) => b.branchId === branchId);
+      return found ? clone2(found) : null;
+    }
+    add(branch) {
+      if (this._branches.some((b) => b.branchId === branch.branchId)) {
+        throw new WhatIfError(`\u5206\u652F ${branch.branchId} \u5DF2\u5B58\u5728\u3002`);
+      }
+      this._branches.push(rehydrateBranch(branch));
+      this.save();
+    }
+    remove(branchId) {
+      const i = this._branches.findIndex((b) => b.branchId === branchId);
+      if (i < 0) return false;
+      this._branches.splice(i, 1);
+      this.save();
+      return true;
+    }
+  };
+
   // src/index.ts
   var OneDecision = {
-    version: "0.2.0",
+    version: "0.3.0",
     SIMULATION_MONTHS,
     RAISE_INTERVAL_MONTHS,
     SNAPSHOT_MONTHS,
@@ -973,7 +1281,22 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
     effectiveIncomeAt,
     formatCNY,
     RouteInputError,
-    EXAMPLE_ROUTES
+    EXAMPLE_ROUTES,
+    whatif: {
+      WHATIF_PARAMETERS,
+      WHATIF_PARAMETER_LABELS,
+      WhatIfError,
+      buildBranchInput,
+      createScenarioBranch,
+      compareScenarioBranch,
+      describeBranchChanges,
+      diffEvents,
+      editableEventsOf,
+      firstDivergenceMonth,
+      BranchStore,
+      BRANCH_STORAGE_KEY,
+      defaultStorage
+    }
   };
   if (typeof globalThis !== "undefined") {
     globalThis.OneDecision = OneDecision;
@@ -1459,6 +1782,28 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
     rent_change: "expense_change",
     city_migration: "expense_change"
   };
+  function normalizeLegacyEvents(route) {
+    const out = [];
+    route.unemploymentEvents.forEach((e, i) => {
+      out.push({
+        eventId: `legacy-unemployment-${i}`,
+        eventType: "unemployment",
+        month: e.startMonth,
+        title: e.reason ?? "\u5931\u4E1A",
+        financialImpact: { kind: "income_pause", durationMonths: e.durationMonths }
+      });
+    });
+    route.majorExpenses.forEach((e, i) => {
+      out.push({
+        eventId: `legacy-expense-${i}`,
+        eventType: "major_purchase",
+        month: e.month,
+        title: e.label ?? "\u5927\u989D\u652F\u51FA",
+        financialImpact: { kind: "one_time_expense", amount: e.amount }
+      });
+    });
+    return out;
+  }
 
   // src/validate.ts
   var LIMITS = {
@@ -1660,6 +2005,21 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
           break;
       }
     });
+  }
+  var RouteInputError = class extends Error {
+    constructor(routeName, validation) {
+      super(`\u8DEF\u7EBF\u300C${routeName}\u300D\u8F93\u5165\u6821\u9A8C\u5931\u8D25\uFF1A
+- ${validation.errors.join("\n- ")}`);
+      this.name = "RouteInputError";
+      this.validation = validation;
+    }
+  };
+  function assertValidRouteInput(input) {
+    const validation = validateRouteInput(input);
+    if (!validation.valid) {
+      const name = input?.routeName ?? String(input?.routeId ?? "\u672A\u77E5");
+      throw new RouteInputError(name, validation);
+    }
   }
 
   // src/engine.ts
@@ -1915,6 +2275,7 @@ od-comparison{display:block;margin-top:16px}
       this._forms = null;
       this._results = null;
       this._comparison = null;
+      this._whatif = null;
     }
     set routes(pair) {
       this._routes = clone2(pair);
@@ -1954,6 +2315,7 @@ od-comparison{display:block;margin-top:16px}
         <od-route-result data-side="1"></od-route-result>
       </div>
       <od-comparison></od-comparison>
+      <od-whatif></od-whatif>
       <p class="note">\u4FEE\u6539\u4EFB\u610F\u53C2\u6570\u540E\u81EA\u52A8\u91CD\u65B0\u6A21\u62DF\uFF0836 \u4E2A\u6708 \xB7 \u4EBA\u6C11\u5E01\u7A0E\u540E\u53E3\u5F84\uFF09\u3002\u6F14\u793A\u9ED8\u8BA4\u503C\u4E3A\u865A\u6784\u60C5\u666F\u3002</p>`;
       root.appendChild(wrap);
       const forms = wrap.querySelectorAll("od-route-form");
@@ -1961,6 +2323,8 @@ od-comparison{display:block;margin-top:16px}
       this._forms = [forms[0], forms[1]];
       this._results = [results[0], results[1]];
       this._comparison = wrap.querySelector("od-comparison");
+      this._whatif = wrap.querySelector("od-whatif");
+      this._whatif.getBaseRoutes = () => [this._forms[0].value, this._forms[1].value];
       this._forms[0].title = "\u8DEF\u7EBF A \u53C2\u6570";
       this._forms[1].title = "\u8DEF\u7EBF B \u53C2\u6570";
       this._forms[0].defaults = clone2(defaults[0]);
@@ -1997,6 +2361,7 @@ od-comparison{display:block;margin-top:16px}
       }
       const bothOk = this._results[0].result !== null && this._results[1].result !== null;
       this._comparison.comparison = bothOk ? od.compareRoutes(values[0], values[1]) : null;
+      this._whatif?.notifyBaseChanged();
     }
     /** 供宿主页面取回当前真实计算结果 */
     getResults() {
@@ -2052,11 +2417,11 @@ od-comparison{display:block;margin-top:16px}
         return { kind: "expense_change", newMonthlyExpense: 6e3, oneTimeCost: 5e3 };
     }
   }
-  function makeEvent(type) {
+  function makeEvent(type, month = 1) {
     return {
       eventId: nextEventId(),
       eventType: type,
-      month: 1,
+      month,
       title: EVENT_TYPE_LABELS[type],
       financialImpact: defaultImpact(type)
     };
@@ -2078,6 +2443,7 @@ od-comparison{display:block;margin-top:16px}
     constructor() {
       super(...arguments);
       this._events = [];
+      this._defaultMonth = 1;
     }
     set events(list) {
       this._events = clone3(list);
@@ -2085,6 +2451,13 @@ od-comparison{display:block;margin-top:16px}
     }
     get events() {
       return clone3(this._events);
+    }
+    /** 新增事件的默认发生月份（What If 面板年份节点联动用），不影响已有事件 */
+    set defaultMonth(m) {
+      if (Number.isInteger(m) && m >= 1 && m <= 36) this._defaultMonth = m;
+    }
+    get defaultMonth() {
+      return this._defaultMonth;
     }
     connectedCallback() {
       if (this.shadowRoot) return;
@@ -2155,7 +2528,7 @@ od-comparison{display:block;margin-top:16px}
     }
     bind(wrap) {
       wrap.querySelector('[data-act="add"]').addEventListener("click", () => {
-        this._events.push(makeEvent("major_purchase"));
+        this._events.push(makeEvent("major_purchase", this._defaultMonth));
         this.render();
         this.emit();
       });
@@ -2221,13 +2594,104 @@ od-comparison{display:block;margin-top:16px}
     }
   };
 
+  // src/whatif.ts
+  var WHATIF_PARAMETERS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate"];
+  var WhatIfError = class extends Error {
+    constructor(message) {
+      super(message);
+      this.name = "WhatIfError";
+    }
+  };
+  function clone4(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function isFiniteNumber2(x) {
+    return typeof x === "number" && Number.isFinite(x);
+  }
+  function editableEventsOf(route) {
+    return clone4([...normalizeLegacyEvents(route), ...route.lifeEvents ?? []]);
+  }
+  function buildBranchInput(baseRoute, spec, branchId) {
+    assertValidRouteInput(baseRoute);
+    if (typeof branchId !== "string" || branchId.trim() === "") {
+      throw new WhatIfError("branchId \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (!spec || typeof spec.branchName !== "string" || spec.branchName.trim() === "") {
+      throw new WhatIfError("\u5206\u652F\u540D\u79F0\uFF08branchName\uFF09\u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    if (spec.description !== void 0 && typeof spec.description !== "string") {
+      throw new WhatIfError("\u5206\u652F\u63CF\u8FF0\uFF08description\uFF09\u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    }
+    const base = baseRoute;
+    const working = clone4(base);
+    working.lifeEvents = editableEventsOf(base);
+    working.unemploymentEvents = [];
+    working.majorExpenses = [];
+    const modifiedParameters = [];
+    for (const pc of spec.parameterChanges ?? []) {
+      if (!pc || !WHATIF_PARAMETERS.includes(pc.parameter)) {
+        throw new WhatIfError(`\u4E0D\u652F\u6301\u4FEE\u6539\u7684\u53C2\u6570\u300C${String(pc?.parameter)}\u300D\uFF0C\u53EF\u9009\uFF1A${WHATIF_PARAMETERS.join(" / ")}\u3002`);
+      }
+      if (!isFiniteNumber2(pc.value)) {
+        throw new WhatIfError(`\u53C2\u6570 ${pc.parameter} \u7684\u65B0\u503C\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\u3002`);
+      }
+      const before = working[pc.parameter];
+      if (pc.value !== before) {
+        working[pc.parameter] = pc.value;
+        modifiedParameters.push({ parameter: pc.parameter, before, after: pc.value });
+      }
+    }
+    const modifiedEvents = [];
+    const events = working.lifeEvents;
+    for (const change of spec.eventChanges ?? []) {
+      if (!change || change.op !== "add" && change.op !== "modify" && change.op !== "remove") {
+        throw new WhatIfError("\u4E8B\u4EF6\u4FEE\u6539\u7684 op \u5FC5\u987B\u662F add / modify / remove\u3002");
+      }
+      if (change.op === "add") {
+        const e = change.event;
+        if (!e || typeof e.eventId !== "string" || e.eventId.trim() === "") {
+          throw new WhatIfError("\u65B0\u589E\u4E8B\u4EF6\u5FC5\u987B\u643A\u5E26\u975E\u7A7A eventId\u3002");
+        }
+        if (events.some((x) => x.eventId === e.eventId)) {
+          throw new WhatIfError(`\u65B0\u589E\u4E8B\u4EF6\u7684 eventId\u300C${e.eventId}\u300D\u4E0E\u539F\u8DEF\u7EBF\u4E8B\u4EF6\u91CD\u590D\u3002`);
+        }
+        events.push(clone4(e));
+        modifiedEvents.push({ op: "add", eventId: e.eventId, after: clone4(e) });
+      } else if (change.op === "modify") {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u4FEE\u6539\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        if (!change.event || typeof change.event !== "object") {
+          throw new WhatIfError(`\u4FEE\u6539\u4E8B\u4EF6\u300C${change.eventId}\u300D\u5FC5\u987B\u63D0\u4F9B\u5B8C\u6574\u7684\u4E8B\u4EF6\u5BF9\u8C61\u3002`);
+        }
+        const before = clone4(events[i]);
+        const after = { ...clone4(change.event), eventId: change.eventId };
+        events[i] = after;
+        modifiedEvents.push({ op: "modify", eventId: change.eventId, before, after: clone4(after) });
+      } else {
+        const i = events.findIndex((x) => x.eventId === change.eventId);
+        if (i < 0) {
+          throw new WhatIfError(`\u627E\u4E0D\u5230\u8981\u5220\u9664\u7684\u4E8B\u4EF6\u300C${change.eventId}\u300D\uFF0C\u5B83\u4E0D\u5728\u539F\u8DEF\u7EBF\u4E2D\u3002`);
+        }
+        const before = clone4(events[i]);
+        events.splice(i, 1);
+        modifiedEvents.push({ op: "remove", eventId: change.eventId, before });
+      }
+    }
+    working.routeId = branchId;
+    working.routeName = spec.branchName;
+    assertValidRouteInput(working);
+    return { input: working, modifiedParameters, modifiedEvents };
+  }
+
   // src/ai/validate.ts
   var SOURCES = ["stated", "inferred", "unknown"];
   var RISK_VALUES = ["conservative", "balanced", "aggressive"];
   function isObj(x) {
     return typeof x === "object" && x !== null && !Array.isArray(x);
   }
-  function isFiniteNumber2(x) {
+  function isFiniteNumber3(x) {
     return typeof x === "number" && Number.isFinite(x);
   }
   function isStringArray(x) {
@@ -2251,7 +2715,7 @@ od-comparison{display:block;margin-top:16px}
     if (source === "unknown") {
       if (value !== null) errors.push(`${path}\uFF1Asource \u4E3A unknown \u65F6 value \u5FC5\u987B\u4E3A null\uFF08\u4E0D\u5141\u8BB8\u628A\u63A8\u6D4B\u5F53\u4E8B\u5B9E\uFF09\u3002`);
     } else {
-      const typeOk = kind === "number" ? isFiniteNumber2(value) : kind === "string" ? typeof value === "string" && value.trim() !== "" : RISK_VALUES.includes(value);
+      const typeOk = kind === "number" ? isFiniteNumber3(value) : kind === "string" ? typeof value === "string" && value.trim() !== "" : RISK_VALUES.includes(value);
       if (!typeOk || checkValue && !checkValue(value)) {
         errors.push(`${path}\uFF1Asource \u4E3A ${source} \u65F6 value \u5FC5\u987B\u662F\u6709\u6548\u7684${kind === "number" ? "\u6709\u9650\u6570\u5B57" : kind === "string" ? "\u975E\u7A7A\u5B57\u7B26\u4E32" : "\u98CE\u9669\u504F\u597D\u679A\u4E3E"}\u3002`);
         return null;
@@ -2420,6 +2884,121 @@ od-comparison{display:block;margin-top:16px}
     }
     return { valid: true, errors, warnings, response, routes };
   }
+  function validateWhatIfProposal(raw, baseRoute) {
+    const errors = [];
+    const warnings = [];
+    const fail = () => ({ valid: false, errors, warnings, proposal: null, previewInput: null });
+    let obj = raw;
+    if (typeof obj === "string") {
+      try {
+        obj = JSON.parse(obj);
+      } catch {
+        errors.push("AI \u63D0\u8BAE\u4E0D\u662F\u5408\u6CD5 JSON\u3002");
+        return fail();
+      }
+    }
+    if (!isObj(obj)) {
+      errors.push("AI \u63D0\u8BAE\u5FC5\u987B\u662F JSON \u5BF9\u8C61\u3002");
+      return fail();
+    }
+    const baseCheck = validateRouteInput(baseRoute);
+    if (!baseCheck.valid) {
+      errors.push(`\u539F\u8DEF\u7EBF\u8F93\u5165\u65E0\u6548\uFF0C\u65E0\u6CD5\u5E94\u7528\u63D0\u8BAE\uFF1A${baseCheck.errors[0] ?? ""}`);
+      return fail();
+    }
+    if (typeof obj.branchName !== "string" || obj.branchName.trim() === "") {
+      errors.push("branchName \u5FC5\u987B\u662F\u975E\u7A7A\u5B57\u7B26\u4E32\u3002");
+    }
+    const description = obj.description ?? "";
+    if (typeof description !== "string") errors.push("description \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    const explanation = obj.explanation ?? "";
+    if (typeof explanation !== "string") errors.push("explanation \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u3002");
+    const assumptions = obj.assumptions ?? [];
+    if (!isStringArray(assumptions)) errors.push("assumptions \u5FC5\u987B\u662F\u5B57\u7B26\u4E32\u6570\u7EC4\u3002");
+    const parameterChanges = [];
+    const rawParams = obj.parameterChanges ?? [];
+    if (!Array.isArray(rawParams)) {
+      errors.push("parameterChanges \u5FC5\u987B\u662F\u6570\u7EC4\uFF08\u53EF\u4E3A\u7A7A\uFF09\u3002");
+    } else {
+      rawParams.forEach((p, i) => {
+        if (!isObj(p) || !WHATIF_PARAMETERS.includes(p.parameter)) {
+          errors.push(`parameterChanges[${i}].parameter \u5FC5\u987B\u662F ${WHATIF_PARAMETERS.join(" / ")} \u4E4B\u4E00\u3002`);
+          return;
+        }
+        if (!isFiniteNumber3(p.value)) {
+          errors.push(`parameterChanges[${i}].value \u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\u3002`);
+          return;
+        }
+        parameterChanges.push({ parameter: p.parameter, value: p.value });
+      });
+    }
+    const eventChanges = [];
+    const rawEvents = obj.eventChanges ?? [];
+    if (!Array.isArray(rawEvents)) {
+      errors.push("eventChanges \u5FC5\u987B\u662F\u6570\u7EC4\uFF08\u53EF\u4E3A\u7A7A\uFF09\u3002");
+    } else {
+      rawEvents.forEach((c, i) => {
+        const prefix = `eventChanges[${i}]`;
+        if (!isObj(c) || c.op !== "add" && c.op !== "modify" && c.op !== "remove") {
+          errors.push(`${prefix}.op \u5FC5\u987B\u662F add / modify / remove\u3002`);
+          return;
+        }
+        if (c.op === "add") {
+          if (!isObj(c.event)) {
+            errors.push(`${prefix}\uFF1Aadd \u5FC5\u987B\u63D0\u4F9B\u5B8C\u6574 event \u5BF9\u8C61\u3002`);
+            return;
+          }
+          eventChanges.push({ op: "add", event: c.event });
+        } else if (c.op === "modify") {
+          if (typeof c.eventId !== "string" || c.eventId.trim() === "" || !isObj(c.event)) {
+            errors.push(`${prefix}\uFF1Amodify \u5FC5\u987B\u63D0\u4F9B\u539F\u8DEF\u7EBF\u4E2D\u5B58\u5728\u7684 eventId \u4E0E\u5B8C\u6574 event \u5BF9\u8C61\u3002`);
+            return;
+          }
+          eventChanges.push({ op: "modify", eventId: c.eventId, event: c.event });
+        } else {
+          if (typeof c.eventId !== "string" || c.eventId.trim() === "") {
+            errors.push(`${prefix}\uFF1Aremove \u5FC5\u987B\u63D0\u4F9B\u539F\u8DEF\u7EBF\u4E2D\u5B58\u5728\u7684 eventId\u3002`);
+            return;
+          }
+          eventChanges.push({ op: "remove", eventId: c.eventId });
+        }
+      });
+    }
+    if (errors.length > 0) return fail();
+    const spec = {
+      branchName: obj.branchName.trim(),
+      description,
+      parameterChanges,
+      eventChanges
+    };
+    let previewInput;
+    try {
+      previewInput = buildBranchInput(baseRoute, spec, "whatif-preview").input;
+    } catch (err) {
+      if (err instanceof WhatIfError) errors.push(err.message);
+      else if (err instanceof Error && err.name === "RouteInputError") errors.push(err.message);
+      else errors.push(err instanceof Error ? err.message : String(err));
+      return fail();
+    }
+    warnings.push(...validateRouteInput(previewInput).warnings);
+    if (parameterChanges.length === 0 && eventChanges.length === 0) {
+      warnings.push("AI \u63D0\u8BAE\u672A\u5305\u542B\u4EFB\u4F55\u4FEE\u6539\uFF1B\u8BF7\u8865\u5145\u63CF\u8FF0\u6216\u624B\u52A8\u8C03\u6574\u6761\u4EF6\u3002");
+    }
+    return {
+      valid: true,
+      errors,
+      warnings,
+      proposal: {
+        branchName: spec.branchName,
+        description: spec.description,
+        parameterChanges,
+        eventChanges,
+        assumptions,
+        explanation
+      },
+      previewInput
+    };
+  }
 
   // src/ai/service.ts
   var AIRequestError = class extends Error {
@@ -2497,12 +3076,21 @@ od-comparison{display:block;margin-top:16px}
       clearTimeout(timer);
     }
   }
+  async function proposeWhatIfChanges(text, baseRoute) {
+    const data = await postAI({ task: "whatif", text, baseRoute });
+    const result = validateWhatIfProposal(data, baseRoute);
+    if (!result.valid || !result.proposal || !result.previewInput) {
+      throw new AIRequestError("SCHEMA", `AI \u7684 What If \u63D0\u8BAE\u672A\u901A\u8FC7\u7ED3\u6784\u6821\u9A8C\uFF0C\u5DF2\u62E6\u622A\uFF08\u4E0D\u4F1A\u8FDB\u5165\u8BA1\u7B97\u5F15\u64CE\uFF09\uFF1A
+- ${result.errors.slice(0, 5).join("\n- ")}`);
+    }
+    return { proposal: result.proposal, previewInput: result.previewInput, warnings: result.warnings };
+  }
 
   // src/ui/advisor.ts
   function esc5(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
-  function clone4(x) {
+  function clone5(x) {
     return JSON.parse(JSON.stringify(x));
   }
   var EXAMPLE_TEXT = "\u6211\u4ECA\u5E7422\u5C81\uFF0C\u521A\u6BD5\u4E1A\uFF0C\u62FF\u5230\u4E86\u6DF1\u5733\u4E92\u8054\u7F51\u516C\u53F8\u7684\u4EA7\u54C1\u7ECF\u7406 Offer\uFF0C\u7A0E\u540E\u6708\u85AA15000\u5143\uFF0C\u4F46\u6211\u4E5F\u60F3\u56DE\u5E7F\u5DDE\u8003\u516C\u52A1\u5458\u3002\u76EE\u524D\u67092\u4E07\u5143\u5B58\u6B3E\uFF0C\u4E0D\u77E5\u9053\u5E94\u8BE5\u600E\u4E48\u9009\u3002";
@@ -2724,8 +3312,8 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
       [0, 1].forEach((i) => {
         const form = forms[i];
         form.title = `\u8DEF\u7EBF ${i === 0 ? "A" : "B"}\uFF08AI \u8349\u7A3F\uFF0C\u53EF\u7F16\u8F91\uFF09`;
-        form.defaults = clone4(drafts[i]);
-        form.value = clone4(drafts[i]);
+        form.defaults = clone5(drafts[i]);
+        form.value = clone5(drafts[i]);
       });
       body.addEventListener("od-change", (ev) => {
         const detail = ev.detail;
@@ -2840,11 +3428,11 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
     }
     confirm() {
       if (!this._drafts || !this._valid[0] || !this._valid[1]) return;
-      const routes = clone4(this._drafts);
+      const routes = clone5(this._drafts);
       const simEl = this.targetSimulator();
       const sim = simEl;
       if (sim) {
-        sim.defaults = clone4(routes);
+        sim.defaults = clone5(routes);
         sim.routes = routes;
       }
       this.dispatchEvent(new CustomEvent("od-advisor-confirm", { detail: { routes }, bubbles: true, composed: true }));
@@ -2854,14 +3442,551 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
     }
   };
 
+  // src/ui/whatif.ts
+  function engine4() {
+    const od = globalThis.OneDecision;
+    if (!od || !od.whatif || typeof od.whatif.createScenarioBranch !== "function") {
+      throw new Error("OneDecision \u5F15\u64CE\u672A\u52A0\u8F7D\uFF1A\u8BF7\u5148\u5F15\u5165 decision-engine.js\uFF0C\u518D\u5F15\u5165 decision-ui.js\u3002");
+    }
+    return od;
+  }
+  function clone6(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  function esc6(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  var PARAM_META = [
+    { key: "initialSavings", label: "\u521D\u59CB\u5B58\u6B3E", unit: "\u5143" },
+    { key: "monthlyIncome", label: "\u7A0E\u540E\u6708\u6536\u5165", unit: "\u5143/\u6708" },
+    { key: "monthlyExpense", label: "\u6BCF\u6708\u751F\u6D3B\u652F\u51FA", unit: "\u5143/\u6708" },
+    { key: "incomeGrowthRate", label: "\u9884\u671F\u6536\u5165\u589E\u957F\u7387", unit: "%/\u5E74", pct: true }
+  ];
+  var WHATIF_CSS = `
+:host{display:block;margin-top:16px}
+.sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left:8px}
+.tabs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tabs button{border-radius:6px 6px 0 0}
+.tabs button.active{border-color:var(--od-ink,#1C2A35);border-bottom-color:transparent;font-weight:600}
+.branchbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px;padding:10px;border:1px solid var(--od-line,#D9DEE0);border-radius:0 6px 6px 6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--od-tick,#B6C0C5);border-radius:14px;padding:2px 10px;font-size:12px;cursor:pointer;background:transparent}
+.chip.active{border-color:var(--od-now,#C8206A);color:var(--od-now,#C8206A);font-weight:600}
+.chip .del{border:0;padding:0 2px;font-size:12px;color:var(--od-muted,#7A8489);cursor:pointer;background:transparent}
+.chip .del:hover{color:var(--od-now,#C8206A)}
+.chip.origin.active{border-color:var(--od-ink,#1C2A35);color:var(--od-ink,#1C2A35)}
+.create{margin-top:12px;border:1px dashed var(--od-tick,#B6C0C5);border-radius:6px;padding:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 14px;margin-top:8px}
+.field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
+.field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
+.yearnodes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--od-secondary,#5B6871)}
+.yearnodes button{font-size:12px;padding:2px 10px}
+.yearnodes button.active{border-color:var(--od-now,#C8206A);color:var(--od-now,#C8206A)}
+.yearnodes input{width:56px}
+details{margin-top:10px}
+summary{cursor:pointer;font-weight:600;font-size:13px}
+.events{margin-top:10px}
+.ai{margin-top:12px;border-top:1px solid var(--od-line,#D9DEE0);padding-top:10px}
+.ai textarea{font:inherit;font-size:13px;width:100%;min-height:56px;resize:vertical;color:var(--od-ink,#1C2A35);background:transparent;border:1px solid var(--od-tick,#B6C0C5);border-radius:6px;padding:6px 8px}
+.ai textarea:focus{outline:none;border-color:var(--od-ink,#1C2A35)}
+.banner{border:1px solid var(--od-tick,#B6C0C5);border-radius:6px;padding:6px 12px;font-size:12px;color:var(--od-secondary,#5B6871);margin-top:8px}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--od-tick,#B6C0C5);border-top-color:var(--od-now,#C8206A);border-radius:50%;animation:odspin .8s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes odspin{to{transform:rotate(360deg)}}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.branchview{margin-top:12px}
+.branchview .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.changes ul{margin:4px 0 0;padding-left:18px}
+.difftable{margin-top:10px}
+.difftable td.delta{font-weight:600}
+.chart{margin-top:12px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--od-secondary,#5B6871);margin-top:4px}
+.legend .swatch{display:inline-block;width:22px;height:0;border-top:2px solid var(--od-ink,#1C2A35);vertical-align:middle;margin-right:6px}
+.legend .swatch.branch{border-top-style:dashed;border-top-color:var(--od-now,#C8206A)}
+.placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
+.confirm-del{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--od-now,#C8206A)}
+.note{margin-top:8px;color:var(--od-muted,#7A8489);font-size:12px}
+`;
+  var OdWhatIf = class extends HtmlElementBase {
+    constructor() {
+      super(...arguments);
+      this._store = null;
+      this._getBase = null;
+      this._staticRoutes = null;
+      this._side = 0;
+      this._selected = null;
+      this._creating = false;
+      this._confirmDelete = null;
+      this._formName = "";
+      this._formDesc = "";
+      this._formMonth = 13;
+      this._formParams = { initialSavings: "", monthlyIncome: "", monthlyExpense: "", incomeGrowthRate: "" };
+      this._formEvents = [];
+      this._error = null;
+      this._aiText = "";
+      this._aiBusy = false;
+      this._aiError = null;
+      this._aiNotes = null;
+      this._health = null;
+    }
+    /** 宿主（od-simulator）注入：随时读取当前两条路线的最新参数 */
+    set getBaseRoutes(fn) {
+      this._getBase = fn;
+      if (this.shadowRoot) this.refreshTabLabels();
+    }
+    /** 独立使用时的静态路线 */
+    set routes(pair) {
+      this._staticRoutes = clone6(pair);
+      if (this.shadowRoot) this.render();
+    }
+    baseRoutes() {
+      if (this._getBase) return this._getBase();
+      if (this._staticRoutes) return clone6(this._staticRoutes);
+      return clone6(engine4().EXAMPLE_ROUTES);
+    }
+    base() {
+      return this.baseRoutes()[this._side];
+    }
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      const od = engine4();
+      this._store = new od.whatif.BranchStore();
+      const root = this.attachShadow({ mode: "open" });
+      const style = document.createElement("style");
+      style.textContent = BASE_CSS + WHATIF_CSS;
+      root.appendChild(style);
+      const wrap = document.createElement("div");
+      root.appendChild(wrap);
+      this.render();
+      checkAIHealth().then((h) => {
+        this._health = h;
+        if (this.shadowRoot) this.render();
+      });
+    }
+    /** 路线参数变化时由宿主调用：只刷新标签，不打断正在填写的创建表单 */
+    notifyBaseChanged() {
+      if (this.shadowRoot) this.refreshTabLabels();
+    }
+    refreshTabLabels() {
+      const routes = this.baseRoutes();
+      [0, 1].forEach((i) => {
+        const el = this.shadowRoot.querySelector(`[data-role="tablabel-${i}"]`);
+        if (el) el.textContent = `\u8DEF\u7EBF ${i === 0 ? "A" : "B"} \xB7 ${routes[i].routeName}`;
+      });
+    }
+    branches() {
+      return this._store ? this._store.listByBase(this.base().routeId) : [];
+    }
+    render() {
+      const wrap = this.shadowRoot.querySelector("div");
+      const routes = this.baseRoutes();
+      const branches = this.branches();
+      const selected = this._selected ? branches.find((b) => b.branchId === this._selected) ?? null : null;
+      if (this._selected && !selected) this._selected = null;
+      const issues = this._store?.restoreIssues ?? [];
+      wrap.innerHTML = `
+      <div class="card">
+        <h3>What If \xB7 \u63A2\u7D22\u53E6\u4E00\u79CD\u53EF\u80FD<span class="sub">\u6539\u53D8\u4E00\u4E2A\u6761\u4EF6\uFF0C\u91CD\u65B0\u6A21\u62DF 36 \u4E2A\u6708\uFF0C\u4E0E\u539F\u8DEF\u7EBF\u5BF9\u6BD4</span></h3>
+        ${issues.length ? `<div class="banner">\u90E8\u5206\u5386\u53F2\u5206\u652F\u65E0\u6CD5\u6062\u590D\uFF1A${issues.map((s) => esc6(s)).join("\uFF1B")}</div>` : ""}
+        <div class="tabs">
+          <button type="button" data-tab="0" class="${this._side === 0 ? "active" : ""}"><span data-role="tablabel-0">\u8DEF\u7EBF A \xB7 ${esc6(routes[0].routeName)}</span></button>
+          <button type="button" data-tab="1" class="${this._side === 1 ? "active" : ""}"><span data-role="tablabel-1">\u8DEF\u7EBF B \xB7 ${esc6(routes[1].routeName)}</span></button>
+        </div>
+        <div class="branchbar">
+          <button type="button" class="chip origin ${!this._selected && !this._creating ? "active" : ""}" data-act="origin">\u539F\u59CB\u8DEF\u7EBF</button>
+          ${branches.map((b) => `
+            <span class="chip ${this._selected === b.branchId ? "active" : ""}" data-branch="${esc6(b.branchId)}" title="${esc6(b.description || b.branchName)}">
+              ${esc6(b.branchName)}
+              <button type="button" class="del" data-del="${esc6(b.branchId)}" title="\u5220\u9664\u5206\u652F">\u2715</button>
+            </span>`).join("")}
+          ${this._confirmDelete ? this.confirmDeleteHTML(branches) : ""}
+          <button type="button" class="primary" data-act="create">\uFF0B \u63A2\u7D22\u53E6\u4E00\u79CD\u53EF\u80FD</button>
+        </div>
+        <div data-role="body"></div>
+      </div>`;
+      const body = wrap.querySelector('[data-role="body"]');
+      if (this._creating) this.renderCreate(body);
+      else if (selected) this.renderBranch(body, selected);
+      else body.innerHTML = `<p class="placeholder">\u5DF2\u9009\u62E9\u539F\u59CB\u8DEF\u7EBF\u300C${esc6(this.base().routeName)}\u300D\u3002\u70B9\u51FB\u4E0A\u65B9\u300C\uFF0B \u63A2\u7D22\u53E6\u4E00\u79CD\u53EF\u80FD\u300D\uFF0C\u4FEE\u6539\u67D0\u4E2A\u53C2\u6570\u6216\u4EBA\u751F\u4E8B\u4EF6\uFF0C\u751F\u6210\u4E00\u6761\u72EC\u7ACB\u5206\u652F\uFF1B\u539F\u8DEF\u7EBF\u59CB\u7EC8\u4FDD\u7559\u3002</p>`;
+      this.bindCommon(wrap);
+    }
+    confirmDeleteHTML(branches) {
+      const b = branches.find((x) => x.branchId === this._confirmDelete);
+      if (!b) return "";
+      return `<span class="confirm-del">\u786E\u8BA4\u5220\u9664\u300C${esc6(b.branchName)}\u300D\uFF1F
+      <button type="button" data-act="del-yes">\u5220\u9664</button>
+      <button type="button" data-act="del-no">\u53D6\u6D88</button></span>`;
+    }
+    bindCommon(wrap) {
+      wrap.querySelectorAll("[data-tab]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          this._side = Number(btn.dataset.tab);
+          this._selected = null;
+          this._creating = false;
+          this._confirmDelete = null;
+          this._error = null;
+          this.render();
+        });
+      });
+      wrap.querySelector('[data-act="origin"]').addEventListener("click", () => {
+        this._selected = null;
+        this._creating = false;
+        this._confirmDelete = null;
+        this.render();
+      });
+      wrap.querySelector('[data-act="create"]').addEventListener("click", () => this.openCreate());
+      wrap.querySelectorAll("[data-branch]").forEach((chip) => {
+        chip.addEventListener("click", (ev) => {
+          if (ev.target.closest("[data-del]")) return;
+          this._selected = chip.dataset.branch;
+          this._creating = false;
+          this._confirmDelete = null;
+          this.render();
+        });
+      });
+      wrap.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          this._confirmDelete = btn.dataset.del;
+          this.render();
+        });
+      });
+      wrap.querySelector('[data-act="del-yes"]')?.addEventListener("click", () => {
+        const id = this._confirmDelete;
+        this._store.remove(id);
+        if (this._selected === id) this._selected = null;
+        this._confirmDelete = null;
+        this.emitBranches();
+        this.render();
+      });
+      wrap.querySelector('[data-act="del-no"]')?.addEventListener("click", () => {
+        this._confirmDelete = null;
+        this.render();
+      });
+    }
+    // ---------- 创建表单 ----------
+    openCreate() {
+      const base = this.base();
+      this._creating = true;
+      this._selected = null;
+      this._confirmDelete = null;
+      this._error = null;
+      this._aiError = null;
+      this._aiNotes = null;
+      this._formName = `\u5206\u652F ${this.branches().length + 1}`;
+      this._formDesc = "";
+      this._formEvents = engine4().whatif.editableEventsOf(base);
+      for (const m of PARAM_META) {
+        const v = base[m.key];
+        this._formParams[m.key] = m.pct ? String(Math.round(v * 1e4) / 100) : String(v);
+      }
+      this.render();
+    }
+    renderCreate(body) {
+      const base = this.base();
+      const year = this._formMonth <= 12 ? 1 : this._formMonth <= 24 ? 2 : 3;
+      body.innerHTML = `
+      <div class="create">
+        <h4>\u65B0\u5EFA\u5206\u652F \xB7 \u57FA\u4E8E\u300C${esc6(base.routeName)}\u300D</h4>
+        <div class="grid">
+          <div class="field"><label>\u5206\u652F\u540D\u79F0</label><input type="text" data-role="name" value="${esc6(this._formName)}"></div>
+          <div class="field"><label>\u63CF\u8FF0 <span class="unit">\u53EF\u9009</span></label><input type="text" data-role="desc" value="${esc6(this._formDesc)}"></div>
+        </div>
+        <div class="yearnodes">
+          <span>\u65F6\u95F4\u8282\u70B9\uFF08\u65B0\u589E\u4E8B\u4EF6\u9ED8\u8BA4\u6708\u4EFD\uFF09\uFF1A</span>
+          <button type="button" data-year="1" class="${year === 1 ? "active" : ""}">\u7B2C1\u5E74</button>
+          <button type="button" data-year="2" class="${year === 2 ? "active" : ""}">\u7B2C2\u5E74</button>
+          <button type="button" data-year="3" class="${year === 3 ? "active" : ""}">\u7B2C3\u5E74</button>
+          <span>\u7B2C</span><input type="number" step="1" min="1" max="36" data-role="month" value="${this._formMonth}"><span>\u6708</span>
+        </div>
+        <details open>
+          <summary>\u4FEE\u6539\u8D22\u52A1\u53C2\u6570\uFF08\u5168\u5C40\u53C2\u6570\uFF0C\u81EA\u7B2C 1 \u6708\u91CD\u65B0\u8BA1\u7B97\uFF09</summary>
+          <div class="grid">
+            ${PARAM_META.map((m) => `
+              <div class="field"><label>${m.label} <span class="unit">${m.unit}</span></label>
+              <input type="number" step="any" data-pkey="${m.key}" value="${esc6(this._formParams[m.key])}"></div>`).join("")}
+          </div>
+        </details>
+        <div class="events">
+          <h4>\u4FEE\u6539\u4EBA\u751F\u4E8B\u4EF6\uFF08\u53EF\u65B0\u589E / \u4FEE\u6539 / \u5220\u9664\uFF1B\u672A\u6539\u52A8\u7684\u6708\u4EFD\u5386\u53F2\u4FDD\u6301\u4E00\u81F4\uFF09</h4>
+          <od-event-editor></od-event-editor>
+        </div>
+        <div class="ai">
+          <h4>\u7528\u81EA\u7136\u8BED\u8A00\u63CF\u8FF0\uFF08\u53EF\u9009\uFF0CAI \u53EA\u63D0\u8BAE\u4FEE\u6539\uFF0C\u7531\u4F60\u786E\u8BA4\u540E\u624D\u6A21\u62DF\uFF09</h4>
+          ${this.aiBanner()}
+          <textarea data-role="ai-text" placeholder="\u4F8B\u5982\uFF1A\u5982\u679C\u6211\u7B2C\u4E8C\u5E74\u8DF3\u69FD\u5462\uFF1F / \u5982\u679C\u6211\u5931\u4E1A\u534A\u5E74\u5462\uFF1F / \u5982\u679C\u6211\u6BCF\u6708\u5C11\u82B1 1000 \u5143\u5462\uFF1F">${esc6(this._aiText)}</textarea>
+          <div class="actions">
+            <button type="button" data-act="ai" ${this.aiDisabled() ? 'disabled style="opacity:0.5"' : ""}>${this._aiBusy ? '<span class="spinner"></span>AI \u6B63\u5728\u63D0\u8BAE\u2026' : "AI \u63D0\u8BAE\u4FEE\u6539"}</button>
+            <span class="muted">AI \u4E0D\u53EF\u7528\u65F6\uFF0C\u4E0A\u65B9\u624B\u52A8\u4FEE\u6539\u4E0D\u53D7\u5F71\u54CD\u3002</span>
+          </div>
+          ${this._aiError ? `<div class="alert"><strong>AI \u63D0\u8BAE\u5931\u8D25\uFF1A</strong><br>${esc6(this._aiError).replace(/\n/g, "<br>")}</div>` : ""}
+          ${this._aiNotes ? `
+            <div class="banner"><strong>AI \u5DF2\u9884\u586B\u4E0A\u65B9\u8868\u5355\uFF0C\u8BF7\u6838\u5BF9\u540E\u518D\u751F\u6210\uFF1A</strong><br>${esc6(this._aiNotes.explanation)}
+            ${this._aiNotes.assumptions.length ? `<br><strong>AI \u7684\u4F30\u8BA1\uFF08\u975E\u4E8B\u5B9E\uFF09\uFF1A</strong>${this._aiNotes.assumptions.map((s) => esc6(s)).join("\uFF1B")}` : ""}
+            ${this._aiNotes.warnings.length ? `<br><strong>\u63D0\u793A\uFF1A</strong>${this._aiNotes.warnings.map((s) => esc6(s)).join("\uFF1B")}` : ""}</div>` : ""}
+        </div>
+        ${this._error ? `<div class="alert"><strong>\u65E0\u6CD5\u521B\u5EFA\u5206\u652F\uFF1A</strong><br>${esc6(this._error).replace(/\n/g, "<br>")}</div>` : ""}
+        <div class="actions">
+          <button type="button" class="primary" data-act="generate">\u751F\u6210\u6A21\u62DF\u5206\u652F</button>
+          <button type="button" data-act="cancel">\u53D6\u6D88</button>
+          <span class="muted">\u539F\u8DEF\u7EBF\u4E0D\u4F1A\u88AB\u6539\u52A8\uFF1B\u5206\u652F\u5C06\u8C03\u7528\u540C\u4E00\u5F15\u64CE\u91CD\u65B0\u8FD0\u884C 36 \u4E2A\u6708\u6A21\u62DF\u3002</span>
+        </div>
+      </div>`;
+      const editor = body.querySelector("od-event-editor");
+      editor.defaultMonth = this._formMonth;
+      editor.events = this._formEvents;
+      editor.addEventListener("od-events-change", (ev) => {
+        this._formEvents = ev.detail.events;
+      });
+      body.querySelector('[data-role="name"]').addEventListener("input", (ev) => {
+        this._formName = ev.target.value;
+      });
+      body.querySelector('[data-role="desc"]').addEventListener("input", (ev) => {
+        this._formDesc = ev.target.value;
+      });
+      const monthInput = body.querySelector('[data-role="month"]');
+      monthInput.addEventListener("input", () => {
+        const m = Number(monthInput.value);
+        if (Number.isInteger(m) && m >= 1 && m <= 36) {
+          this._formMonth = m;
+          editor.defaultMonth = m;
+          body.querySelectorAll("[data-year]").forEach((b) => {
+            const y = Number(b.dataset.year);
+            b.classList.toggle("active", (m <= 12 ? 1 : m <= 24 ? 2 : 3) === y);
+          });
+        }
+      });
+      body.querySelectorAll("[data-year]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const y = Number(btn.dataset.year);
+          this._formMonth = y === 1 ? 1 : y === 2 ? 13 : 25;
+          monthInput.value = String(this._formMonth);
+          editor.defaultMonth = this._formMonth;
+          body.querySelectorAll("[data-year]").forEach((b) => b.classList.toggle("active", b === btn));
+        });
+      });
+      body.querySelectorAll("[data-pkey]").forEach((inp) => {
+        inp.addEventListener("input", () => {
+          this._formParams[inp.dataset.pkey] = inp.value;
+        });
+      });
+      body.querySelector('[data-role="ai-text"]').addEventListener("input", (ev) => {
+        this._aiText = ev.target.value;
+      });
+      body.querySelector('[data-act="ai"]').addEventListener("click", () => this.aiPropose());
+      body.querySelector('[data-act="generate"]').addEventListener("click", () => this.generate());
+      body.querySelector('[data-act="cancel"]').addEventListener("click", () => {
+        this._creating = false;
+        this._error = null;
+        this.render();
+      });
+    }
+    aiBanner() {
+      if (!this._health) return "";
+      if (!this._health.available) return '<div class="banner">AI \u670D\u52A1\u672A\u8FDE\u63A5\uFF08\u9700 npm run dev \u540E\u901A\u8FC7 http://localhost:8787 \u8BBF\u95EE\uFF09\uFF1B\u624B\u52A8\u4FEE\u6539\u4E0D\u53D7\u5F71\u54CD\u3002</div>';
+      if (!this._health.aiConfigured) return '<div class="banner">\u670D\u52A1\u7AEF\u672A\u914D\u7F6E DEEPSEEK_API_KEY\uFF0CAI \u63D0\u8BAE\u6682\u4E0D\u53EF\u7528\uFF1B\u624B\u52A8\u4FEE\u6539\u4E0D\u53D7\u5F71\u54CD\u3002</div>';
+      return "";
+    }
+    aiDisabled() {
+      return this._aiBusy || !this._health || !this._health.available || !this._health.aiConfigured;
+    }
+    async aiPropose() {
+      const text = this._aiText.trim();
+      if (text === "") {
+        this._aiError = "\u8BF7\u5148\u8F93\u5165\u4E00\u53E5 What If \u5047\u8BBE\uFF0C\u6216\u76F4\u63A5\u5728\u4E0A\u65B9\u624B\u52A8\u4FEE\u6539\u3002";
+        this.render();
+        return;
+      }
+      const base = this.base();
+      const v = engine4().validateRouteInput(base);
+      if (!v.valid) {
+        this._aiError = `\u5F53\u524D\u8DEF\u7EBF\u53C2\u6570\u5B58\u5728\u9519\u8BEF\uFF0C\u8BF7\u5148\u4FEE\u6B63\uFF1A${v.errors[0] ?? ""}`;
+        this.render();
+        return;
+      }
+      this._aiBusy = true;
+      this._aiError = null;
+      this.render();
+      try {
+        const { proposal, previewInput, warnings } = await proposeWhatIfChanges(text, base);
+        this._formName = proposal.branchName;
+        this._formDesc = proposal.description;
+        this._formEvents = clone6(previewInput.lifeEvents ?? []);
+        for (const m of PARAM_META) {
+          const val = previewInput[m.key];
+          this._formParams[m.key] = m.pct ? String(Math.round(val * 1e4) / 100) : String(val);
+        }
+        this._aiNotes = { assumptions: proposal.assumptions, explanation: proposal.explanation, warnings };
+        this._aiBusy = false;
+        this.render();
+      } catch (err) {
+        this._aiBusy = false;
+        this._aiError = err instanceof AIRequestError ? `${err.code}\uFF1A${err.message}` : err instanceof Error ? err.message : String(err);
+        this.render();
+      }
+    }
+    generate() {
+      const od = engine4();
+      const base = this.base();
+      const v = od.validateRouteInput(base);
+      if (!v.valid) {
+        this._error = `\u539F\u59CB\u8DEF\u7EBF\u53C2\u6570\u5B58\u5728\u9519\u8BEF\uFF0C\u8BF7\u5148\u5728\u4E0A\u65B9\u8DEF\u7EBF\u5361\u7247\u4FEE\u6B63\uFF1A${v.errors[0] ?? ""}`;
+        this.render();
+        return;
+      }
+      const parameterChanges = [];
+      for (const m of PARAM_META) {
+        const raw = this._formParams[m.key].trim();
+        const num = raw === "" ? NaN : Number(raw);
+        if (!Number.isFinite(num)) {
+          this._error = `\u300C${m.label}\u300D\u5FC5\u987B\u662F\u6709\u6548\u6570\u5B57\u3002`;
+          this.render();
+          return;
+        }
+        const value = m.pct ? num / 100 : num;
+        if (value !== base[m.key]) parameterChanges.push({ parameter: m.key, value });
+      }
+      const eventChanges = od.whatif.diffEvents(od.whatif.editableEventsOf(base), this._formEvents);
+      if (parameterChanges.length === 0 && eventChanges.length === 0) {
+        this._error = "\u672A\u68C0\u6D4B\u5230\u4EFB\u4F55\u4FEE\u6539\uFF1A\u8BF7\u8C03\u6574\u81F3\u5C11\u4E00\u4E2A\u53C2\u6570\u6216\u4E8B\u4EF6\uFF0C\u518D\u751F\u6210\u5206\u652F\u3002";
+        this.render();
+        return;
+      }
+      const name = this._formName.trim() || `\u5206\u652F ${this.branches().length + 1}`;
+      try {
+        const branch = od.whatif.createScenarioBranch(base, {
+          branchName: name,
+          description: this._formDesc.trim(),
+          parameterChanges,
+          eventChanges
+        });
+        this._store.add(branch);
+        this._selected = branch.branchId;
+        this._creating = false;
+        this._error = null;
+        this._aiNotes = null;
+        this.emitBranches();
+        this.render();
+      } catch (err) {
+        this._error = err instanceof Error ? err.message : String(err);
+        this.render();
+      }
+    }
+    // ---------- 分支对比视图 ----------
+    renderBranch(body, branch) {
+      const od = engine4();
+      const cmp = od.whatif.compareScenarioBranch(branch);
+      const a = cmp.comparison.resultA;
+      const b = cmp.comparison.resultB;
+      const fmt = od.formatCNY;
+      const delta = (x) => x > 0 ? `+${fmt(x)}` : fmt(x);
+      const bufferText = (x) => x === null ? "\u2014" : `${x} \u4E2A\u6708`;
+      const bufferDelta = a.safetyBufferMonths !== null && b.safetyBufferMonths !== null ? `${b.safetyBufferMonths - a.safetyBufferMonths > 0 ? "+" : ""}${Math.round((b.safetyBufferMonths - a.safetyBufferMonths) * 10) / 10} \u4E2A\u6708` : "\u2014";
+      const rows = [
+        ["\u4E09\u5E74\u540E\u5B58\u6B3E", fmt(a.totals.finalSavings), fmt(b.totals.finalSavings), delta(Math.round((b.totals.finalSavings - a.totals.finalSavings) * 100) / 100)],
+        ["\u7D2F\u8BA1\u6536\u5165", fmt(a.totals.totalIncome), fmt(b.totals.totalIncome), delta(Math.round((b.totals.totalIncome - a.totals.totalIncome) * 100) / 100)],
+        ["\u7D2F\u8BA1\u652F\u51FA", fmt(a.totals.totalExpense), fmt(b.totals.totalExpense), delta(Math.round((b.totals.totalExpense - a.totals.totalExpense) * 100) / 100)],
+        ["\u6700\u4F4E\u73B0\u91D1\u4F59\u989D", `${fmt(a.totals.minBalance.amount)}\uFF08\u7B2C ${a.totals.minBalance.atMonth} \u6708\uFF09`, `${fmt(b.totals.minBalance.amount)}\uFF08\u7B2C ${b.totals.minBalance.atMonth} \u6708\uFF09`, delta(Math.round((b.totals.minBalance.amount - a.totals.minBalance.amount) * 100) / 100)],
+        ["\u8D22\u52A1\u5B89\u5168\u7F13\u51B2", bufferText(a.safetyBufferMonths), bufferText(b.safetyBufferMonths), bufferDelta]
+      ];
+      body.innerHTML = `
+      <div class="branchview">
+        <div class="head">
+          <h4>\u300C${esc6(branch.branchName)}\u300D vs \u539F\u59CB\u8DEF\u7EBF\u300C${esc6(a.routeName)}\u300D</h4>
+          <span>
+            <button type="button" data-act="back-origin">\u8FD4\u56DE\u539F\u59CB\u8DEF\u7EBF</button>
+            <button type="button" data-act="del-branch">\u5220\u9664\u5206\u652F</button>
+          </span>
+        </div>
+        <p class="muted">\u521B\u5EFA\u4E8E ${esc6(new Date(branch.createdAt).toLocaleString("zh-CN"))}${branch.description ? ` \xB7 ${esc6(branch.description)}` : ""}</p>
+        <div class="changes">
+          <h4>\u672C\u6B21\u5206\u652F\u4FEE\u6539\u7684\u6761\u4EF6</h4>
+          <ul class="plain">${od.whatif.describeBranchChanges(branch).map((s) => `<li>${esc6(s)}</li>`).join("")}</ul>
+          <p class="note">\u4E24\u6B21\u6A21\u62DF\u4EC5\u76F8\u5DEE\u4E0A\u8FF0\u6761\u4EF6\uFF0C\u5176\u4F59\u8F93\u5165\u5B8C\u5168\u4E00\u81F4\u3002\u5DEE\u5F02\u4E3A\u540C\u4E00\u5F15\u64CE\u7684\u6A21\u62DF\u7ED3\u679C\u5BF9\u6BD4\uFF0C\u4E0D\u6784\u6210\u5BF9\u771F\u5B9E\u672A\u6765\u7684\u56E0\u679C\u9884\u6D4B\u3002</p>
+          <p class="note">${cmp.firstDivergenceMonth === null ? "\u4E24\u6761\u822A\u7EBF\u9010\u6708\u7ED3\u679C\u5B8C\u5168\u4E00\u81F4\u3002" : `\u4E24\u6761\u822A\u7EBF\u81EA\u7B2C ${cmp.firstDivergenceMonth} \u6708\u8D77\u51FA\u73B0\u5DEE\u5F02\u3002`}</p>
+        </div>
+        <table class="difftable">
+          <tr><th>\u6307\u6807</th><th>\u539F\u59CB\u8DEF\u7EBF</th><th>\u5206\u652F</th><th>\u5DEE\u5F02\uFF08\u5206\u652F \u2212 \u539F\u59CB\uFF09</th></tr>
+          ${rows.map(([label, va, vb, d]) => `<tr><td>${label}</td><td class="num">${va}</td><td class="num">${vb}</td><td class="num delta">${d}</td></tr>`).join("")}
+        </table>
+        <div class="chart">
+          ${this.chartSVG(cmp, branch.branchName)}
+          <div class="legend">
+            <span><span class="swatch"></span>\u539F\u59CB\u8DEF\u7EBF \xB7 ${esc6(a.routeName)}</span>
+            <span><span class="swatch branch"></span>\u5206\u652F \xB7 ${esc6(branch.branchName)}</span>
+          </div>
+        </div>
+        <details><summary>\u5206\u652F\u5B8C\u6574\u6A21\u62DF\u7ED3\u679C\uFF0836 \u4E2A\u6708\uFF09</summary><od-route-result data-role="branch-result"></od-route-result></details>
+        <details><summary>\u5B8C\u6574\u5BF9\u6BD4\uFF08\u98CE\u9669\u4E0E\u673A\u4F1A\u6210\u672C\uFF09</summary><od-comparison data-role="branch-cmp"></od-comparison></details>
+      </div>`;
+      body.querySelector('[data-role="branch-result"]').result = b;
+      body.querySelector('[data-role="branch-cmp"]').comparison = cmp.comparison;
+      body.querySelector('[data-act="back-origin"]').addEventListener("click", () => {
+        this._selected = null;
+        this.render();
+      });
+      body.querySelector('[data-act="del-branch"]').addEventListener("click", () => {
+        this._confirmDelete = branch.branchId;
+        this.render();
+      });
+    }
+    /** 简洁分支航线图：原航线主色实线，分支强调色虚线，分叉点标在实际月份 */
+    chartSVG(cmp, branchName) {
+      const a = cmp.comparison.resultA.months;
+      const b = cmp.comparison.resultB.months;
+      const W = 640;
+      const H = 230;
+      const padL = 56;
+      const padR = 14;
+      const padT = 14;
+      const padB = 30;
+      const innerW = W - padL - padR;
+      const innerH = H - padT - padB;
+      const all = [...a.map((m) => m.closingSavings), ...b.map((m) => m.closingSavings)];
+      const min = Math.min(0, ...all);
+      const max = Math.max(...all, min + 1);
+      const x = (m) => padL + (m - 1) / 35 * innerW;
+      const y = (v) => padT + (max - v) / (max - min) * innerH;
+      const pts = (months) => months.map((m) => `${x(m.month).toFixed(1)},${y(m.closingSavings).toFixed(1)}`).join(" ");
+      const axis = (v) => Math.abs(v) >= 1e4 ? `${Math.round(v / 1e3) / 10}\u4E07` : String(Math.round(v));
+      const grid = [12, 24, 36].map((m) => `
+      <line x1="${x(m)}" y1="${padT}" x2="${x(m)}" y2="${H - padB}" stroke="var(--od-line,#D9DEE0)" stroke-width="1"/>
+      <text x="${x(m)}" y="${H - 8}" font-size="11" fill="var(--od-secondary,#5B6871)" text-anchor="middle">\u7B2C${m / 12}\u5E74\u672B</text>`).join("");
+      const zero = min < 0 ? `<line x1="${padL}" y1="${y(0)}" x2="${W - padR}" y2="${y(0)}" stroke="var(--od-tick,#B6C0C5)" stroke-width="1" stroke-dasharray="3 3"/>` : "";
+      const fork = cmp.firstDivergenceMonth !== null ? `
+      <line x1="${x(cmp.firstDivergenceMonth)}" y1="${padT}" x2="${x(cmp.firstDivergenceMonth)}" y2="${H - padB}" stroke="var(--od-now,#C8206A)" stroke-width="1" stroke-dasharray="4 3" opacity="0.6"/>
+      <circle cx="${x(cmp.firstDivergenceMonth)}" cy="${y(a[cmp.firstDivergenceMonth - 1].closingSavings)}" r="4" fill="var(--od-now,#C8206A)"/>
+      <text x="${x(cmp.firstDivergenceMonth) + 6}" y="${padT + 12}" font-size="11" fill="var(--od-now,#C8206A)">\u5206\u53C9 \xB7 \u7B2C${cmp.firstDivergenceMonth}\u6708</text>` : "";
+      return `
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="\u539F\u59CB\u8DEF\u7EBF\u4E0E\u5206\u652F\u300C${esc6(branchName)}\u300D\u7684 36 \u4E2A\u6708\u5B58\u6B3E\u822A\u7EBF\u5BF9\u6BD4">
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${H - padB}" stroke="var(--od-tick,#B6C0C5)" stroke-width="1"/>
+        <line x1="${padL}" y1="${H - padB}" x2="${W - padR}" y2="${H - padB}" stroke="var(--od-tick,#B6C0C5)" stroke-width="1"/>
+        <text x="${padL - 6}" y="${y(max) + 4}" font-size="10" fill="var(--od-muted,#7A8489)" text-anchor="end">${axis(max)}</text>
+        <text x="${padL - 6}" y="${y(min) + 4}" font-size="10" fill="var(--od-muted,#7A8489)" text-anchor="end">${axis(min)}</text>
+        <text x="14" y="${padT + 4}" font-size="10" fill="var(--od-muted,#7A8489)">\u5B58\u6B3E</text>
+        ${grid}${zero}
+        <polyline points="${pts(a)}" fill="none" stroke="var(--od-ink,#1C2A35)" stroke-width="2"/>
+        <polyline points="${pts(b)}" fill="none" stroke="var(--od-now,#C8206A)" stroke-width="2" stroke-dasharray="6 3"/>
+        ${fork}
+        <text x="${x(1)}" y="${H - 8}" font-size="11" fill="var(--od-secondary,#5B6871)" text-anchor="middle">\u7B2C1\u6708</text>
+      </svg>`;
+    }
+    emitBranches() {
+      this.dispatchEvent(new CustomEvent("od-branches-change", {
+        detail: { branches: this._store?.list() ?? [] },
+        bubbles: true,
+        composed: true
+      }));
+    }
+  };
+
   // src/ui/index.ts
   var OneDecisionUI = {
-    version: "0.2.0",
+    version: "0.3.0",
     FALLBACK_DEFAULT_ROUTE,
     labels: { EVENT_TYPE_LABELS, CAREER_STATUS_LABELS },
     present: { pickSavingsWinner, pickSaferRoute, mainRisksOf, opportunityCostOf },
-    components: { OdRouteForm, OdRouteResult, OdComparison, OdSimulator, OdEventEditor, OdAdvisor },
-    ai: { validateAIResponse, mapAIRouteToRouteInput, extractDecisionContext, generateCandidateRoutes, generateClarificationQuestions, checkAIHealth, AIRequestError }
+    components: { OdRouteForm, OdRouteResult, OdComparison, OdSimulator, OdEventEditor, OdAdvisor, OdWhatIf },
+    ai: { validateAIResponse, mapAIRouteToRouteInput, validateWhatIfProposal, extractDecisionContext, generateCandidateRoutes, generateClarificationQuestions, proposeWhatIfChanges, checkAIHealth, AIRequestError }
   };
   if (typeof customElements !== "undefined") {
     if (!customElements.get("od-event-editor")) customElements.define("od-event-editor", OdEventEditor);
@@ -2870,6 +3995,7 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
     if (!customElements.get("od-comparison")) customElements.define("od-comparison", OdComparison);
     if (!customElements.get("od-simulator")) customElements.define("od-simulator", OdSimulator);
     if (!customElements.get("od-advisor")) customElements.define("od-advisor", OdAdvisor);
+    if (!customElements.get("od-whatif")) customElements.define("od-whatif", OdWhatIf);
   }
   if (typeof globalThis !== "undefined") {
     globalThis.OneDecisionUI = OneDecisionUI;

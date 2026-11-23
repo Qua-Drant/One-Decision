@@ -4,6 +4,7 @@ import type { OdChangeDetail } from './route-form';
 import { OdRouteForm } from './route-form';
 import { OdRouteResult } from './route-result';
 import { OdComparison } from './comparison';
+import { OdWhatIf } from './whatif';
 import { BASE_CSS } from './styles';
 
 function engine() {
@@ -44,6 +45,7 @@ export class OdSimulator extends HtmlElementBase {
   private _forms: [OdRouteForm, OdRouteForm] | null = null;
   private _results: [OdRouteResult, OdRouteResult] | null = null;
   private _comparison: OdComparison | null = null;
+  private _whatif: OdWhatIf | null = null;
 
   set routes(pair: [RouteInput, RouteInput]) {
     this._routes = clone(pair);
@@ -84,6 +86,7 @@ export class OdSimulator extends HtmlElementBase {
         <od-route-result data-side="1"></od-route-result>
       </div>
       <od-comparison></od-comparison>
+      <od-whatif></od-whatif>
       <p class="note">修改任意参数后自动重新模拟（36 个月 · 人民币税后口径）。演示默认值为虚构情景。</p>`;
     root.appendChild(wrap);
 
@@ -92,6 +95,8 @@ export class OdSimulator extends HtmlElementBase {
     this._forms = [forms[0] as OdRouteForm, forms[1] as OdRouteForm];
     this._results = [results[0] as OdRouteResult, results[1] as OdRouteResult];
     this._comparison = wrap.querySelector('od-comparison') as OdComparison;
+    this._whatif = wrap.querySelector('od-whatif') as OdWhatIf;
+    this._whatif.getBaseRoutes = () => [this._forms![0].value, this._forms![1].value];
 
     this._forms[0].title = '路线 A 参数';
     this._forms[1].title = '路线 B 参数';
@@ -133,6 +138,7 @@ export class OdSimulator extends HtmlElementBase {
 
     const bothOk = this._results![0].result !== null && this._results![1].result !== null;
     this._comparison!.comparison = bothOk ? od.compareRoutes(values[0], values[1]) : null;
+    this._whatif?.notifyBaseChanged();
   }
 
   /** 供宿主页面取回当前真实计算结果 */

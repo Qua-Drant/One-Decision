@@ -102,3 +102,58 @@ export function buildUserMessage(body) {
   }
   return parts.join('\n\n');
 }
+
+const WHATIF_SCHEMA_SPEC = `
+只输出一个 JSON 对象（不要 markdown 代码块、不要解释文字），结构如下：
+{
+  "branchName": "简短分支名（如：第18月跳槽）",
+  "description": "一句话描述这个假设情景",
+  "parameterChanges": [ { "parameter": "initialSavings"|"monthlyIncome"|"monthlyExpense"|"incomeGrowthRate", "value": 数字 } ],
+  "eventChanges": [
+    { "op": "add", "event": 完整LifeEvent },
+    { "op": "modify", "eventId": "原路线中已有事件的eventId", "event": 修改后的完整LifeEvent },
+    { "op": "remove", "eventId": "原路线中已有事件的eventId" }
+  ],
+  "assumptions": ["你自行估计的数值及依据（如涨薪幅度、空窗时长、备考成本）"],
+  "explanation": "向用户说明你把请求映射成了哪些条件修改、为什么"
+}
+`.trim();
+
+const WHATIF_RULES = `
+What If 提议规则（必须遵守）：
+0. 忠实原文（最高优先级）：explanation 必须逐字引用用户请求原文，不得改写。严禁添加用户未提及的细节（用户只说「跳槽」，不得编造目标岗位/公司/城市；只说「失业」，不得编造原因）。用户原话给出的数字必须原样采用（「空窗两个月」→ gapMonths=2，不得改成 1 或声称为估计）。事件 title 只复述用户原话（如「跳槽」）。
+1. 只修改用户请求涉及的条件，不得改动无关参数或事件；原路线其余部分保持不变。
+2. 全局参数（initialSavings/monthlyIncome/monthlyExpense/incomeGrowthRate）自第 1 月重新计算。用户指定了时间点的变化（如「第二年跳槽」「第18个月失业」）必须用事件表达（month 1-36），不得用全局参数近似。
+3. 「第二年」= 第 13-24 月，「第三年」= 第 25-36 月；用户未指定具体月份时选该区间起点并在 assumptions 说明。
+4. modify/remove 的 eventId 必须来自原路线 JSON 中真实存在的事件；modify 必须给出修改后的完整事件对象且保留原 eventId。
+5. 新增事件的 eventId 用 "whatif-" 前缀，不得与已有事件重复；eventType 与 financialImpact.kind 严格对应（见事件结构说明）。
+6. 用户未给出的具体数字（涨薪幅度、空窗月数、支出金额等）用合理估计，逐项列入 assumptions，不得冒充用户原话。
+7. 金额单位为人民币元、税后口径、>=0（一次性支出 >0）；incomeGrowthRate 为小数（0.05=年涨5%），范围 -0.9 到 1.0。
+8. 你不计算任何财务结果：禁止输出存款、累计收入、安全缓冲等数字，这些由本地模拟引擎计算。
+9. 请求无法用现有参数/事件类型表达时，在 explanation 说明原因，两个修改数组返回空。
+10. 考试成功、拿到 offer 等不确定结果在事件 description 与 assumptions 中注明「情景假设，非必然」。
+11. assumptions 只列你真正估计的数值；用户原话已给出的数字不得列为估计，也不得声称用户未提供。
+
+示例（原路线 monthlyIncome=15000，无事件）：
+用户请求：「如果我第二年跳槽，空窗两个月，之后月薪涨20%呢？」
+正确做法：parameterChanges=[]；eventChanges=[{"op":"add","event":{"eventId":"whatif-job-change","eventType":"job_change","month":13,"title":"跳槽","description":"情景假设：第13月跳槽，空窗2个月，第15月起新月薪18000元（15000×1.2），非必然结果。","financialImpact":{"kind":"job_change","newMonthlyIncome":18000,"gapMonths":2}}}]；assumptions=["「第二年」未指定月份，取第13月","新月薪按用户给出的涨幅20%计算：15000×1.2=18000"]；explanation 逐字引用用户请求。
+错误做法（严禁）：编造「转岗销售」等用户未提及的岗位；把用户明说的空窗2个月改成1个月；声称「用户未给出空窗时长」。
+`.trim();
+
+export function buildWhatIfSystemPrompt() {
+  return [
+    '你是 One Decision 的 What If 情景提议助手。用户已有一条确认的人生路线（36 个月财务模拟输入），并用自然语言提出一个假设（如「如果我第二年跳槽呢」「如果我失业半年呢」）。你把假设转换成对原路线的结构化修改提议。',
+    '你不负责计算任何财务结果，也不直接生成模拟结果；只输出修改意图，用户确认后才由本地 TypeScript 引擎重新模拟。',
+    LIFE_EVENT_SPEC,
+    WHATIF_SCHEMA_SPEC,
+    WHATIF_RULES,
+  ].join('\n\n');
+}
+
+export function buildWhatIfUserMessage(body) {
+  return [
+    `原路线（JSON，事件含真实 eventId）：\n${JSON.stringify(body.baseRoute)}`,
+    `用户的 What If 请求：\n${body.text}`,
+    '本轮任务：把该请求转换成对原路线的最小修改提议（parameterChanges / eventChanges），输出规定结构的 JSON。',
+  ].join('\n\n');
+}

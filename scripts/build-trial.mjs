@@ -37,7 +37,7 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
 <button class="theme-toggle" id="theme">切换夜航主题</button>
 <main>
   <h1>One Decision · 人生事件模拟试用版</h1>
-  <p class="sub">单文件离线版 v0.2.0 · 36 个月 · 人民币税后口径 · 双击本文件即可使用，无需服务器或网络。</p>
+  <p class="sub">单文件离线版 v0.3.0 · 36 个月 · 人民币税后口径 · 双击本文件即可使用，无需服务器或网络。</p>
   <details class="guide" open>
     <summary>试用指引</summary>
     <ol>
@@ -46,6 +46,7 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
       <li>修改任意参数或事件后结果自动重算；月份越界或金额为负会给出校验提示。</li>
       <li>结果面板可查看第 36 月末状态、年度快照、事件时间线，展开「36 个月逐月明细」追溯每个事件的影响。</li>
       <li>页面底部为两条路线的存款 / 安全性对比与机会成本。</li>
+      <li>「What If · 探索另一种可能」面板：选择路线 A 或 B，点「＋ 探索另一种可能」，修改财务参数或人生事件后生成独立分支；原路线始终保留。分支以虚线航线与原路线对比，标注分叉月份；支持多分支切换、删除与返回原始路线。分支保存在浏览器本地，刷新后自动重算恢复（离线版无 AI 提议，手动创建不受影响）。</li>
     </ol>
   </details>
   <od-simulator id="sim"></od-simulator>

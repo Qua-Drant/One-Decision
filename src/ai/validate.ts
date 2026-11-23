@@ -1,4 +1,6 @@
 import { validateRouteInput } from '../validate';
+import { WHATIF_PARAMETERS, WhatIfError, buildBranchInput } from '../whatif';
+import type { EventChangeInput } from '../whatif';
 import type { LifeEvent, RouteInput } from '../types';
 import type {
   AIAdvisorResponse,
@@ -7,6 +9,8 @@ import type {
   AIValidationResult,
   InfoSource,
   ProfileField,
+  WhatIfProposal,
+  WhatIfValidationResult,
 } from './types';
 
 const SOURCES: readonly InfoSource[] = ['stated', 'inferred', 'unknown'];
@@ -239,4 +243,133 @@ export function validateAIResponse(raw: unknown): AIValidationResult {
   }
 
   return { valid: true, errors, warnings, response, routes };
+}
+
+/**
+ * 校验 AI 的 What If 修改提议：Schema 逐字段检查 → buildBranchInput 应用到原路线副本
+ * → 引擎输入校验闸门。任何错误都会使 proposal/previewInput=null，非法提议绝不进入计算引擎。
+ * AI 只负责理解修改意图；实际模拟由 createScenarioBranch 在用户确认后执行。
+ */
+export function validateWhatIfProposal(raw: unknown, baseRoute: unknown): WhatIfValidationResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const fail = (): WhatIfValidationResult => ({ valid: false, errors, warnings, proposal: null, previewInput: null });
+
+  let obj = raw;
+  if (typeof obj === 'string') {
+    try {
+      obj = JSON.parse(obj);
+    } catch {
+      errors.push('AI 提议不是合法 JSON。');
+      return fail();
+    }
+  }
+  if (!isObj(obj)) {
+    errors.push('AI 提议必须是 JSON 对象。');
+    return fail();
+  }
+
+  const baseCheck = validateRouteInput(baseRoute);
+  if (!baseCheck.valid) {
+    errors.push(`原路线输入无效，无法应用提议：${baseCheck.errors[0] ?? ''}`);
+    return fail();
+  }
+
+  if (typeof obj.branchName !== 'string' || obj.branchName.trim() === '') {
+    errors.push('branchName 必须是非空字符串。');
+  }
+  const description = obj.description ?? '';
+  if (typeof description !== 'string') errors.push('description 必须是字符串。');
+  const explanation = obj.explanation ?? '';
+  if (typeof explanation !== 'string') errors.push('explanation 必须是字符串。');
+  const assumptions = obj.assumptions ?? [];
+  if (!isStringArray(assumptions)) errors.push('assumptions 必须是字符串数组。');
+
+  const parameterChanges: WhatIfProposal['parameterChanges'] = [];
+  const rawParams = obj.parameterChanges ?? [];
+  if (!Array.isArray(rawParams)) {
+    errors.push('parameterChanges 必须是数组（可为空）。');
+  } else {
+    rawParams.forEach((p: unknown, i: number) => {
+      if (!isObj(p) || !(WHATIF_PARAMETERS as readonly string[]).includes(p.parameter as string)) {
+        errors.push(`parameterChanges[${i}].parameter 必须是 ${WHATIF_PARAMETERS.join(' / ')} 之一。`);
+        return;
+      }
+      if (!isFiniteNumber(p.value)) {
+        errors.push(`parameterChanges[${i}].value 必须是有限数字。`);
+        return;
+      }
+      parameterChanges.push({ parameter: p.parameter as WhatIfProposal['parameterChanges'][number]['parameter'], value: p.value });
+    });
+  }
+
+  const eventChanges: EventChangeInput[] = [];
+  const rawEvents = obj.eventChanges ?? [];
+  if (!Array.isArray(rawEvents)) {
+    errors.push('eventChanges 必须是数组（可为空）。');
+  } else {
+    rawEvents.forEach((c: unknown, i: number) => {
+      const prefix = `eventChanges[${i}]`;
+      if (!isObj(c) || (c.op !== 'add' && c.op !== 'modify' && c.op !== 'remove')) {
+        errors.push(`${prefix}.op 必须是 add / modify / remove。`);
+        return;
+      }
+      if (c.op === 'add') {
+        if (!isObj(c.event)) {
+          errors.push(`${prefix}：add 必须提供完整 event 对象。`);
+          return;
+        }
+        eventChanges.push({ op: 'add', event: c.event as unknown as LifeEvent });
+      } else if (c.op === 'modify') {
+        if (typeof c.eventId !== 'string' || c.eventId.trim() === '' || !isObj(c.event)) {
+          errors.push(`${prefix}：modify 必须提供原路线中存在的 eventId 与完整 event 对象。`);
+          return;
+        }
+        eventChanges.push({ op: 'modify', eventId: c.eventId, event: c.event as unknown as LifeEvent });
+      } else {
+        if (typeof c.eventId !== 'string' || c.eventId.trim() === '') {
+          errors.push(`${prefix}：remove 必须提供原路线中存在的 eventId。`);
+          return;
+        }
+        eventChanges.push({ op: 'remove', eventId: c.eventId });
+      }
+    });
+  }
+
+  if (errors.length > 0) return fail();
+
+  const spec = {
+    branchName: (obj.branchName as string).trim(),
+    description: description as string,
+    parameterChanges,
+    eventChanges,
+  };
+  let previewInput: RouteInput;
+  try {
+    previewInput = buildBranchInput(baseRoute, spec, 'whatif-preview').input;
+  } catch (err) {
+    if (err instanceof WhatIfError) errors.push(err.message);
+    else if (err instanceof Error && err.name === 'RouteInputError') errors.push(err.message);
+    else errors.push(err instanceof Error ? err.message : String(err));
+    return fail();
+  }
+  warnings.push(...validateRouteInput(previewInput).warnings);
+  if (parameterChanges.length === 0 && eventChanges.length === 0) {
+    warnings.push('AI 提议未包含任何修改；请补充描述或手动调整条件。');
+  }
+
+  return {
+    valid: true,
+    errors,
+    warnings,
+    proposal: {
+      branchName: spec.branchName,
+      description: spec.description,
+      parameterChanges,
+      eventChanges,
+      assumptions: assumptions as string[],
+      explanation: explanation as string,
+    },
+    previewInput,
+  };
 }
