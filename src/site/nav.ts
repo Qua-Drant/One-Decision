@@ -17,6 +17,7 @@ export class Nav {
   private root: HTMLElement;
   private themeBtn: HTMLButtonElement;
   private resetBtn: HTMLButtonElement;
+  private pill: HTMLElement;
   private resetTimer = 0;
   private opts: NavOpts;
 
@@ -30,6 +31,7 @@ export class Nav {
         ${logoSVG()}<span class="brand-name">One Decision</span>
       </button>
       <div class="nav-steps" role="tablist" aria-label="六幕导航">
+        <span class="nav-active-pill" aria-hidden="true"></span>
         ${CHAPTERS.map((c, i) => {
           const [index, name] = c.split(' ');
           return `<button class="nav-step" data-jump="${i}" type="button" role="tab" aria-selected="false" title="${c}" aria-label="${c}"><span class="nav-step-index">${index}</span><span class="nav-step-name">${name}</span></button>`;
@@ -38,12 +40,14 @@ export class Nav {
       <div class="nav-actions">
         <button class="nav-theme" data-theme type="button" aria-pressed="false" aria-label="切换纸本与夜航主题">${compassSVG()}<span data-theme-label>纸本</span></button>
         <button class="nav-drawer" data-drawer type="button" aria-label="打开参数与事件">${ICON_DRAWER}<span class="nav-tool-label">参数与事件</span><span class="nav-tool-short">参数</span></button>
-        <button class="nav-reset" data-reset type="button" title="重置为当前剧本初始值" aria-label="重置为当前剧本初始值" hidden>${ICON_RESET}<span class="nav-tool-label" data-reset-label>重置</span></button>
+        <div class="nav-reset-slot"><button class="nav-reset" data-reset type="button" title="重置为当前剧本初始值" aria-label="重置为当前剧本初始值" hidden>${ICON_RESET}<span class="nav-tool-label" data-reset-label>重置</span></button></div>
       </div>`;
     document.body.appendChild(nav);
     this.root = nav;
     this.themeBtn = nav.querySelector('[data-theme]') as HTMLButtonElement;
     this.resetBtn = nav.querySelector('[data-reset]') as HTMLButtonElement;
+    this.pill = nav.querySelector('.nav-active-pill') as HTMLElement;
+    window.addEventListener('resize', () => this.movePill());
 
     nav.querySelector('[data-brand]')?.addEventListener('click', () => this.opts.onJump(0));
     this.themeBtn.addEventListener('click', () => this.opts.onToggleTheme());
@@ -98,6 +102,15 @@ export class Nav {
       b.setAttribute('aria-selected', String(current));
       b.tabIndex = current ? 0 : -1;
     });
+    this.movePill();
+  }
+
+  private movePill(): void {
+    const current = this.root.querySelector<HTMLElement>('[data-jump].is-current');
+    if (!current) return;
+    this.pill.style.width = `${current.offsetWidth}px`;
+    this.pill.style.transform = `translate3d(${current.offsetLeft}px, 0, 0)`;
+    this.pill.style.opacity = '1';
   }
 
   setTheme(night: boolean): void {

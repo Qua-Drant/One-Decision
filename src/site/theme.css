@@ -1,3 +1,5 @@
+/* Hallmark · v2.0.0 | shape: shared paper/night tokens | genre: experience | theme: engraved watercolor chart | chrome: floating three-part HUD | hero: prologue dock | signature: two continuous engine-driven boats | sections: shared site foundation | material: local system fonts + authored SVG | sweep: 0 FAIL / 0 WARN / render unavailable */
+/* critique: keep the nautical world's color, type, motion and control states in one token system; preserve the protected engine and the paper/night identity. */
 /*
  * One Decision · 钢笔版画 × 手绘海图 视觉体系（站点专用，独立于旧组件令牌）
  * 纸本 = 默认 :root；夜航 = [data-theme='night']。全部描边 ≤1.25px，禁纯黑。
@@ -58,8 +60,27 @@
   --od-dur: 220ms;
   --od-dur-slow: 420ms;
   --od-ease: cubic-bezier(.2, .65, .25, 1);
+  --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.32, 0.64, 1);
+  --dur-instant: 110ms;
+  --dur-fast: 220ms;
+  --dur-smooth: 320ms;
+  --od-sky-top: #E3D8CC;
+  --od-sky-bottom: #F4EEE2;
+  --od-closing: #111A26;
+  --od-closing-ink: #F0EDE6;
+  --od-wind-text: #F5B8AE;
+  --od-wind-line: rgba(245, 184, 174, .5);
+  --od-wind-wash: rgba(245, 142, 126, .1);
   --od-focus-width: 2px;
   --od-focus-offset: 2px;
+  --od-shadow-soft: rgba(0, 0, 0, .05);
+  --od-shadow-float: rgba(15, 22, 32, .14);
+  --od-shadow-card: rgba(0, 0, 0, .04);
+  --od-shadow-card-hover: rgba(0, 0, 0, .07);
+  --od-nav-glass: rgba(252, 250, 245, .78);
+  --od-nav-steps-glass: rgba(252, 250, 245, .66);
+  --od-scrim: rgba(15, 22, 32, .38);
 
   /* 纸纹（opacity ≤ .03） */
   --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.028'/%3E%3C/svg%3E");
@@ -107,22 +128,25 @@
   --od-sky-bottom: #0F1620;
   --od-cloud: rgba(148, 164, 182, .12);
   --od-fg-wash: rgba(6, 12, 20, .28);
+  --od-nav-glass: rgba(18, 26, 37, .78);
+  --od-nav-steps-glass: rgba(18, 26, 37, .66);
 
   --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.022'/%3E%3C/svg%3E");
   --od-vignette: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(0, 4, 10, .38) 100%);
 }
 
 /* —— 强制字号标准 —— */
-html { font-size: 15px; }
+html { font-size: 15px; overflow-x: clip; background: var(--od-sky-bottom); }
 body {
   margin: 0;
+  overflow-x: clip;
   font-family: var(--od-sans);
   font-size: 15px;
   line-height: 1.65;
   color: var(--od-ink);
-  background: var(--od-paper);
+  background: linear-gradient(var(--od-sky-top), var(--od-sky-bottom));
 }
-h1, h2, h3 { font-family: var(--od-serif); color: var(--od-ink); }
+h1, h2, h3 { font-family: var(--od-serif); color: var(--od-ink); text-wrap: balance; }
 .num, .kpi-value, input[type='number'], .mono { font-family: var(--od-mono); font-variant-numeric: tabular-nums; }
 .kpi-value { font-size: clamp(28px, 2.6vw, 34px); font-weight: 700; line-height: 1.15; }
 .act-title { font-size: clamp(24px, 2.2vw, 32px); font-weight: 700; margin: 0; }
@@ -135,7 +159,7 @@ button {
   background: none;
   border: 1px solid var(--od-capsule-border);
   border-radius: 999px;
-  padding: 7px 16px;
+  padding: 8px 16px;
   cursor: pointer;
   transition: background var(--od-dur-fast) var(--od-ease), border-color var(--od-dur-fast) var(--od-ease), color var(--od-dur-fast) var(--od-ease), transform var(--od-dur-fast) var(--od-ease), box-shadow var(--od-dur-fast) var(--od-ease);
 }
@@ -150,11 +174,11 @@ button.primary {
   background: var(--od-primary);
   color: var(--od-primary-ink);
   font-weight: 700;
-  box-shadow: 0 6px 18px rgba(196, 62, 107, .18);
+  box-shadow: 0 6px 18px var(--od-shadow-float);
 }
 button.primary:hover { background: var(--od-primary); filter: brightness(1.06); transform: translateY(-1px); }
 button.primary:active { transform: scale(.97); }
-button:disabled { opacity: .45; cursor: default; transform: none; }
+button:disabled { opacity: .45; color: var(--od-muted); border-color: var(--od-line); background: var(--od-wash); cursor: not-allowed; transform: none; }
 
 input, select {
   font-family: var(--od-sans);
@@ -178,3 +202,7 @@ input[type='number'] { font-family: var(--od-mono); font-size: 16px; font-weight
 *::-webkit-scrollbar-thumb:hover { background: var(--od-secondary); }
 
 ::selection { background: var(--od-now-soft); }
+
+@media (prefers-reduced-motion: reduce) {
+  button { transition: none; }
+}

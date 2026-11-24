@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="One Decision 用两条真实航线并排模拟三十六个月，让你亲手看清收入、支出、风险与生活节奏的代价。">
 <title>One Decision · 另一条航线</title>
 <link rel="stylesheet" href="./assets/voyage.css">
 
 </head>
 <body>
-<div id="voyage" class="voyage">
+<main id="voyage" class="voyage">
   <div class="stage">
     <div class="layer layer-bg"></div>
     <div class="layer layer-terrain"></div>
@@ -16,7 +17,25 @@
     <div class="layer layer-fg"></div>
     <div class="grain" aria-hidden="true"></div>
   </div>
-</div>
+</main>
+<section class="closing-curtain" aria-labelledby="closing-title">
+  <svg class="closing-horizon" viewBox="0 0 1440 42" preserveAspectRatio="none" fill="none" aria-hidden="true">
+    <path d="M0 25C72 18 116 31 184 23S304 11 372 24 492 34 560 22 680 12 748 25 868 34 936 21 1056 13 1124 26 1244 32 1312 20 1392 15 1440 23V42H0Z" fill="currentColor" fill-opacity=".08"/>
+    <path d="M0 25C72 18 116 31 184 23S304 11 372 24 492 34 560 22 680 12 748 25 868 34 936 21 1056 13 1124 26 1244 32 1312 20 1392 15 1440 23" stroke="currentColor" stroke-opacity=".22" stroke-width=".75"/>
+  </svg>
+  <svg class="closing-logo" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <path d="M14 3.5V20.5M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4ZM14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+  <h2 class="closing-declaration" id="closing-title">人生没有标准答案，<br>但看清代价后，每一步都是你的选择。</h2>
+  <p class="closing-summary" data-closing-summary>航线正在等待一份完整的起点。</p>
+  <div class="closing-actions">
+    <button class="primary" data-closing-postcard type="button">保存航程明信片 PNG</button>
+    <button data-closing-return type="button">回到序幕</button>
+    <button data-closing-ledger type="button">打开 36 个月账本</button>
+  </div>
+  <footer class="closing-footer"><span>One Decision · 另一条航线</span><span class="closing-privacy"><span>100% 纯前端本地计算</span><i aria-hidden="true"></i><span>免登录免 API</span><i aria-hidden="true"></i><span>刷新即清空</span></span></footer>
+</section>
 <script src="./assets/voyage.js"></script>
 </body>
 </html>

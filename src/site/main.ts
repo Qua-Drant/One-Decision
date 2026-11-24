@@ -19,6 +19,7 @@ function focusInInput(e: KeyboardEvent): boolean {
 }
 
 function boot(): void {
+  document.documentElement.classList.add('js');
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.scrollTo(0, 0);
   document.body.insertAdjacentHTML('afterbegin', sharedDefs());
@@ -43,10 +44,17 @@ function boot(): void {
   });
   const nav = new Nav({
     onToggleTheme: () => {
-      night = !night;
-      document.documentElement.dataset.theme = night ? 'night' : 'day';
-      nav.setTheme(night);
-      voyageRef?.setTheme(night);
+      const apply = () => {
+        night = !night;
+        document.documentElement.dataset.theme = night ? 'night' : 'day';
+        nav.setTheme(night);
+        voyageRef?.setTheme(night);
+      };
+      if (document.startViewTransition && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.startViewTransition(apply);
+      } else {
+        apply();
+      }
     },
     onOpenDrawer: () => drawer.toggle(),
     onJump: (i) => voyageRef?.goTo(i),
@@ -70,6 +78,17 @@ function boot(): void {
   nav.setTheme(false);
   nav.setChapter(0);
   acts.syncScene(store.snapshot);
+  acts.renderClosing(store.snapshot);
+
+  document.querySelector('[data-closing-postcard]')?.addEventListener('click', (event) => {
+    void acts.savePostcard(event.currentTarget as HTMLButtonElement);
+  });
+  document.querySelector('[data-closing-return]')?.addEventListener('click', () => voyage.goTo(0));
+  document.querySelector('[data-closing-ledger]')?.addEventListener('click', () => {
+    const tab = document.querySelector('.drawer [data-tab="3"]') as HTMLButtonElement | null;
+    tab?.click();
+    drawer.open();
+  });
 
   window.addEventListener('resize', () => acts.renderArt());
   requestAnimationFrame(() => acts.renderArt());

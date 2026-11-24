@@ -6,8 +6,8 @@
 import type { RouteResult } from '../types';
 import { formatCNY } from './engine-api';
 
-export const SEA_RATIO = 0.73;
-export const PROLOGUE_SEA_RATIO = 0.73;
+export const SEA_RATIO = 0.80;
+export const PROLOGUE_SEA_RATIO = 0.80;
 export const CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
 
 /** 各场景水线距 SVG 底边的偏移（acts 锚定用） */
@@ -89,7 +89,7 @@ export function bgLayer(w: number, h: number): string {
   const compassY = h * 0.34;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
-    <g style="opacity:var(--od-star-op)">${stars}</g>
+    <g class="sky-stars" style="opacity:var(--od-star-op)">${stars}</g>
     <g class="sky-chart" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity=".13">
       <path d="M0 ${h * 0.47} Q ${w * 0.25} ${h * 0.36} ${w * 0.5} ${h * 0.47} T ${w} ${h * 0.47}"/>
       <path d="M0 ${h * 0.55} Q ${w * 0.25} ${h * 0.44} ${w * 0.5} ${h * 0.55} T ${w} ${h * 0.55}"/>
@@ -124,7 +124,7 @@ function cottage(x: number, baseY: number, scale = 1): string {
     <path d="M-19 0V-21L0-34L20-21V0Z" fill="var(--od-paper)" fill-opacity=".52"/>
     <path d="M-23-20L0-37L24-20" fill="var(--od-wash-strong)"/>
     <path d="M-4 0V-13H5V0M9-27V-36H14V-22" fill="var(--od-beam)" fill-opacity=".3"/>
-    <path d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
+    <path class="destination-window" d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
   </g>`;
 }
 
@@ -146,7 +146,7 @@ function beaconTower(x: number, baseY: number): string {
   </g>`;
 }
 
-/** 六段远岸：0.6x 视差，水线随主海面统一为 73vh。 */
+/** 六段远岸：0.6x 视差，水线随主海面统一为 80vh。 */
 export function terrainLayer(w: number, h: number): string {
   const pw = w / 6;
   const horizon = h * SEA_RATIO;
@@ -209,6 +209,23 @@ export function terrainLayer(w: number, h: number): string {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${scenes.join('')}</svg>`;
 }
 
+/** 终局目的地：独立视口锚点，避免 0.6x 远岸把灯塔带出画面。 */
+export function destinationLayer(w: number, h: number): string {
+  const horizon = h * SEA_RATIO;
+  const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${w}V${horizon}Z`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <ellipse class="destination-haze" cx="${w * 0.86}" cy="${horizon - 40}" rx="${w * 0.22}" ry="${h * 0.14}" fill="var(--od-beam)" opacity=".08"/>
+    <path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
+    <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
+    ${lighthouse(w * 0.91, horizon - 49, Math.min(118, h * 0.132))}
+    ${cottage(w * 0.795, horizon - 47, 0.82)}
+    ${jetty(w * 0.61, horizon - 1, 0.62)}
+    <g class="destination-reflection" fill="none" stroke="var(--od-beam)" stroke-linecap="round" opacity=".3">
+      <path d="M${w * 0.87} ${horizon + 8}h26M${w * 0.86} ${horizon + 18}h44M${w * 0.875} ${horizon + 30}h22"/>
+    </g>
+  </svg>`;
+}
+
 /** 连续海面：地平线、三道柔波、细墨浪花与随天体移动的金色反光。 */
 export function seaLayer(w: number, h: number): string {
   const horizon = h * SEA_RATIO;
@@ -228,19 +245,20 @@ export function seaLayer(w: number, h: number): string {
     return `<path d="${d}" fill="none" stroke="var(--od-tick)" stroke-width="${0.7 + i * 0.1}" opacity="${0.1 + i * 0.025}"/>`;
   }).join('');
   let waves = '';
-  for (let i = 0; i < Math.floor(w / 58); i++) {
+  const density = Math.max(42, Math.floor(w / 34));
+  for (let i = 0; i < density; i++) {
     const wx = r() * w;
-    const wy = horizon + 7 + r() * (seaH - 14);
-    const ww = 18 + r() * 38;
-    waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.14 + r() * 0.24).toFixed(2)}" stroke-linecap="round"/>`;
+    const wy = horizon + 5 + r() * (seaH - 10);
+    const ww = 14 + r() * 32;
+    waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
   }
   let reflection = '';
-  for (let i = 0; i < 22; i++) {
-    const y = horizon + 8 + (i / 21) * (seaH - 18);
-    const spread = 10 + i * 2.8;
-    const len = 5 + r() * (9 + i * 0.9);
+  for (let i = 0; i < 18; i++) {
+    const y = horizon + 5 + (i / 17) * (seaH - 10);
+    const spread = 8 + i * 2.1;
+    const len = 4 + r() * (7 + i * 0.65);
     const x = (r() - 0.5) * spread;
-    reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.75 + r() * 0.45).toFixed(2)}" stroke-linecap="round" opacity="${(0.24 + r() * 0.38).toFixed(2)}"/>`;
+    reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
@@ -253,24 +271,24 @@ export function seaLayer(w: number, h: number): string {
 /** 近景浪墨与海岸剪影：1.35x 视差，不遮挡可点击生态。 */
 export function fgLayer(w: number, h: number): string {
   const r = rng(123);
-  const base = h - 6;
+  const base = h - 38;
   let ink = '';
   for (let i = 0; i < Math.floor(w / 240); i++) {
     const wx = r() * w;
-    const lift = 18 + r() * 35;
+    const lift = 6 + r() * 12;
     const ww = 90 + r() * 130;
     ink += `<path d="M${wx.toFixed(1)} ${base}Q${(wx + ww * 0.2).toFixed(1)} ${(base - lift).toFixed(1)} ${(wx + ww * 0.46).toFixed(1)} ${(base - lift * 0.38).toFixed(1)}Q${(wx + ww * 0.72).toFixed(1)} ${(base - lift * 0.7).toFixed(1)} ${(wx + ww).toFixed(1)} ${base}Z" fill="var(--od-fg-wash)" stroke="none"/>`;
   }
   let grass = '';
   for (let i = 0; i < Math.floor(w / 520); i++) {
     const gx = r() * w;
-    const gh = 18 + r() * 32;
-    grass += `<g transform="translate(${gx.toFixed(1)} ${base})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linecap="round" opacity=".2">
+    const gh = 8 + r() * 12;
+    grass += `<g transform="translate(${gx.toFixed(1)} ${base})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linecap="round" opacity=".28">
       <path d="M0 0Q-3 ${-gh * 0.55} -10 ${-gh}M0 0Q1 ${-gh * 0.7} 5 ${-gh * 1.1}M0 0Q7 ${-gh * 0.4} 13 ${-gh * 0.66}"/>
     </g>`;
   }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${ink}${grass}
-    <path d="M0 ${h - 16}Q${w * 0.2} ${h - 24} ${w * 0.4} ${h - 16}T${w * 0.8} ${h - 16}T${w} ${h - 16}" fill="none" stroke="var(--od-tick)" stroke-width="1" opacity=".18"/>
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g opacity=".28">${ink}${grass}</g>
+    <path d="M0 ${h - 48}Q${w * 0.2} ${h - 56} ${w * 0.4} ${h - 48}T${w * 0.8} ${h - 48}T${w} ${h - 48}" fill="none" stroke="var(--od-tick)" stroke-width="1" opacity=".18"/>
   </svg>`;
 }
 

@@ -1528,8 +1528,8 @@
   }
 
   // src/site/art.ts
-  var SEA_RATIO = 0.73;
-  var PROLOGUE_SEA_RATIO = 0.73;
+  var SEA_RATIO = 0.8;
+  var PROLOGUE_SEA_RATIO = 0.8;
   var CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
   var ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 };
   function rng(seed) {
@@ -1603,7 +1603,7 @@
     const compassY = h * 0.34;
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
-    <g style="opacity:var(--od-star-op)">${stars}</g>
+    <g class="sky-stars" style="opacity:var(--od-star-op)">${stars}</g>
     <g class="sky-chart" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity=".13">
       <path d="M0 ${h * 0.47} Q ${w * 0.25} ${h * 0.36} ${w * 0.5} ${h * 0.47} T ${w} ${h * 0.47}"/>
       <path d="M0 ${h * 0.55} Q ${w * 0.25} ${h * 0.44} ${w * 0.5} ${h * 0.55} T ${w} ${h * 0.55}"/>
@@ -1636,7 +1636,7 @@
     <path d="M-19 0V-21L0-34L20-21V0Z" fill="var(--od-paper)" fill-opacity=".52"/>
     <path d="M-23-20L0-37L24-20" fill="var(--od-wash-strong)"/>
     <path d="M-4 0V-13H5V0M9-27V-36H14V-22" fill="var(--od-beam)" fill-opacity=".3"/>
-    <path d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
+    <path class="destination-window" d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
   </g>`;
   }
   function jetty(x, y, scale = 1) {
@@ -1716,6 +1716,21 @@
     });
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${scenes.join("")}</svg>`;
   }
+  function destinationLayer(w, h) {
+    const horizon = h * SEA_RATIO;
+    const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${w}V${horizon}Z`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <ellipse class="destination-haze" cx="${w * 0.86}" cy="${horizon - 40}" rx="${w * 0.22}" ry="${h * 0.14}" fill="var(--od-beam)" opacity=".08"/>
+    <path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
+    <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
+    ${lighthouse(w * 0.91, horizon - 49, Math.min(118, h * 0.132))}
+    ${cottage(w * 0.795, horizon - 47, 0.82)}
+    ${jetty(w * 0.61, horizon - 1, 0.62)}
+    <g class="destination-reflection" fill="none" stroke="var(--od-beam)" stroke-linecap="round" opacity=".3">
+      <path d="M${w * 0.87} ${horizon + 8}h26M${w * 0.86} ${horizon + 18}h44M${w * 0.875} ${horizon + 30}h22"/>
+    </g>
+  </svg>`;
+  }
   function seaLayer(w, h) {
     const horizon = h * SEA_RATIO;
     const seaH = h - horizon;
@@ -1734,19 +1749,20 @@
       return `<path d="${d}" fill="none" stroke="var(--od-tick)" stroke-width="${0.7 + i * 0.1}" opacity="${0.1 + i * 0.025}"/>`;
     }).join("");
     let waves = "";
-    for (let i = 0; i < Math.floor(w / 58); i++) {
+    const density = Math.max(42, Math.floor(w / 34));
+    for (let i = 0; i < density; i++) {
       const wx = r() * w;
-      const wy = horizon + 7 + r() * (seaH - 14);
-      const ww = 18 + r() * 38;
-      waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.14 + r() * 0.24).toFixed(2)}" stroke-linecap="round"/>`;
+      const wy = horizon + 5 + r() * (seaH - 10);
+      const ww = 14 + r() * 32;
+      waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
     }
     let reflection = "";
-    for (let i = 0; i < 22; i++) {
-      const y = horizon + 8 + i / 21 * (seaH - 18);
-      const spread = 10 + i * 2.8;
-      const len = 5 + r() * (9 + i * 0.9);
+    for (let i = 0; i < 18; i++) {
+      const y = horizon + 5 + i / 17 * (seaH - 10);
+      const spread = 8 + i * 2.1;
+      const len = 4 + r() * (7 + i * 0.65);
       const x = (r() - 0.5) * spread;
-      reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.75 + r() * 0.45).toFixed(2)}" stroke-linecap="round" opacity="${(0.24 + r() * 0.38).toFixed(2)}"/>`;
+      reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
     }
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
@@ -1757,24 +1773,24 @@
   }
   function fgLayer(w, h) {
     const r = rng(123);
-    const base = h - 6;
+    const base = h - 38;
     let ink = "";
     for (let i = 0; i < Math.floor(w / 240); i++) {
       const wx = r() * w;
-      const lift = 18 + r() * 35;
+      const lift = 6 + r() * 12;
       const ww = 90 + r() * 130;
       ink += `<path d="M${wx.toFixed(1)} ${base}Q${(wx + ww * 0.2).toFixed(1)} ${(base - lift).toFixed(1)} ${(wx + ww * 0.46).toFixed(1)} ${(base - lift * 0.38).toFixed(1)}Q${(wx + ww * 0.72).toFixed(1)} ${(base - lift * 0.7).toFixed(1)} ${(wx + ww).toFixed(1)} ${base}Z" fill="var(--od-fg-wash)" stroke="none"/>`;
     }
     let grass = "";
     for (let i = 0; i < Math.floor(w / 520); i++) {
       const gx = r() * w;
-      const gh = 18 + r() * 32;
-      grass += `<g transform="translate(${gx.toFixed(1)} ${base})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linecap="round" opacity=".2">
+      const gh = 8 + r() * 12;
+      grass += `<g transform="translate(${gx.toFixed(1)} ${base})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linecap="round" opacity=".28">
       <path d="M0 0Q-3 ${-gh * 0.55} -10 ${-gh}M0 0Q1 ${-gh * 0.7} 5 ${-gh * 1.1}M0 0Q7 ${-gh * 0.4} 13 ${-gh * 0.66}"/>
     </g>`;
     }
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${ink}${grass}
-    <path d="M0 ${h - 16}Q${w * 0.2} ${h - 24} ${w * 0.4} ${h - 16}T${w * 0.8} ${h - 16}T${w} ${h - 16}" fill="none" stroke="var(--od-tick)" stroke-width="1" opacity=".18"/>
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true"><g opacity=".28">${ink}${grass}</g>
+    <path d="M0 ${h - 48}Q${w * 0.2} ${h - 56} ${w * 0.4} ${h - 48}T${w * 0.8} ${h - 48}T${w} ${h - 48}" fill="none" stroke="var(--od-tick)" stroke-width="1" opacity=".18"/>
   </svg>`;
   }
   function boatSVG(color, size) {
@@ -2016,6 +2032,8 @@
 
   // src/site/voyage.ts
   var ACT_COUNT = 6;
+  var WORLD_VW = 6.2;
+  var FG_VW = 7.75;
   var LAMBDA = 4.5;
   var MAGNET_IDLE_MS = 240;
   var MAGNET_GLIDE_MS = 420;
@@ -2162,11 +2180,16 @@
           this.terrain.innerHTML = "";
           this.fg.innerHTML = "";
           this.seaHost.innerHTML = seaLayer(this.W, this.H);
+          this.destination.innerHTML = "";
           this.reflection = null;
           this.seaLife.innerHTML = "";
           this.acts.forEach((a) => {
             a.style.left = "";
             a.style.width = "";
+            a.style.transform = "";
+            a.style.opacity = "";
+            a.inert = false;
+            a.removeAttribute("aria-hidden");
           });
           this.bg.style.transform = "";
           this.terrain.style.transform = "";
@@ -2175,21 +2198,22 @@
           this.fg.style.transform = "";
           return;
         }
-        this.bg.style.width = `${this.W * 2.2}px`;
-        this.terrain.style.width = `${this.W * ACT_COUNT}px`;
-        this.mid.style.width = `${this.W * ACT_COUNT}px`;
-        this.seaLife.style.width = `${this.W * ACT_COUNT}px`;
+        this.bg.style.width = `${this.W * WORLD_VW}px`;
+        this.terrain.style.width = `${this.W * WORLD_VW}px`;
+        this.mid.style.width = `${this.W * WORLD_VW}px`;
+        this.seaLife.style.width = `${this.W * WORLD_VW}px`;
         this.seaLife.style.height = `${this.H}px`;
-        this.fg.style.width = `${this.W * (ACT_COUNT + 1)}px`;
+        this.fg.style.width = `${this.W * FG_VW}px`;
         this.bg.style.height = `${this.H}px`;
         this.terrain.style.height = `${this.H}px`;
         this.mid.style.height = `${this.H}px`;
         this.fg.style.height = `${this.H}px`;
-        this.bg.innerHTML = bgLayer(this.W * 2.2, this.H);
-        this.terrain.innerHTML = terrainLayer(this.W * ACT_COUNT, this.H);
-        this.seaHost.innerHTML = seaLayer(this.W * ACT_COUNT, this.H);
+        this.bg.innerHTML = bgLayer(this.W * WORLD_VW, this.H);
+        this.terrain.innerHTML = terrainLayer(this.W * WORLD_VW, this.H);
+        this.seaHost.innerHTML = seaLayer(this.W * WORLD_VW, this.H);
         this.reflection = this.seaHost.querySelector(".od-reflection");
-        this.fg.innerHTML = fgLayer(this.W * (ACT_COUNT + 1), this.H);
+        this.fg.innerHTML = fgLayer(this.W * FG_VW, this.H);
+        this.destination.innerHTML = destinationLayer(this.W, this.H);
         this.renderSeaLife();
         this.acts.forEach((a, i) => {
           a.style.left = `${i * this.W}px`;
@@ -2242,17 +2266,14 @@
         }
         const p = this.cur;
         const travel = (ACT_COUNT - 1) * this.W;
-        const backdropCoverage = 1 + travel * 0.25 / this.W;
-        this.bg.style.width = `${this.W * backdropCoverage}px`;
         this.bg.style.transform = `translate3d(${-p * travel * 0.25}px,0,0)`;
-        const terrainCoverage = ACT_COUNT + travel * 0.6 / this.W;
-        this.terrain.style.width = `${this.W * terrainCoverage}px`;
         this.terrain.style.transform = `translate3d(${-p * travel * 0.6}px,0,0)`;
         this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
         this.seaLife.style.transform = `translate3d(${-p * travel}px,0,0)`;
         this.fg.style.transform = `translate3d(${-p * travel * 1.35}px,0,0)`;
         this.paintSky(p, dt);
         this.placeSky(p);
+        this.revealActs(p);
         this.setChapter(Math.round(p * (ACT_COUNT - 1)));
         this.opts.onProgress(p);
         this.scaleBoat.style.left = `${(p * 100).toFixed(2)}%`;
@@ -2284,6 +2305,15 @@
       this.seaFx = document.createElement("div");
       this.seaFx.className = "sea-fx";
       this.stage.appendChild(this.seaFx);
+      this.destination = document.createElement("div");
+      this.destination.className = "destination-scene";
+      this.destination.setAttribute("aria-hidden", "true");
+      this.stage.appendChild(this.destination);
+      this.wayfinding = document.createElement("div");
+      this.wayfinding.className = "wayfinding";
+      this.wayfinding.setAttribute("aria-hidden", "true");
+      this.wayfinding.innerHTML = `<i></i><i></i><span>01 \xB7 \u88C5\u8239\u8D77\u822A</span>`;
+      this.stage.appendChild(this.wayfinding);
       this.seaLife = document.createElement("div");
       this.seaLife.className = "sea-life";
       this.stage.appendChild(this.seaLife);
@@ -2433,12 +2463,48 @@
       this.lastSky = key;
       this.stage.style.setProperty("--od-sky-top", rgb(top));
       this.stage.style.setProperty("--od-sky-bottom", rgb(bottom));
+      document.documentElement.style.setProperty("--od-sky-top", rgb(top));
+      document.documentElement.style.setProperty("--od-sky-bottom", rgb(bottom));
+    }
+    revealActs(p) {
+      const openingFade = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - p / 0.11));
+      this.acts[0]?.style.setProperty("--opening-fade", openingFade.toFixed(4));
+      this.acts[0]?.style.setProperty("--opening-shift", `${(-32 * (1 - openingFade)).toFixed(2)}px`);
+      this.acts[0]?.style.setProperty("--opening-scale", (1 + 0.03 * (1 - openingFade)).toFixed(4));
+      const prologue = this.acts[0];
+      const prologueActive = Math.round(p * (ACT_COUNT - 1)) === 0;
+      if (prologue) {
+        prologue.inert = !prologueActive;
+        prologue.setAttribute("aria-hidden", String(!prologueActive));
+      }
+      for (let i = 1; i < this.acts.length; i++) {
+        const act = this.acts[i];
+        const center = i / (ACT_COUNT - 1);
+        const d2 = Math.abs(p - center);
+        const raw = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d2 - 0.04) / 0.14));
+        const reveal = 1 - Math.pow(1 - raw, 3);
+        act.style.opacity = (0.15 + 0.85 * reveal).toFixed(4);
+        act.style.transform = `translate3d(0, ${((1 - reveal) * 18).toFixed(2)}px, 0)`;
+        const active = Math.round(p * (ACT_COUNT - 1)) === i;
+        act.inert = !active;
+        act.setAttribute("aria-hidden", String(!active));
+      }
+      const waypoint = Math.round(p * (ACT_COUNT - 1));
+      const labels = ["", "01 \xB7 \u88C5\u8239\u8D77\u822A", "02 \xB7 \u7B2C\u4E00\u5E74", "03 \xB7 \u5B63\u98CE\u53D8\u6570", "04 \xB7 \u4E09\u5E74\u5168\u666F", ""];
+      const label = labels[waypoint] ?? "";
+      const span = this.wayfinding.querySelector("span");
+      if (span && span.textContent !== label) span.textContent = label;
+      const d = Math.abs(p - waypoint / (ACT_COUNT - 1));
+      const wr = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
+      this.wayfinding.style.opacity = label && waypoint >= 1 && waypoint <= 4 ? String(0.25 + 0.75 * wr) : "0";
+      this.stage.classList.toggle("is-destination", p >= 0.86);
+      this.stage.classList.toggle("is-mooring", p >= 0.96);
     }
     placeSky(p) {
       const travel = (ACT_COUNT - 1) * this.W;
       const screenX = this.W * (0.16 + p * 0.68);
       const skyX = screenX + p * travel * 0.25;
-      const skyY = this.H * (0.15 + 0.12 * Math.pow(2 * p - 1, 2));
+      const skyY = this.H * (0.58 + 0.04 * Math.pow(2 * p - 1, 2));
       this.bg.style.setProperty("--celestial-x", `${skyX.toFixed(1)}px`);
       this.bg.style.setProperty("--celestial-y", `${skyY.toFixed(1)}px`);
       if (this.reflection) {
@@ -2471,13 +2537,17 @@
       return [a0 + (a1 - a0) * frac, b0 + (b1 - b0) * frac];
     }
     placeBoats(p, t, dt) {
+      const launch = Math.min(1, Math.max(0, p / 0.16));
+      const launchEase = 1 - Math.pow(1 - launch, 3);
+      const moor = Math.min(1, Math.max(0, (p - 0.96) / 0.04));
       const seaY = this.H * this.seaRatio;
-      const x = this.W * (0.16 + p * 0.58);
-      const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8));
-      const bobA = Math.sin(t / 620) * 2.4;
-      const bobB = Math.sin(t / 700 + 1.4) * 2.4;
-      const yA = seaY - 38 - diverge * 8 + bobA;
-      const yB = seaY + 4 + diverge * 8 + bobB;
+      const x = this.W * (0.14 + p * 0.58 + launchEase * 0.02 - moor * 0.025);
+      const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8)) * (1 - moor);
+      const bob = this.reduced ? 0 : 1 - moor;
+      const bobA = Math.sin(t / 620) * 2.4 * bob;
+      const bobB = Math.sin(t / 700 + 1.4) * 2.4 * bob;
+      const yA = seaY - 34 * (1 - moor) - 8 + bobA;
+      const yB = seaY + 2 * (1 - moor) + 4 + bobB;
       let [savA, savB] = this.savingsAtProgress(p);
       if (this.race) {
         savA = this.race.a;
@@ -2490,15 +2560,16 @@
       const velocity = this.target - this.cur;
       const heelTarget = Math.max(-5, Math.min(5, velocity * 260));
       this.heel += (heelTarget - this.heel) * (1 - Math.exp(-9 * dt));
-      const speed = Math.min(1, Math.abs(velocity) * 18);
+      const speed = Math.min(1, Math.abs(velocity) * 18) * (1 - moor * 0.85);
       const dir = velocity >= 0 ? 1 : -1;
+      const launchWake = p > 2e-3 && p < 0.16 ? Math.sin(p / 0.16 * Math.PI) * 0.34 : 0;
       const rows = [
         [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0],
         [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0]
       ];
       for (const [boat, wake, y, bx, heelScale, leadWake] of rows) {
         boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale).toFixed(2)}deg)`;
-        wake.style.opacity = Math.min(0.5, Math.abs(velocity) * 26 + leadWake).toFixed(3);
+        wake.style.opacity = Math.min(0.56, Math.abs(velocity) * 26 + leadWake + launchWake).toFixed(3);
         wake.style.left = dir > 0 ? "-98px" : "90px";
         wake.style.transform = `scaleX(${dir * (0.4 + speed * 0.8)})`;
       }
@@ -2553,6 +2624,7 @@
         ${logoSVG()}<span class="brand-name">One Decision</span>
       </button>
       <div class="nav-steps" role="tablist" aria-label="\u516D\u5E55\u5BFC\u822A">
+        <span class="nav-active-pill" aria-hidden="true"></span>
         ${CHAPTERS.map((c, i) => {
         const [index, name] = c.split(" ");
         return `<button class="nav-step" data-jump="${i}" type="button" role="tab" aria-selected="false" title="${c}" aria-label="${c}"><span class="nav-step-index">${index}</span><span class="nav-step-name">${name}</span></button>`;
@@ -2561,12 +2633,14 @@
       <div class="nav-actions">
         <button class="nav-theme" data-theme type="button" aria-pressed="false" aria-label="\u5207\u6362\u7EB8\u672C\u4E0E\u591C\u822A\u4E3B\u9898">${compassSVG()}<span data-theme-label>\u7EB8\u672C</span></button>
         <button class="nav-drawer" data-drawer type="button" aria-label="\u6253\u5F00\u53C2\u6570\u4E0E\u4E8B\u4EF6">${ICON_DRAWER}<span class="nav-tool-label">\u53C2\u6570\u4E0E\u4E8B\u4EF6</span><span class="nav-tool-short">\u53C2\u6570</span></button>
-        <button class="nav-reset" data-reset type="button" title="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C" aria-label="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C" hidden>${ICON_RESET}<span class="nav-tool-label" data-reset-label>\u91CD\u7F6E</span></button>
+        <div class="nav-reset-slot"><button class="nav-reset" data-reset type="button" title="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C" aria-label="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C" hidden>${ICON_RESET}<span class="nav-tool-label" data-reset-label>\u91CD\u7F6E</span></button></div>
       </div>`;
       document.body.appendChild(nav);
       this.root = nav;
       this.themeBtn = nav.querySelector("[data-theme]");
       this.resetBtn = nav.querySelector("[data-reset]");
+      this.pill = nav.querySelector(".nav-active-pill");
+      window.addEventListener("resize", () => this.movePill());
       nav.querySelector("[data-brand]")?.addEventListener("click", () => this.opts.onJump(0));
       this.themeBtn.addEventListener("click", () => this.opts.onToggleTheme());
       nav.querySelector("[data-drawer]")?.addEventListener("click", () => this.opts.onOpenDrawer());
@@ -2616,6 +2690,14 @@
         b.setAttribute("aria-selected", String(current));
         b.tabIndex = current ? 0 : -1;
       });
+      this.movePill();
+    }
+    movePill() {
+      const current = this.root.querySelector("[data-jump].is-current");
+      if (!current) return;
+      this.pill.style.width = `${current.offsetWidth}px`;
+      this.pill.style.transform = `translate3d(${current.offsetLeft}px, 0, 0)`;
+      this.pill.style.opacity = "1";
     }
     setTheme(night) {
       this.themeBtn.setAttribute("aria-pressed", String(night));
@@ -3227,6 +3309,28 @@
     const pct = max > min ? (Number(range.value) - min) / (max - min) * 100 : 0;
     range.style.setProperty("--sl-pct", `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
   }
+  var numberTweens = /* @__PURE__ */ new WeakMap();
+  function tweenNumber(el, value, format = formatIntCNY) {
+    const from = Number(el.dataset.value ?? "0");
+    const token2 = (numberTweens.get(el) ?? 0) + 1;
+    numberTweens.set(el, token2);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || from === value) {
+      el.dataset.value = String(value);
+      el.textContent = format(value);
+      return;
+    }
+    const start = performance.now();
+    const step = (t) => {
+      if (numberTweens.get(el) !== token2) return;
+      const k = Math.min(1, (t - start) / 220);
+      const e = 1 - Math.pow(1 - k, 3);
+      const n = from + (value - from) * e;
+      el.dataset.value = String(n);
+      el.textContent = format(n);
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
   function clone5(x) {
     return JSON.parse(JSON.stringify(x));
   }
@@ -3240,44 +3344,6 @@
     { key: "monthlyIncome", label: "\u7A0E\u540E\u6708\u85AA \xA5", min: 0, max: 6e4, step: 500 },
     { key: "monthlyExpense", label: "\u6BCF\u6708\u652F\u51FA \xA5", min: 0, max: 4e4, step: 250 },
     { key: "incomeGrowthRate", label: "\u5E74\u85AA\u6DA8\u5E45 %", min: -20, max: 30, step: 0.5, percent: true }
-  ];
-  var CHIPS = [
-    {
-      id: "chip-raise12",
-      label: "+ \u7B2C12\u6708\u6DA8\u85AA15%",
-      make: (r) => ({
-        eventId: "chip-raise12",
-        eventType: "pay_raise",
-        month: 12,
-        title: "\u7B2C 12 \u6708\u6DA8\u85AA 15%",
-        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u6309\u5F53\u524D\u6708\u85AA\u4E0A\u8C03 15%\u3002",
-        financialImpact: { kind: "income_change", newMonthlyIncome: Math.round(r.monthlyIncome * 1.15) }
-      })
-    },
-    {
-      id: "chip-gap2",
-      label: "+ \u906D\u90472\u6708\u7A7A\u7A97",
-      make: () => ({
-        eventId: "chip-gap2",
-        eventType: "unemployment",
-        month: 10,
-        title: "\u906D\u9047 2 \u4E2A\u6708\u7A7A\u7A97",
-        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u7B2C 10\u201311 \u6708\u6536\u5165\u5F52\u96F6\u3002",
-        financialImpact: { kind: "income_pause", durationMonths: 2 }
-      })
-    },
-    {
-      id: "chip-spend30k",
-      label: "+ \u5927\u989D\u652F\u51FA\xA53\u4E07",
-      make: () => ({
-        eventId: "chip-spend30k",
-        eventType: "major_purchase",
-        month: 20,
-        title: "\u5927\u989D\u652F\u51FA \xA530,000",
-        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u7B2C 20 \u6708\u4E00\u6B21\u6027\u652F\u51FA\u3002",
-        financialImpact: { kind: "one_time_expense", amount: 3e4 }
-      })
-    }
   ];
   var FLAGS = [
     { id: "freeze", label: "\u85AA\u8D44\u505C\u6DA8", sub: "\u6DA8\u5E45\u5F52\u96F6" },
@@ -3314,6 +3380,7 @@
       this.chapter = 0;
       this.act2Pinned = 12;
       this.act2Hover = null;
+      this.rhythm = "base";
       this.act3Target = "A";
       this.prevY2 = null;
       this.dispA = [];
@@ -3344,8 +3411,11 @@
       this.wireAct4();
       this.wireAct5();
       store.subscribe((snap, source) => {
+        if (source === "preset" || source === "reset" || source === "launch") {
+          this.rhythm = "base";
+          this.markPreset(this.activePreset);
+        }
         this.syncCards(snap);
-        if (source === "preset" || source === "reset" || source === "launch") this.markPreset(this.activePreset);
         this.renderDynamic(snap, source);
       });
       this.renderDynamic(store.snapshot, "init");
@@ -3360,8 +3430,10 @@
       ];
       return `<section class="act act-0" data-act="0">
       <div class="act-inner">
-        <h1 class="act-title">\u5982\u679C\u4EBA\u751F\u53EF\u4EE5\u5E76\u6392\u822A\u884C</h1>
-        <p class="act-lede">\u9009\u4E00\u4E2A\u4E0E\u4F60\u76F8\u8FD1\u7684\u8D77\u70B9\uFF0C\u6216\u4ECE\u7A7A\u767D\u5F00\u59CB\u3002\u63A5\u4E0B\u6765\u7684 36 \u4E2A\u6708\uFF0C\u8BA9\u771F\u5B9E\u8D26\u672C\u66FF\u4F60\u63A8\u6F14\u3002</p>
+        <div class="opening-copy">
+          <h1 class="act-title">\u5982\u679C\u4EBA\u751F\u53EF\u4EE5\u5E76\u6392\u822A\u884C</h1>
+          <p class="act-lede">\u4E24\u6761\u822A\u7EBF\uFF0C\u4E09\u5341\u516D\u4E2A\u771F\u5B9E\u6708\u4EFD\u3002\u9009\u4E00\u4E2A\u8D77\u70B9\uFF0C\u4EB2\u624B\u5F00\u8239\u770B\u6E05\u4EE3\u4EF7\u3002</p>
+        </div>
         <div class="launch-grid" role="group" aria-label="\u9009\u62E9\u8D77\u822A\u573A\u666F">
           ${this.presets.map((p, i) => {
         const title = p.id === "custom" ? "\u81EA\u5B9A\u4E49\u6211\u7684\u4EBA\u751F" : p.label;
@@ -3382,7 +3454,7 @@
         <div class="launch-actions"><button class="primary launch-start" data-launch type="button">\u9009\u597D\u4E86\uFF0C\u5411\u53F3\u542F\u822A \u2192</button></div>
         <div class="launch-hint" data-launch-hint>
           <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v16M4 13l5 5 5-5"/></svg>
-          <span>\u5411\u4E0B\u6ED1\u52A8\u6EDA\u8F6E \xB7 \u5411\u53F3\u5C55\u5F00\u822A\u7A0B \u2192</span>
+          <span>\u5411\u4E0B\u6EDA\u52A8 \xB7 \u5F00\u542F 36 \u4E2A\u6708\u822A\u7A0B</span>
         </div>
       </div>
     </section>`;
@@ -3413,42 +3485,35 @@
         <input class="j-city" data-f="city" type="text" value="${esc3(r.city)}" aria-label="\u57CE\u5E02">
       </div>
       <div class="slider-grid">
-        ${SLIDERS.map((s) => {
+        ${SLIDERS.filter((s) => s.key !== "incomeGrowthRate").map((s) => {
         const raw = s.percent ? Math.round(r[s.key] * 1e3) / 10 : r[s.key];
         const sliderV = Math.min(s.max, Math.max(s.min, raw));
         return `<div class="slider-cell">
             <label>${s.label}</label>
             <div class="slider-line">
               <input type="range" data-s="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${sliderV}" aria-label="${s.label}\u6ED1\u6746">
-              <input type="number" data-n="${s.key}" step="any" value="${raw}" aria-label="${s.label}\u6570\u503C">
+              <input type="number" data-n="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${raw}" aria-label="${s.label}\u6570\u503C">
             </div>
           </div>`;
       }).join("")}
-      </div>
-      <div class="chip-row" role="group" aria-label="\u5FEB\u6377\u53D8\u91CF">
-        ${CHIPS.map((c) => `<button class="chip" data-chip="${c.id}" type="button" aria-pressed="false">${c.label}</button>`).join("")}
       </div>
     </div>`;
     }
     act1HTML() {
       return `<section class="act act-1" data-act="1">
       <div class="act-inner">
-        <p class="act-kicker">\u7B2C 1 \u5E55 \xB7 \u8BBE\u5B9A\u8D77\u70B9</p>
-        <h1 class="act-title">\u4E24\u6761\u822A\u7EBF\uFF0C\u4E00\u573A 36 \u4E2A\u6708\u7684\u5E73\u884C\u4EBA\u751F</h1>
-        <p class="act-lede">\u586B\u5165\u4F60\u7684\u771F\u5B9E\u6570\u5B57\uFF0C\u771F\u5B9E\u5F15\u64CE\u9010\u6708\u63A8\u6F14\u6536\u5165\u3001\u652F\u51FA\u3001\u4EBA\u751F\u4E8B\u4EF6\u4E0E\u8D44\u91D1\u7F3A\u53E3\u2014\u2014\u4E0D\u4F30\u6982\u7387\uFF0C\u53EA\u7B97\u8D26\u3002</p>
-        <p class="act-subguide">\u5148\u9009\u5267\u672C\u6216\u76F4\u63A5\u6539\u6570\u5B57\uFF1B\u4E0B\u65B9\u5B9E\u65F6\u9884\u6F14\u4F1A\u7ACB\u5373\u56DE\u5E94\uFF0C\u4E0D\u5FC5\u4E00\u6B21\u586B\u5B8C\u3002</p>
-        <div class="trust-badges">
-          <span>\u25C8 100% \u7EAF\u524D\u7AEF\u672C\u5730\u8BA1\u7B97</span><span>\u25C8 \u514D\u767B\u5F55 \xB7 \u514D API \xB7 \u65E0\u540E\u7AEF</span><span>\u25C8 \u5237\u65B0\u5373\u6E05\u7A7A \xB7 \u6570\u636E\u4E0D\u51FA\u6D4F\u89C8\u5668</span>
-        </div>
+        <p class="act-kicker">\u7B2C 1 \u5E55 \xB7 \u88C5\u8239\u8D77\u822A</p>
+        <h1 class="act-title">\u5148\u628A\u4E24\u6761\u822A\u7EBF\u7684\u8D77\u70B9\u653E\u4E0A\u5929\u5E73</h1>
+        <p class="act-lede">\u53EA\u586B\u4E09\u9879\uFF1A\u5DF2\u6709\u5B58\u6B3E\u3001\u6BCF\u6708\u5230\u624B\u4E0E\u65E5\u5E38\u5F00\u652F\u3002\u5176\u4F59\u53D8\u91CF\u7559\u5230\u540E\u9762\u9010\u4E2A\u9047\u89C1\u3002</p>
         <div class="preset-row" role="group" aria-label="\u4E00\u952E\u5267\u672C\u6A21\u677F">
           ${this.presets.map((p) => `<button class="preset-chip" data-preset="${p.id}" type="button" title="${esc3(p.tagline)}">${esc3(p.label)}</button>`).join("")}
         </div>
         <div class="journal-duo">${this.cardHTML(0)}${this.cardHTML(1)}</div>
-        <div class="preview-strip">
-          <span class="preview-text" data-preview>\u2026</span>
-          <button class="primary" data-start type="button">\u5F00\u59CB 36 \u4E2A\u6708\u5B9E\u666F\u822A\u884C \u2192</button>
+        <div class="preview-strip" data-preview-wrap>
+          <div><span class="preview-caption">\u6309\u5F53\u524D\u8282\u594F\uFF0C\u6BCF\u6708\u5148\u7559\u4E0B</span><span class="preview-text" data-preview>\u2026</span><p class="preview-warning" data-preview-warning role="status" hidden>\u5F53\u524D\u6BCF\u6708\u5165\u4E0D\u6577\u51FA\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002</p></div>
+          <button class="primary" data-start type="button">\u8BA9\u8D26\u672C\u5411\u524D\u8D70 \u2192</button>
         </div>
-        <div class="sail-guide" data-hint>\u6EDA\u52A8\u6EDA\u8F6E \xB7 \u6216\u6309 \u2192 \u952E\u5411\u53F3\u626C\u5E06 <span class="guide-arrow" aria-hidden="true">\u2192</span></div>
+        <div class="sail-guide" data-hint>\u4E0D\u5FC5\u4E00\u6B21\u586B\u5B8C\uFF0C\u6EDA\u52A8\u5C31\u80FD\u770B\u89C1\u65F6\u95F4\u7684\u529B\u91CF <span class="guide-arrow" aria-hidden="true">\u2192</span></div>
       </div>
     </section>`;
     }
@@ -3469,9 +3534,10 @@
         card.querySelectorAll("input[data-f]").forEach((input) => {
           input.addEventListener("input", () => this.commitField(side, { [input.dataset.f]: input.value }));
         });
-        for (const s of SLIDERS) {
+        for (const s of SLIDERS.filter((def) => def.key !== "incomeGrowthRate")) {
           const range = card.querySelector(`[data-s="${s.key}"]`);
           const num = card.querySelector(`[data-n="${s.key}"]`);
+          if (!range || !num) continue;
           const push = (rawStr, from) => {
             const n = Number(rawStr);
             if (!Number.isFinite(n)) return;
@@ -3483,23 +3549,11 @@
           range.addEventListener("input", () => push(range.value, "range"));
           num.addEventListener("input", () => push(num.value, "num"));
         }
-        card.querySelectorAll("[data-chip]").forEach((chip) => {
-          chip.addEventListener("click", () => this.toggleChip(side, chip.dataset.chip));
-        });
       });
       act.querySelector("[data-start]")?.addEventListener("click", () => this.opts.onNext());
       act.querySelectorAll('.slider-line input[type="range"]').forEach(paintSlider);
       const hint = act.querySelector("[data-hint]");
       window.addEventListener("scroll", () => hint.classList.toggle("is-gone", window.scrollY > 60), { passive: true });
-    }
-    toggleChip(side, id) {
-      const def = CHIPS.find((c) => c.id === id);
-      if (!def) return;
-      const route = clone5(this.store.snapshot.base[side]);
-      const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== id);
-      if (events.length === (route.lifeEvents ?? []).length) events.push(def.make(route));
-      route.lifeEvents = events;
-      this.store.setBase(side, route, "chip");
     }
     commitField(side, draft) {
       const res = adaptRouteInput(this.store.snapshot.base[side], draft);
@@ -3526,19 +3580,15 @@
           const v = String(r[input.dataset.f]);
           if (input.value !== v) input.value = v;
         });
-        for (const s of SLIDERS) {
-          const raw = s.percent ? Math.round(r[s.key] * 1e3) / 10 : r[s.key];
+        for (const s of SLIDERS.filter((def) => def.key !== "incomeGrowthRate")) {
           const range = card.querySelector(`[data-s="${s.key}"]`);
           const num = card.querySelector(`[data-n="${s.key}"]`);
+          if (!range || !num) continue;
+          const raw = s.percent ? Math.round(r[s.key] * 1e3) / 10 : r[s.key];
           if (num !== document.activeElement) num.value = String(raw);
           if (range !== document.activeElement) range.value = String(Math.min(s.max, Math.max(s.min, raw)));
           paintSlider(range);
         }
-        card.querySelectorAll("[data-chip]").forEach((chip) => {
-          const on = (r.lifeEvents ?? []).some((e) => e.eventId === chip.dataset.chip);
-          chip.classList.toggle("is-on", on);
-          chip.setAttribute("aria-pressed", String(on));
-        });
       }
     }
     /* ================= 第 2 幕 · 第一年 ================= */
@@ -3552,8 +3602,16 @@
           <div class="chart-host" data-chart2></div>
         </div>
         <div class="act2-right">
-          <div class="kpi-grid" data-kpis2></div>
-          <div class="ledger-card">
+          <div class="rhythm-label">\u7ED9\u7B2C\u4E00\u5E74\u6362\u4E00\u79CD\u8282\u594F</div>
+          <div class="rhythm-capsules" role="group" aria-label="\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9">
+            <button class="chip is-on" data-rhythm="base" type="button" aria-pressed="true">\u4FDD\u6301\u539F\u8BA1\u5212</button>
+            <button class="chip" data-rhythm="sprint" type="button" aria-pressed="false">\u7B2C 6 \u6708\u85AA\u8D44\u51B2\u523A +15%</button>
+            <button class="chip" data-rhythm="study" type="button" aria-pressed="false">\u7B2C 6 \u6708\u6559\u80B2\u6295\u5165 \u2212\xA520,000</button>
+          </div>
+          <div class="year-end-duo" data-kpis2></div>
+          <p class="act-summary" data-insight2></p>
+          <details class="ledger-card">
+            <summary>\u5C55\u5F00\u9010\u6708\u6536\u652F\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</summary>
             <div class="ledger-head">
               <h3 data-ledger-title>\u7B2C 12 \u6708\u822A\u6D77\u8D26\u672C\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</h3>
               <div class="ledger-switch" role="group" aria-label="\u8D26\u672C\u6708\u4EFD\u5FEB\u6377\u5207\u6362">
@@ -3563,7 +3621,7 @@
               </div>
             </div>
             <div data-ledger-body></div>
-          </div>
+          </details>
         </div>
       </div>
     </section>`;
@@ -3601,6 +3659,35 @@
           this.renderChart2(this.store.snapshot);
           this.renderKpis2(this.store.snapshot);
         }
+      });
+      act.querySelectorAll("[data-rhythm]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const next = b.dataset.rhythm;
+          if (next === this.rhythm) return;
+          this.rhythm = next;
+          for (const side of [0, 1]) {
+            const route = clone5(this.store.snapshot.base[side]);
+            const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== "rhythm-sprint" && e.eventId !== "rhythm-study");
+            if (next === "sprint") events.push({
+              eventId: "rhythm-sprint",
+              eventType: "pay_raise",
+              month: 6,
+              title: "\u7B2C 6 \u6708\u85AA\u8D44\u51B2\u523A +15%",
+              description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u8D77\u59CB\u6708\u85AA\u4E0A\u8C03 15%\u3002",
+              financialImpact: { kind: "income_change", newMonthlyIncome: Math.round(route.monthlyIncome * 1.15) }
+            });
+            if (next === "study") events.push({
+              eventId: "rhythm-study",
+              eventType: "major_purchase",
+              month: 6,
+              title: "\u7B2C 6 \u6708\u6559\u80B2\u6295\u5165 \xA520,000",
+              description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u4E00\u6B21\u6027\u6559\u80B2\u6295\u5165\u3002",
+              financialImpact: { kind: "one_time_expense", amount: 2e4 }
+            });
+            route.lifeEvents = events;
+            this.store.setBase(side, route, "rhythm");
+          }
+        });
       });
       act.querySelectorAll("[data-ledger]").forEach((b) => {
         b.addEventListener("click", () => {
@@ -3644,29 +3731,34 @@
       });
     }
     renderKpis2(snap) {
-      const kpis = this.actEls[2].querySelector("[data-kpis2]");
+      const host = this.actEls[2].querySelector("[data-kpis2]");
+      const insight = this.actEls[2].querySelector("[data-insight2]");
       if (!snap.results[0] || !snap.results[1]) {
-        kpis.innerHTML = "";
+        host.innerHTML = "";
+        insight.textContent = snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584";
         return;
       }
-      const m = this.displayMonth2();
-      const a = snap.results[0];
-      const b = snap.results[1];
-      const ma = a.months[m - 1];
-      const mb = b.months[m - 1];
-      const cumA = a.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
-      const cumB = b.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
-      const d = ma.closingSavings - mb.closingSavings;
-      const mina = minOfRange(a, 1, 12);
-      const minb = minOfRange(b, 1, 12);
-      const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
-      kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">\u822A\u7EBF A \xB7 \u7B2C ${m} \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${ma.closingSavings < 0 ? "risk-text" : "side-a-text"}">${formatIntCNY(ma.closingSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">\u822A\u7EBF B \xB7 \u7B2C ${m} \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${mb.closingSavings < 0 ? "risk-text" : "side-b-text"}">${formatIntCNY(mb.closingSavings)}</span></div>
-      <div class="kpi"><span class="kpi-label">\u7D2F\u8BA1\u6536\u5165 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(cumA)}</span><span class="side-b-text">B ${formatIntCNY(cumB)}</span></span></div>
-      <div class="kpi ${d >= 0 ? "side-a" : "side-b"}"><span class="kpi-label">\u5B9E\u65F6\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatIntCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">\u9996\u5E74\u66F4\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${lower.amount < 0 ? "risk-text" : ""}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc3(lower.name)} \xB7 \u7B2C&nbsp;${lower.atMonth}&nbsp;\u6708</span></div>
-      <div class="kpi good"><span class="kpi-label">\u5F53\u6708\u51C0\u73B0\u91D1\u6D41 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(ma.effectiveIncome - ma.livingExpense - ma.extraExpense)}</span><span class="side-b-text">B ${formatIntCNY(mb.effectiveIncome - mb.livingExpense - mb.extraExpense)}</span></span></div>`;
+      if (!host.querySelector("[data-year-a]")) {
+        host.innerHTML = `<div class="year-end-number"><span>\u822A\u7EBF A \xB7 \u4E00\u5E74\u540E</span><strong class="side-a-text num" data-year-a>\xA50</strong></div>
+        <div class="year-end-number"><span>\u822A\u7EBF B \xB7 \u4E00\u5E74\u540E</span><strong class="side-b-text num" data-year-b>\xA50</strong></div>`;
+      }
+      const a = snap.results[0].months[11].closingSavings;
+      const b = snap.results[1].months[11].closingSavings;
+      const ea = host.querySelector("[data-year-a]");
+      const eb = host.querySelector("[data-year-b]");
+      tweenNumber(ea, a);
+      tweenNumber(eb, b);
+      ea.classList.toggle("risk-text", a < 0);
+      eb.classList.toggle("risk-text", b < 0);
+      const d = a - b;
+      const minA = minOfRange(snap.results[0], 1, 12);
+      const minB = minOfRange(snap.results[1], 1, 12);
+      insight.textContent = Math.abs(d) < 500 ? `\u4E00\u5E74\u540E\u51E0\u4E4E\u5E76\u80A9\u3002\u771F\u6B63\u8981\u7559\u610F\u7684\u662F ${minA.amount <= minB.amount ? "A" : "B"} \u5728\u7B2C ${Math.min(minA.atMonth, minB.atMonth)} \u6708\u9644\u8FD1\u7684\u73B0\u91D1\u5E95\u7EBF\u3002` : `\u4E00\u5E74\u540E\uFF0C${d > 0 ? "A" : "B"} \u591A\u7559\u4E0B ${formatIntCNY(Math.abs(d))}\u3002\u8FD9\u4F1A\u6210\u4E3A\u4E0B\u4E00\u6BB5\u9009\u62E9\u7684\u5E95\u6C14\u3002`;
+      this.actEls[2].querySelectorAll("[data-rhythm]").forEach((button) => {
+        const on = button.dataset.rhythm === this.rhythm;
+        button.classList.toggle("is-on", on);
+        button.setAttribute("aria-pressed", String(on));
+      });
     }
     renderLedger(snap) {
       const act = this.actEls[2];
@@ -3734,7 +3826,12 @@
           <p class="swan-announce" data-swan-announce>\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002</p>
         </div>
         <div class="act3-right">
-          <div class="kpi-grid" data-kpis3></div>
+          <div class="battle-card">
+            <span class="battle-eyebrow">\u7B2C 24 \u6708 \xB7 \u6218\u62A5</span>
+            <h3 class="battle-headline" data-battle-headline></h3>
+            <strong class="battle-delta num" data-battle-value></strong>
+            <p class="sea-condition" data-sea-condition></p>
+          </div>
           <div class="shock-tags" data-tags></div>
           <h3 class="stream-title">\u7B2C\u4E8C\u5E74\u4E8B\u4EF6\u6D41 <span class="meta">\u7B2C 13\u201324 \u6708 \xB7 \u5B9E\u65F6</span></h3>
           <div class="event-stream" data-stream></div>
@@ -3779,11 +3876,11 @@
     }
     spawnBubble(kpiSel, delta) {
       const parent = this.actEls[3].querySelector(".act3-right");
-      const kpi = parent.querySelector(kpiSel);
-      if (!kpi) return;
+      const anchor = parent.querySelector(kpiSel);
+      if (!anchor) return;
       const pr = parent.getBoundingClientRect();
-      const kr = kpi.getBoundingClientRect();
-      const vr = kpi.querySelector(".kpi-value")?.getBoundingClientRect() ?? kr;
+      const ar = anchor.getBoundingClientRect();
+      const vr = anchor.querySelector(".num")?.getBoundingClientRect() ?? ar;
       const b = document.createElement("span");
       b.className = `kpi-bubble ${delta >= 0 ? "up" : "down"}`;
       b.dataset.for = kpiSel;
@@ -3808,11 +3905,15 @@
       const announce = act.querySelector("[data-swan-announce]");
       announce.innerHTML = snap.swan ? `${ICON_STORM}${esc3(`${snap.swan.outcome.announce}\uFF08\u843D\u70B9\uFF1A${snap.swan.target === "both" ? "\u4E24\u6761\u822A\u7EBF" : `\u822A\u7EBF ${snap.swan.target}`}\uFF09`)}` : esc3("\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002");
       announce.classList.toggle("is-hit", Boolean(snap.swan));
-      const kpis = act.querySelector("[data-kpis3]");
+      const headline = act.querySelector("[data-battle-headline]");
+      const delta = act.querySelector("[data-battle-value]");
+      const seaCondition = act.querySelector("[data-sea-condition]");
       const tags = act.querySelector("[data-tags]");
       const stream = act.querySelector("[data-stream]");
       if (!snap.results[0] || !snap.results[1]) {
-        kpis.innerHTML = "";
+        headline.textContent = "\u8F93\u5165\u5F85\u5B8C\u5584";
+        delta.textContent = "";
+        seaCondition.textContent = "";
         tags.innerHTML = "";
         stream.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
         this.prevY2 = null;
@@ -3823,19 +3924,16 @@
       const ya = a.yearlySnapshots.find((s) => s.atMonth === 24);
       const yb = b.yearlySnapshots.find((s) => s.atMonth === 24);
       const d = ya.savings - yb.savings;
-      const mina = minOfRange(a, 13, 24);
-      const minb = minOfRange(b, 13, 24);
-      const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
-      kpis.innerHTML = `
-      <div class="kpi side-a" data-kpi-a24><span class="kpi-label">\u822A\u7EBF A \xB7 \u7B2C 24 \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${ya.savings < 0 ? "risk-text" : "side-a-text"}">${formatIntCNY(ya.savings)}</span></div>
-      <div class="kpi side-b" data-kpi-b24><span class="kpi-label">\u822A\u7EBF B \xB7 \u7B2C 24 \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${yb.savings < 0 ? "risk-text" : "side-b-text"}">${formatIntCNY(yb.savings)}</span></div>
-      <div class="kpi ${d >= 0 ? "side-a" : "side-b"}"><span class="kpi-label">\u4E24\u5E74\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatIntCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">\u7B2C\u4E8C\u5E74\u66F4\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${lower.amount < 0 ? "risk-text" : ""}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc3(lower.name)} \xB7 \u7B2C&nbsp;${lower.atMonth}&nbsp;\u6708</span></div>`;
+      const leader = Math.abs(d) < 500 ? null : d > 0 ? "A" : "B";
+      headline.textContent = leader ? `\u4E24\u5E74\u540E\u5DEE\u8DDD\uFF1A${leader} \u9886\u5148 ${formatIntCNY(Math.abs(d))}` : "\u4E24\u5E74\u540E\uFF0C\u4E24\u6761\u822A\u7EBF\u4ECD\u7AD9\u5728\u540C\u4E00\u6C34\u5E73\u7EBF\u4E0A";
+      tweenNumber(delta, d, (n) => `${n >= 0 ? "A \u2212 B  " : "B \u2212 A  "}${formatIntCNY(Math.abs(n))}`);
+      delta.className = `battle-delta num ${leader === "B" ? "side-b-text" : "side-a-text"}`;
+      const deficitSide = snap.results.some((r) => r.months.some((m) => m.month >= 13 && m.month <= 24 && m.closingSavings < 0));
+      seaCondition.textContent = snap.swan ? "\u9ED1\u5929\u9E45\u5DF2\u7ECF\u843D\u6C34\uFF0C\u6D9F\u6F2A\u6B63\u6CBF\u7740\u7B2C\u4E8C\u5E74\u7684\u8D26\u672C\u6269\u6563\u3002" : snap.shocks.length ? `\u5F53\u524D\u6709 ${snap.shocks.length} \u9762\u538B\u529B\u65D7\u5347\u8D77\uFF0C\u8239\u901F\u4E0D\u53D8\uFF0C\u822A\u7EBF\u5374\u5728\u6539\u5199\u3002` : deficitSide ? "\u6D77\u9762\u4ECD\u5E73\u9759\uFF0C\u4F46\u6C34\u4E0B\u5DF2\u6709\u6697\u7901\uFF1A\u7B2C\u4E8C\u5E74\u51FA\u73B0\u8D44\u91D1\u7F3A\u53E3\u3002" : "\u6D77\u51B5\u5E73\u7A33\u3002\u7EE7\u7EED\u524D\u884C\uFF0C\u6216\u4E3B\u52A8\u7ED9\u672A\u6765\u52A0\u4E00\u70B9\u98CE\u6D6A\u3002";
       if (this.prevY2 && ["flag", "swan", "swan-undo", "clear", "clear-one"].includes(source)) {
         const da = ya.savings - this.prevY2[0];
         const db = yb.savings - this.prevY2[1];
-        if (Math.abs(da) >= 1) this.spawnBubble("[data-kpi-a24]", da);
-        if (Math.abs(db) >= 1) this.spawnBubble("[data-kpi-b24]", db);
+        if (Math.abs(da - db) >= 1) this.spawnBubble("[data-battle-value]", da - db);
       }
       this.prevY2 = [ya.savings, yb.savings];
       tags.innerHTML = snap.shocks.length === 0 && !snap.swan ? '<span class="tag">\u5F53\u524D\u6D77\u51B5\uFF1A\u98CE\u5E73\u6D6A\u9759</span>' : snap.shocks.map((s) => {
@@ -3860,9 +3958,11 @@
         <h2 class="act-title">36 \u4E2A\u6708\uFF0C\u4E24\u6761\u5B58\u6B3E\u66F2\u7EBF\u7684\u5168\u7A0B\u6D77\u56FE</h2>
         <div class="act4-grid">
           <div class="act4-left">
-            <div class="kpi-grid" data-kpis4></div>
+            <div class="final-duo" data-kpis4></div>
+            <p class="finish-line" data-finish></p>
+            <div class="safety-badge" data-safety></div>
             <details class="reef-details">
-              <summary>\u98CE\u9669\u6697\u7901\u8BCA\u65AD</summary>
+              <summary>\u67E5\u770B\u98CE\u9669\u6697\u7901</summary>
               <div data-reefs></div>
             </details>
           </div>
@@ -3873,10 +3973,6 @@
               <button data-speed="2" type="button">2x</button>
               <input type="range" class="race-cursor" data-cursor min="1" max="36" step="0.1" value="36" aria-label="\u64AD\u653E\u8FDB\u5EA6\uFF081\u201336 \u6708\uFF09">
               <span class="meta" data-play-label>\u7B2C 36 \u6708</span>
-            </div>
-            <div class="odo-duo">
-              <div class="odo"><span class="odo-label side-a-text">\u822A\u7EBF A</span><span class="odo-value side-a-text" data-odo-a>\xA50</span></div>
-              <div class="odo"><span class="odo-label side-b-text">\u822A\u7EBF B</span><span class="odo-value side-b-text" data-odo-b>\xA50</span></div>
             </div>
             <div class="chart-wrap">
               <div class="chart-host" data-chart4></div>
@@ -3913,7 +4009,6 @@
         this.playMonth = Number(cursor.value);
         this.updatePlayUI();
         this.renderChart4();
-        this.updateOdo();
         this.emitRace();
       });
       const wrap = act.querySelector(".chart-wrap");
@@ -3986,15 +4081,6 @@
       const b = arr[Math.min(arr.length - 1, i + 1)];
       return month >= arr.length ? arr[arr.length - 1] : a + (b - a) * f;
     }
-    updateOdo() {
-      const act = this.actEls[4];
-      const va = this.interpAt(this.dispA, this.playMonth);
-      const vb = this.interpAt(this.dispB, this.playMonth);
-      act.querySelector("[data-odo-a]").textContent = formatIntCNY(Math.round(va));
-      act.querySelector("[data-odo-b]").textContent = formatIntCNY(Math.round(vb));
-      act.querySelector("[data-odo-a]").classList.toggle("risk-text", va < 0);
-      act.querySelector("[data-odo-b]").classList.toggle("risk-text", vb < 0);
-    }
     emitRace() {
       if (this.playMonth >= 36) {
         this.opts.onRace(null, 0, 0);
@@ -4028,7 +4114,6 @@
           busy = true;
         }
         this.renderChart4();
-        this.updateOdo();
         if (busy || this.playing) this.act4Raf = requestAnimationFrame(loop);
         else {
           this.act4Raf = 0;
@@ -4042,7 +4127,6 @@
         this.dispA = toA;
         this.dispB = toB;
         this.renderChart4();
-        this.updateOdo();
         return;
       }
       this.morph = { fromA: [...this.dispA], fromB: [...this.dispB], toA, toB, start: performance.now() };
@@ -4058,7 +4142,7 @@
       const snap = this.store.snapshot;
       const W2 = window.innerWidth;
       const H2 = window.innerHeight;
-      const cw = Math.max(360, Math.min(720, W2 * 0.46));
+      const cw = Math.max(420, Math.min(920, W2 * 0.62));
       const ch = Math.max(220, Math.min(340, H2 * 0.36));
       const evA = snap.results[0] ? seriesOf(snap.results[0], 36, "var(--od-now)").events : [];
       const evB = snap.results[1] ? seriesOf(snap.results[1], 36, "var(--od-b)").events : [];
@@ -4079,28 +4163,35 @@
     renderAct4(snap) {
       const act = this.actEls[4];
       const kpis = act.querySelector("[data-kpis4]");
+      const finish = act.querySelector("[data-finish]");
+      const safety = act.querySelector("[data-safety]");
       const reefs = act.querySelector("[data-reefs]");
       if (!snap.results[0] || !snap.results[1] || !snap.comparison) {
         kpis.innerHTML = "";
+        finish.textContent = "";
+        safety.textContent = "";
         reefs.innerHTML = "";
         this.dispA = [];
         this.dispB = [];
         this.renderChart4();
         return;
       }
+      if (!kpis.querySelector("[data-final-a]")) {
+        kpis.innerHTML = `<div class="final-number"><span>\u822A\u7EBF A \xB7 \u4E09\u5E74\u672B</span><strong class="side-a-text num" data-final-a>\xA50</strong></div>
+        <div class="final-number"><span>\u822A\u7EBF B \xB7 \u4E09\u5E74\u672B</span><strong class="side-b-text num" data-final-b>\xA50</strong></div>`;
+      }
       const a = snap.results[0];
       const b = snap.results[1];
-      const buf = (r) => r.safetyBufferMonths === null ? "\u2014" : `${round1(r.safetyBufferMonths)} \u4E2A\u6708`;
-      const negCount = (r) => r.months.filter((m) => m.closingSavings < 0).length;
-      kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">A \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num ${a.totals.finalSavings < 0 ? "risk-text" : "side-a-text"}">${formatIntCNY(a.totals.finalSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">B \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num ${b.totals.finalSavings < 0 ? "risk-text" : "side-b-text"}">${formatIntCNY(b.totals.finalSavings)}</span></div>
-      <div class="kpi risk"><span class="kpi-label">A \xB7 \u6700\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${a.totals.minBalance.amount < 0 ? "risk-text" : ""}">${formatIntCNY(a.totals.minBalance.amount)}</span><span class="meta">\u7B2C ${a.totals.minBalance.atMonth} \u6708</span></div>
-      <div class="kpi risk"><span class="kpi-label">B \xB7 \u6700\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${b.totals.minBalance.amount < 0 ? "risk-text" : ""}">${formatIntCNY(b.totals.minBalance.amount)}</span><span class="meta">\u7B2C ${b.totals.minBalance.atMonth} \u6708</span></div>
-      <div class="kpi good"><span class="kpi-label">A \xB7 \u5B89\u5168\u7F13\u51B2</span><span class="kpi-value num">${buf(a)}</span></div>
-      <div class="kpi good"><span class="kpi-label">B \xB7 \u5B89\u5168\u7F13\u51B2</span><span class="kpi-value num">${buf(b)}</span></div>
-      <div class="kpi ${negCount(a) > 0 ? "risk" : "good"}"><span class="kpi-label">A \xB7 \u73B0\u91D1\u7F3A\u53E3\u6708\u6570</span><span class="kpi-value num ${negCount(a) > 0 ? "risk-text" : "good-text"}">${negCount(a)}</span></div>
-      <div class="kpi ${negCount(b) > 0 ? "risk" : "good"}"><span class="kpi-label">B \xB7 \u73B0\u91D1\u7F3A\u53E3\u6708\u6570</span><span class="kpi-value num ${negCount(b) > 0 ? "risk-text" : "good-text"}">${negCount(b)}</span></div>`;
+      const fa = kpis.querySelector("[data-final-a]");
+      const fb = kpis.querySelector("[data-final-b]");
+      tweenNumber(fa, a.totals.finalSavings);
+      tweenNumber(fb, b.totals.finalSavings);
+      fa.classList.toggle("risk-text", a.totals.finalSavings < 0);
+      fb.classList.toggle("risk-text", b.totals.finalSavings < 0);
+      const gap = a.totals.finalSavings - b.totals.finalSavings;
+      finish.textContent = Math.abs(gap) < 500 ? "\u4E24\u6761\u822A\u7EBF\u540C\u65F6\u5230\u6E2F\uFF0C\u5B58\u6B3E\u6CA1\u6709\u5206\u51FA\u80DC\u8D1F\u3002" : `${gap > 0 ? "\u822A\u7EBF A" : "\u822A\u7EBF B"} \u5148\u62B5\u8FBE\u66F4\u5BBD\u7684\u7EC8\u70B9\uFF0C\u591A\u7559\u4E0B ${formatIntCNY(Math.abs(gap))}\u3002`;
+      const safer = a.totals.minBalance.amount >= b.totals.minBalance.amount ? 0 : 1;
+      safety.innerHTML = `<span>${safer === 0 ? "A" : "B"} \u7684\u73B0\u91D1\u5E95\u7EBF\u66F4\u9AD8</span><strong class="num">${formatIntCNY(snap.results[safer].totals.minBalance.amount)}</strong>`;
       const rc = snap.comparison.riskComparison;
       const { verdict } = fullDiagnosis(snap.comparison, snap.effective);
       const side = (i) => {
@@ -4126,7 +4217,7 @@
             <div class="wind-notice" data-wind-notice role="status" hidden></div>
             <p class="verdict-headline" data-headline></p>
             <div data-danger></div>
-            <h3>\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931</h3>
+            <h3 data-opp-title>\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931</h3>
             <div class="opp-duo" data-opp></div>
             <div class="stamp" data-stamp><span data-stamp-text>\u7A33\u5065\u8FDC\u822A</span><small data-stamp-name></small></div>
           </div>
@@ -4151,28 +4242,7 @@
       act.querySelector("[data-restart]")?.addEventListener("click", () => this.opts.onRestart());
       act.querySelector("[data-open-drawer]")?.addEventListener("click", () => this.opts.onOpenDrawer());
       const pc = act.querySelector("[data-postcard]");
-      pc.addEventListener("click", async () => {
-        if (pc.disabled) return;
-        const original = pc.innerHTML;
-        pc.disabled = true;
-        pc.classList.add("is-generating");
-        pc.textContent = "\u751F\u6210\u660E\u4FE1\u7247\u4E2D\u2026";
-        const saved = await exportPostcard(this.store.snapshot);
-        if (saved) {
-          pc.classList.remove("is-generating");
-          pc.classList.add("is-saved");
-          pc.textContent = "\u2713 \u5DF2\u4FDD\u5B58\u660E\u4FE1\u7247";
-          window.setTimeout(() => {
-            pc.classList.remove("is-saved");
-            pc.innerHTML = original;
-            pc.disabled = false;
-          }, 2e3);
-        } else {
-          pc.classList.remove("is-generating");
-          pc.innerHTML = original;
-          pc.disabled = false;
-        }
-      });
+      pc.addEventListener("click", () => void this.savePostcard(pc));
       act.querySelector("[data-wind-notice]").addEventListener("click", (e) => {
         if (e.target.closest("[data-clear-wind]")) this.store.clearShocks("clear-wind");
       });
@@ -4192,6 +4262,39 @@
           this.store.toggleShock("gap3", "A", "probe");
         }
       });
+    }
+    async savePostcard(button) {
+      if (button.disabled) return;
+      const original = button.innerHTML;
+      button.disabled = true;
+      button.classList.add("is-generating");
+      button.textContent = "\u6B63\u5728\u7ED8\u5236\u53CC\u7EBF\u660E\u4FE1\u7247\u2026";
+      const saved = await exportPostcard(this.store.snapshot);
+      if (saved) {
+        button.classList.remove("is-generating");
+        button.classList.add("is-saved");
+        button.textContent = "\u660E\u4FE1\u7247\u5DF2\u4FDD\u5B58";
+        window.setTimeout(() => {
+          button.classList.remove("is-saved");
+          button.innerHTML = original;
+          button.disabled = false;
+        }, 2e3);
+      } else {
+        button.classList.remove("is-generating");
+        button.innerHTML = original;
+        button.disabled = false;
+      }
+    }
+    renderClosing(snap) {
+      const summary = document.querySelector("[data-closing-summary]");
+      if (!summary) return;
+      if (!snap.comparison) {
+        summary.textContent = "\u822A\u7EBF\u4ECD\u5728\u7B49\u5F85\u4E00\u4EFD\u5B8C\u6574\u7684\u8D77\u70B9\u3002";
+        return;
+      }
+      const d = snap.comparison.differences.finalSavings;
+      const gap = Math.abs(d) < 500 ? "\u4E09\u5E74\u540E\uFF0C\u5B58\u6B3E\u6253\u5E73\uFF1B\u5DEE\u5F02\u7559\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u91CC\u3002" : `\u4E09\u5E74\u540E\uFF0C${d > 0 ? snap.base[0].routeName : snap.base[1].routeName} \u591A\u7559\u4E0B ${formatIntCNY(Math.abs(d))}\u3002`;
+      summary.textContent = `${snap.base[0].routeName} \u4E0E ${snap.base[1].routeName} \xB7 ${gap}`;
     }
     cuSideHTML(label, s, kind, sideCls) {
       if (s.status === "even") return "";
@@ -4245,6 +4348,7 @@
       const act = this.actEls[5];
       const headline = act.querySelector("[data-headline]");
       const danger = act.querySelector("[data-danger]");
+      const oppTitle = act.querySelector("[data-opp-title]");
       const opp = act.querySelector("[data-opp]");
       const cuGap = act.querySelector("[data-cu-gap]");
       const cuSides = act.querySelector("[data-cu-sides]");
@@ -4266,10 +4370,15 @@
       }
       pc.disabled = false;
       const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
-      headline.textContent = verdict.headline;
+      const even = Math.abs(snap.comparison.differences.finalSavings) < 500;
+      headline.textContent = even ? "\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5B58\u6B3E\u6253\u5E73\uFF08\u5DEE\u989D \xA50\uFF09\uFF0C\u80DC\u8D1F\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u3002" : verdict.headline;
       stampText.textContent = verdict.stamp;
       stampName.textContent = verdict.winnerName;
-      danger.innerHTML = verdict.danger.map((d) => `<p class="danger-item ${d.broke ? "is-broke" : ""}">${d.broke ? "\u25B2" : "\u25C8"} ${esc3(d.message)}</p>`).join("");
+      const brokeSides = snap.results.map((result, side) => {
+        const first = result?.months.find((month) => month.closingSavings < 0);
+        return first ? `\u822A\u7EBF ${side === 0 ? "A" : "B"} \u5728\u7B2C ${first.month} \u6708\u51FA\u73B0\u8D44\u91D1\u7F3A\u53E3` : "";
+      }).filter(Boolean);
+      danger.innerHTML = even ? `<p class="danger-item">${brokeSides.length ? brokeSides.join("\uFF1B") : "\u4E24\u6761\u822A\u7EBF\u5168\u7A0B\u90FD\u5B88\u4F4F\u4E86 0 \u5143\u73B0\u91D1\u5E95\u7EBF"}\u3002</p>` : verdict.danger.map((d) => `<p class="danger-item ${d.broke ? "is-broke" : ""}">${d.broke ? "\u25B2" : "\u25C8"} ${esc3(d.message)}</p>`).join("");
       const page = (name, list, cls) => `
       <div class="opp-col">
         <h4 class="${cls}">${esc3(name)}</h4>
@@ -4278,7 +4387,16 @@
         <p class="opp-label">\u653E\u5F03</p>
         <ul>${list.gaveUp.map((g) => `<li>${esc3(g)}</li>`).join("")}</ul>
       </div>`;
-      opp.innerHTML = page(`\u9009 A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a, "side-a-text") + page(`\u9009 B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b, "side-b-text");
+      oppTitle.textContent = even ? "\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F" : "\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931";
+      opp.innerHTML = even ? [0, 1].map((side) => {
+        const base = snap.base[side];
+        const result = snap.results[side];
+        return `<div class="opp-col">
+          <h4 class="${side === 0 ? "side-a" : "side-b"}-text">${esc3(base.routeName ?? `\u822A\u7EBF ${side === 0 ? "A" : "B"}`)}</h4>
+          <p class="ledger-events">\u73B0\u91D1\u5E95\u7EBF ${formatIntCNY(result.totals.minBalance.amount)}</p>
+          <p class="ledger-events">\u6BCF\u6708\u751F\u6D3B\u652F\u51FA ${formatIntCNY(base.monthlyExpense ?? 0)}</p>
+        </div>`;
+      }).join("") : page(`\u9009 A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a, "side-a-text") + page(`\u9009 B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b, "side-b-text");
       if (!catchUp) {
         cuGap.textContent = "";
         cuSides.innerHTML = "";
@@ -4293,19 +4411,26 @@
     /* ================= 动态渲染 / 场景同步 / 美术锚定 ================= */
     renderDynamic(snap, source) {
       const preview = this.actEls[1].querySelector("[data-preview]");
-      const cmp = snap.comparison;
-      preview.textContent = cmp ? `${Math.abs(cmp.differences.finalSavings) < 500 ? "\u4E24\u6761\u822A\u7EBF\u65D7\u9F13\u76F8\u5F53" : `\u300C${cmp.differences.finalSavings > 0 ? snap.base[0].routeName : snap.base[1].routeName}\u300D\u9886\u5148 ${formatIntCNY(Math.abs(cmp.differences.finalSavings))}`} \xB7 \u73B0\u91D1\u5E95\u7EBF A ${formatIntCNY(cmp.resultA.totals.minBalance.amount)} / B ${formatIntCNY(cmp.resultB.totals.minBalance.amount)}` : snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584\u2026";
-      if (["chip", "preset", "reset"].includes(source)) {
-        preview.classList.remove("is-bump");
-        void preview.offsetWidth;
-        preview.classList.add("is-bump");
-      }
+      const previewWrap = this.actEls[1].querySelector("[data-preview-wrap]");
+      const previewWarning = this.actEls[1].querySelector("[data-preview-warning]");
+      const netA = snap.base[0].monthlyIncome - snap.base[0].monthlyExpense;
+      const netB = snap.base[1].monthlyIncome - snap.base[1].monthlyExpense;
+      preview.textContent = `A ${formatIntCNY(netA)} / B ${formatIntCNY(netB)} \u6BCF\u6708`;
+      const short = netA < 0 || netB < 0;
+      preview.classList.toggle("risk-text", short);
+      previewWrap.classList.toggle("is-short", short);
+      previewWarning.hidden = !short;
+      if (short) {
+        const sides = [netA < 0 ? "A" : "", netB < 0 ? "B" : ""].filter(Boolean).join(" \u4E0E ");
+        preview.title = `\u822A\u7EBF ${sides} \u5F53\u524D\u6BCF\u6708\u5165\u4E0D\u6577\u51FA\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002`;
+      } else preview.title = "\u6309\u5F53\u524D\u6536\u5165\u4E0E\u5F00\u652F\uFF0C\u5C1A\u672A\u8BA1\u5165\u4EBA\u751F\u4E8B\u4EF6\u3002";
       this.renderChart2(snap);
       this.renderKpis2(snap);
       this.renderLedger(snap);
       this.renderAct3(snap, source);
       this.renderAct4(snap);
       this.renderAct5(snap);
+      this.renderClosing(snap);
       this.renderArt();
       this.syncScene(snap);
     }
@@ -4375,7 +4500,6 @@
         this.playMonth = 36;
         this.updatePlayUI();
         this.renderChart4();
-        this.updateOdo();
         this.opts.onRace(null, 0, 0);
       }
       this.syncScene(this.store.snapshot);
@@ -4401,6 +4525,7 @@
     });
   }
   function boot() {
+    document.documentElement.classList.add("js");
     if ("scrollRestoration" in history) history.scrollRestoration = "manual";
     window.scrollTo(0, 0);
     document.body.insertAdjacentHTML("afterbegin", sharedDefs());
@@ -4423,10 +4548,17 @@
     });
     const nav = new Nav({
       onToggleTheme: () => {
-        night = !night;
-        document.documentElement.dataset.theme = night ? "night" : "day";
-        nav.setTheme(night);
-        voyageRef?.setTheme(night);
+        const apply = () => {
+          night = !night;
+          document.documentElement.dataset.theme = night ? "night" : "day";
+          nav.setTheme(night);
+          voyageRef?.setTheme(night);
+        };
+        if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          document.startViewTransition(apply);
+        } else {
+          apply();
+        }
       },
       onOpenDrawer: () => drawer.toggle(),
       onJump: (i) => voyageRef?.goTo(i),
@@ -4451,6 +4583,16 @@
     nav.setTheme(false);
     nav.setChapter(0);
     acts.syncScene(store.snapshot);
+    acts.renderClosing(store.snapshot);
+    document.querySelector("[data-closing-postcard]")?.addEventListener("click", (event) => {
+      void acts.savePostcard(event.currentTarget);
+    });
+    document.querySelector("[data-closing-return]")?.addEventListener("click", () => voyage.goTo(0));
+    document.querySelector("[data-closing-ledger]")?.addEventListener("click", () => {
+      const tab = document.querySelector('.drawer [data-tab="3"]');
+      tab?.click();
+      drawer.open();
+    });
     window.addEventListener("resize", () => acts.renderArt());
     requestAnimationFrame(() => acts.renderArt());
     window.addEventListener("keydown", (e) => {

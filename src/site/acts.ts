@@ -30,6 +30,30 @@ function paintSlider(range: HTMLInputElement): void {
   range.style.setProperty('--sl-pct', `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
 }
 
+const numberTweens = new WeakMap<HTMLElement, number>();
+
+function tweenNumber(el: HTMLElement, value: number, format: (n: number) => string = formatIntCNY): void {
+  const from = Number(el.dataset.value ?? '0');
+  const token = (numberTweens.get(el) ?? 0) + 1;
+  numberTweens.set(el, token);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || from === value) {
+    el.dataset.value = String(value);
+    el.textContent = format(value);
+    return;
+  }
+  const start = performance.now();
+  const step = (t: number) => {
+    if (numberTweens.get(el) !== token) return;
+    const k = Math.min(1, (t - start) / 220);
+    const e = 1 - Math.pow(1 - k, 3);
+    const n = from + (value - from) * e;
+    el.dataset.value = String(n);
+    el.textContent = format(n);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x)) as T;
 }
@@ -66,36 +90,6 @@ const SLIDERS: SliderDef[] = [
   { key: 'monthlyIncome', label: '税后月薪 ¥', min: 0, max: 60_000, step: 500 },
   { key: 'monthlyExpense', label: '每月支出 ¥', min: 0, max: 40_000, step: 250 },
   { key: 'incomeGrowthRate', label: '年薪涨幅 %', min: -20, max: 30, step: 0.5, percent: true },
-];
-
-const CHIPS: Array<{ id: string; label: string; make: (r: RouteInput) => LifeEvent }> = [
-  {
-    id: 'chip-raise12',
-    label: '+ 第12月涨薪15%',
-    make: (r) => ({
-      eventId: 'chip-raise12', eventType: 'pay_raise', month: 12,
-      title: '第 12 月涨薪 15%', description: '快捷变量：按当前月薪上调 15%。',
-      financialImpact: { kind: 'income_change', newMonthlyIncome: Math.round(r.monthlyIncome * 1.15) },
-    }),
-  },
-  {
-    id: 'chip-gap2',
-    label: '+ 遭遇2月空窗',
-    make: () => ({
-      eventId: 'chip-gap2', eventType: 'unemployment', month: 10,
-      title: '遭遇 2 个月空窗', description: '快捷变量：第 10–11 月收入归零。',
-      financialImpact: { kind: 'income_pause', durationMonths: 2 },
-    }),
-  },
-  {
-    id: 'chip-spend30k',
-    label: '+ 大额支出¥3万',
-    make: () => ({
-      eventId: 'chip-spend30k', eventType: 'major_purchase', month: 20,
-      title: '大额支出 ¥30,000', description: '快捷变量：第 20 月一次性支出。',
-      financialImpact: { kind: 'one_time_expense', amount: 30_000 },
-    }),
-  },
 ];
 
 const FLAGS: Array<{ id: string; label: string; sub: string }> = [
@@ -142,6 +136,7 @@ export class Acts {
 
   private act2Pinned = 12;
   private act2Hover: number | null = null;
+  private rhythm: 'base' | 'sprint' | 'study' = 'base';
 
   private act3Target: ShockTarget = 'A';
   private prevY2: [number, number] | null = null;
@@ -176,8 +171,11 @@ export class Acts {
     this.wireAct4();
     this.wireAct5();
     store.subscribe((snap, source) => {
+      if (source === 'preset' || source === 'reset' || source === 'launch') {
+        this.rhythm = 'base';
+        this.markPreset(this.activePreset);
+      }
       this.syncCards(snap);
-      if (source === 'preset' || source === 'reset' || source === 'launch') this.markPreset(this.activePreset);
       this.renderDynamic(snap, source);
     });
     this.renderDynamic(store.snapshot, 'init');
@@ -194,8 +192,10 @@ export class Acts {
     ];
     return `<section class="act act-0" data-act="0">
       <div class="act-inner">
-        <h1 class="act-title">如果人生可以并排航行</h1>
-        <p class="act-lede">选一个与你相近的起点，或从空白开始。接下来的 36 个月，让真实账本替你推演。</p>
+        <div class="opening-copy">
+          <h1 class="act-title">如果人生可以并排航行</h1>
+          <p class="act-lede">两条航线，三十六个真实月份。选一个起点，亲手开船看清代价。</p>
+        </div>
         <div class="launch-grid" role="group" aria-label="选择起航场景">
           ${this.presets.map((p, i) => {
             const title = p.id === 'custom' ? '自定义我的人生' : p.label;
@@ -216,7 +216,7 @@ export class Acts {
         <div class="launch-actions"><button class="primary launch-start" data-launch type="button">选好了，向右启航 →</button></div>
         <div class="launch-hint" data-launch-hint>
           <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v16M4 13l5 5 5-5"/></svg>
-          <span>向下滑动滚轮 · 向右展开航程 →</span>
+          <span>向下滚动 · 开启 36 个月航程</span>
         </div>
       </div>
     </section>`;
@@ -250,20 +250,17 @@ export class Acts {
         <input class="j-city" data-f="city" type="text" value="${esc(r.city)}" aria-label="城市">
       </div>
       <div class="slider-grid">
-        ${SLIDERS.map((s) => {
+        ${SLIDERS.filter((s) => s.key !== 'incomeGrowthRate').map((s) => {
           const raw = s.percent ? Math.round(r[s.key] * 1000) / 10 : r[s.key];
           const sliderV = Math.min(s.max, Math.max(s.min, raw));
           return `<div class="slider-cell">
             <label>${s.label}</label>
             <div class="slider-line">
               <input type="range" data-s="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${sliderV}" aria-label="${s.label}滑杆">
-              <input type="number" data-n="${s.key}" step="any" value="${raw}" aria-label="${s.label}数值">
+              <input type="number" data-n="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${raw}" aria-label="${s.label}数值">
             </div>
           </div>`;
         }).join('')}
-      </div>
-      <div class="chip-row" role="group" aria-label="快捷变量">
-        ${CHIPS.map((c) => `<button class="chip" data-chip="${c.id}" type="button" aria-pressed="false">${c.label}</button>`).join('')}
       </div>
     </div>`;
   }
@@ -271,22 +268,18 @@ export class Acts {
   private act1HTML(): string {
     return `<section class="act act-1" data-act="1">
       <div class="act-inner">
-        <p class="act-kicker">第 1 幕 · 设定起点</p>
-        <h1 class="act-title">两条航线，一场 36 个月的平行人生</h1>
-        <p class="act-lede">填入你的真实数字，真实引擎逐月推演收入、支出、人生事件与资金缺口——不估概率，只算账。</p>
-        <p class="act-subguide">先选剧本或直接改数字；下方实时预演会立即回应，不必一次填完。</p>
-        <div class="trust-badges">
-          <span>◈ 100% 纯前端本地计算</span><span>◈ 免登录 · 免 API · 无后端</span><span>◈ 刷新即清空 · 数据不出浏览器</span>
-        </div>
+        <p class="act-kicker">第 1 幕 · 装船起航</p>
+        <h1 class="act-title">先把两条航线的起点放上天平</h1>
+        <p class="act-lede">只填三项：已有存款、每月到手与日常开支。其余变量留到后面逐个遇见。</p>
         <div class="preset-row" role="group" aria-label="一键剧本模板">
           ${this.presets.map((p) => `<button class="preset-chip" data-preset="${p.id}" type="button" title="${esc(p.tagline)}">${esc(p.label)}</button>`).join('')}
         </div>
         <div class="journal-duo">${this.cardHTML(0)}${this.cardHTML(1)}</div>
-        <div class="preview-strip">
-          <span class="preview-text" data-preview>…</span>
-          <button class="primary" data-start type="button">开始 36 个月实景航行 →</button>
+        <div class="preview-strip" data-preview-wrap>
+          <div><span class="preview-caption">按当前节奏，每月先留下</span><span class="preview-text" data-preview>…</span><p class="preview-warning" data-preview-warning role="status" hidden>当前每月入不敷出，先调整收入或开支再启航。</p></div>
+          <button class="primary" data-start type="button">让账本向前走 →</button>
         </div>
-        <div class="sail-guide" data-hint>滚动滚轮 · 或按 → 键向右扬帆 <span class="guide-arrow" aria-hidden="true">→</span></div>
+        <div class="sail-guide" data-hint>不必一次填完，滚动就能看见时间的力量 <span class="guide-arrow" aria-hidden="true">→</span></div>
       </div>
     </section>`;
   }
@@ -309,9 +302,10 @@ export class Acts {
       card.querySelectorAll<HTMLInputElement>('input[data-f]').forEach((input) => {
         input.addEventListener('input', () => this.commitField(side, { [input.dataset.f!]: input.value }));
       });
-      for (const s of SLIDERS) {
-        const range = card.querySelector<HTMLInputElement>(`[data-s="${s.key}"]`)!;
-        const num = card.querySelector<HTMLInputElement>(`[data-n="${s.key}"]`)!;
+      for (const s of SLIDERS.filter((def) => def.key !== 'incomeGrowthRate')) {
+        const range = card.querySelector<HTMLInputElement>(`[data-s="${s.key}"]`);
+        const num = card.querySelector<HTMLInputElement>(`[data-n="${s.key}"]`);
+        if (!range || !num) continue;
         const push = (rawStr: string, from: 'range' | 'num') => {
           const n = Number(rawStr);
           if (!Number.isFinite(n)) return;
@@ -323,25 +317,12 @@ export class Acts {
         range.addEventListener('input', () => push(range.value, 'range'));
         num.addEventListener('input', () => push(num.value, 'num'));
       }
-      card.querySelectorAll<HTMLElement>('[data-chip]').forEach((chip) => {
-        chip.addEventListener('click', () => this.toggleChip(side, chip.dataset.chip!));
-      });
     });
 
     act.querySelector('[data-start]')?.addEventListener('click', () => this.opts.onNext());
     act.querySelectorAll<HTMLInputElement>('.slider-line input[type="range"]').forEach(paintSlider);
     const hint = act.querySelector('[data-hint]') as HTMLElement;
     window.addEventListener('scroll', () => hint.classList.toggle('is-gone', window.scrollY > 60), { passive: true });
-  }
-
-  private toggleChip(side: Side, id: string): void {
-    const def = CHIPS.find((c) => c.id === id);
-    if (!def) return;
-    const route = clone(this.store.snapshot.base[side]);
-    const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== id);
-    if (events.length === (route.lifeEvents ?? []).length) events.push(def.make(route));
-    route.lifeEvents = events;
-    this.store.setBase(side, route, 'chip');
   }
 
   private commitField(side: Side, draft: Record<string, unknown>): void {
@@ -371,19 +352,15 @@ export class Acts {
         const v = String((r as unknown as Record<string, string>)[input.dataset.f!]);
         if (input.value !== v) input.value = v;
       });
-      for (const s of SLIDERS) {
+      for (const s of SLIDERS.filter((def) => def.key !== 'incomeGrowthRate')) {
+        const range = card.querySelector<HTMLInputElement>(`[data-s="${s.key}"]`);
+        const num = card.querySelector<HTMLInputElement>(`[data-n="${s.key}"]`);
+        if (!range || !num) continue;
         const raw = s.percent ? Math.round(r[s.key] * 1000) / 10 : r[s.key];
-        const range = card.querySelector<HTMLInputElement>(`[data-s="${s.key}"]`)!;
-        const num = card.querySelector<HTMLInputElement>(`[data-n="${s.key}"]`)!;
         if (num !== document.activeElement) num.value = String(raw);
         if (range !== document.activeElement) range.value = String(Math.min(s.max, Math.max(s.min, raw)));
         paintSlider(range);
       }
-      card.querySelectorAll<HTMLElement>('[data-chip]').forEach((chip) => {
-        const on = (r.lifeEvents ?? []).some((e) => e.eventId === chip.dataset.chip);
-        chip.classList.toggle('is-on', on);
-        chip.setAttribute('aria-pressed', String(on));
-      });
     }
   }
 
@@ -399,8 +376,16 @@ export class Acts {
           <div class="chart-host" data-chart2></div>
         </div>
         <div class="act2-right">
-          <div class="kpi-grid" data-kpis2></div>
-          <div class="ledger-card">
+          <div class="rhythm-label">给第一年换一种节奏</div>
+          <div class="rhythm-capsules" role="group" aria-label="第一年节奏选择">
+            <button class="chip is-on" data-rhythm="base" type="button" aria-pressed="true">保持原计划</button>
+            <button class="chip" data-rhythm="sprint" type="button" aria-pressed="false">第 6 月薪资冲刺 +15%</button>
+            <button class="chip" data-rhythm="study" type="button" aria-pressed="false">第 6 月教育投入 −¥20,000</button>
+          </div>
+          <div class="year-end-duo" data-kpis2></div>
+          <p class="act-summary" data-insight2></p>
+          <details class="ledger-card">
+            <summary>展开逐月收支与事件注记</summary>
             <div class="ledger-head">
               <h3 data-ledger-title>第 12 月航海账本与事件注记</h3>
               <div class="ledger-switch" role="group" aria-label="账本月份快捷切换">
@@ -410,7 +395,7 @@ export class Acts {
               </div>
             </div>
             <div data-ledger-body></div>
-          </div>
+          </details>
         </div>
       </div>
     </section>`;
@@ -449,6 +434,29 @@ export class Acts {
         this.renderChart2(this.store.snapshot);
         this.renderKpis2(this.store.snapshot);
       }
+    });
+    act.querySelectorAll<HTMLElement>('[data-rhythm]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const next = b.dataset.rhythm as 'base' | 'sprint' | 'study';
+        if (next === this.rhythm) return;
+        this.rhythm = next;
+        for (const side of [0, 1] as const) {
+          const route = clone(this.store.snapshot.base[side]);
+          const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== 'rhythm-sprint' && e.eventId !== 'rhythm-study');
+          if (next === 'sprint') events.push({
+            eventId: 'rhythm-sprint', eventType: 'pay_raise', month: 6,
+            title: '第 6 月薪资冲刺 +15%', description: '第一年节奏选择：起始月薪上调 15%。',
+            financialImpact: { kind: 'income_change', newMonthlyIncome: Math.round(route.monthlyIncome * 1.15) },
+          });
+          if (next === 'study') events.push({
+            eventId: 'rhythm-study', eventType: 'major_purchase', month: 6,
+            title: '第 6 月教育投入 ¥20,000', description: '第一年节奏选择：一次性教育投入。',
+            financialImpact: { kind: 'one_time_expense', amount: 20_000 },
+          });
+          route.lifeEvents = events;
+          this.store.setBase(side, route, 'rhythm');
+        }
+      });
     });
     act.querySelectorAll<HTMLElement>('[data-ledger]').forEach((b) => {
       b.addEventListener('click', () => {
@@ -493,29 +501,36 @@ export class Acts {
   }
 
   private renderKpis2(snap: VoyageSnapshot): void {
-    const kpis = this.actEls[2]!.querySelector('[data-kpis2]') as HTMLElement;
+    const host = this.actEls[2]!.querySelector('[data-kpis2]') as HTMLElement;
+    const insight = this.actEls[2]!.querySelector('[data-insight2]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1]) {
-      kpis.innerHTML = '';
+      host.innerHTML = '';
+      insight.textContent = snap.error ?? '输入待完善';
       return;
     }
-    const m = this.displayMonth2();
-    const a = snap.results[0];
-    const b = snap.results[1];
-    const ma = a.months[m - 1]!;
-    const mb = b.months[m - 1]!;
-    const cumA = a.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
-    const cumB = b.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
-    const d = ma.closingSavings - mb.closingSavings;
-    const mina = minOfRange(a, 1, 12);
-    const minb = minOfRange(b, 1, 12);
-    const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
-    kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">航线 A · 第 ${m} 月末存款</span><span class="kpi-value num ${ma.closingSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(ma.closingSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">航线 B · 第 ${m} 月末存款</span><span class="kpi-value num ${mb.closingSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(mb.closingSavings)}</span></div>
-      <div class="kpi"><span class="kpi-label">累计收入 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(cumA)}</span><span class="side-b-text">B ${formatIntCNY(cumB)}</span></span></div>
-      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">实时差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">首年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>
-      <div class="kpi good"><span class="kpi-label">当月净现金流 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(ma.effectiveIncome - ma.livingExpense - ma.extraExpense)}</span><span class="side-b-text">B ${formatIntCNY(mb.effectiveIncome - mb.livingExpense - mb.extraExpense)}</span></span></div>`;
+    if (!host.querySelector('[data-year-a]')) {
+      host.innerHTML = `<div class="year-end-number"><span>航线 A · 一年后</span><strong class="side-a-text num" data-year-a>¥0</strong></div>
+        <div class="year-end-number"><span>航线 B · 一年后</span><strong class="side-b-text num" data-year-b>¥0</strong></div>`;
+    }
+    const a = snap.results[0].months[11]!.closingSavings;
+    const b = snap.results[1].months[11]!.closingSavings;
+    const ea = host.querySelector('[data-year-a]') as HTMLElement;
+    const eb = host.querySelector('[data-year-b]') as HTMLElement;
+    tweenNumber(ea, a);
+    tweenNumber(eb, b);
+    ea.classList.toggle('risk-text', a < 0);
+    eb.classList.toggle('risk-text', b < 0);
+    const d = a - b;
+    const minA = minOfRange(snap.results[0], 1, 12);
+    const minB = minOfRange(snap.results[1], 1, 12);
+    insight.textContent = Math.abs(d) < 500
+      ? `一年后几乎并肩。真正要留意的是 ${minA.amount <= minB.amount ? 'A' : 'B'} 在第 ${Math.min(minA.atMonth, minB.atMonth)} 月附近的现金底线。`
+      : `一年后，${d > 0 ? 'A' : 'B'} 多留下 ${formatIntCNY(Math.abs(d))}。这会成为下一段选择的底气。`;
+    this.actEls[2]!.querySelectorAll<HTMLElement>('[data-rhythm]').forEach((button) => {
+      const on = button.dataset.rhythm === this.rhythm;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', String(on));
+    });
   }
 
   private renderLedger(snap: VoyageSnapshot): void {
@@ -586,7 +601,12 @@ export class Acts {
           <p class="swan-announce" data-swan-announce>尚未掷出黑天鹅。它可能是一次裁撤，也可能是一笔意外之财。</p>
         </div>
         <div class="act3-right">
-          <div class="kpi-grid" data-kpis3></div>
+          <div class="battle-card">
+            <span class="battle-eyebrow">第 24 月 · 战报</span>
+            <h3 class="battle-headline" data-battle-headline></h3>
+            <strong class="battle-delta num" data-battle-value></strong>
+            <p class="sea-condition" data-sea-condition></p>
+          </div>
           <div class="shock-tags" data-tags></div>
           <h3 class="stream-title">第二年事件流 <span class="meta">第 13–24 月 · 实时</span></h3>
           <div class="event-stream" data-stream></div>
@@ -633,11 +653,11 @@ export class Acts {
 
   private spawnBubble(kpiSel: string, delta: number): void {
     const parent = this.actEls[3]!.querySelector('.act3-right') as HTMLElement;
-    const kpi = parent.querySelector(kpiSel) as HTMLElement | null;
-    if (!kpi) return;
+    const anchor = parent.querySelector(kpiSel) as HTMLElement | null;
+    if (!anchor) return;
     const pr = parent.getBoundingClientRect();
-    const kr = kpi.getBoundingClientRect();
-    const vr = (kpi.querySelector('.kpi-value') as HTMLElement | null)?.getBoundingClientRect() ?? kr;
+    const ar = anchor.getBoundingClientRect();
+    const vr = (anchor.querySelector('.num') as HTMLElement | null)?.getBoundingClientRect() ?? ar;
     const b = document.createElement('span');
     b.className = `kpi-bubble ${delta >= 0 ? 'up' : 'down'}`;
     b.dataset.for = kpiSel;
@@ -666,11 +686,15 @@ export class Acts {
       : esc('尚未掷出黑天鹅。它可能是一次裁撤，也可能是一笔意外之财。');
     announce.classList.toggle('is-hit', Boolean(snap.swan));
 
-    const kpis = act.querySelector('[data-kpis3]') as HTMLElement;
+    const headline = act.querySelector('[data-battle-headline]') as HTMLElement;
+    const delta = act.querySelector('[data-battle-value]') as HTMLElement;
+    const seaCondition = act.querySelector('[data-sea-condition]') as HTMLElement;
     const tags = act.querySelector('[data-tags]') as HTMLElement;
     const stream = act.querySelector('[data-stream]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1]) {
-      kpis.innerHTML = '';
+      headline.textContent = '输入待完善';
+      delta.textContent = '';
+      seaCondition.textContent = '';
       tags.innerHTML = '';
       stream.innerHTML = `<p class="panel-note">${esc(snap.error ?? '输入待完善')}</p>`;
       this.prevY2 = null;
@@ -681,20 +705,25 @@ export class Acts {
     const ya = a.yearlySnapshots.find((s) => s.atMonth === 24)!;
     const yb = b.yearlySnapshots.find((s) => s.atMonth === 24)!;
     const d = ya.savings - yb.savings;
-    const mina = minOfRange(a, 13, 24);
-    const minb = minOfRange(b, 13, 24);
-    const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
-    kpis.innerHTML = `
-      <div class="kpi side-a" data-kpi-a24><span class="kpi-label">航线 A · 第 24 月末存款</span><span class="kpi-value num ${ya.savings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(ya.savings)}</span></div>
-      <div class="kpi side-b" data-kpi-b24><span class="kpi-label">航线 B · 第 24 月末存款</span><span class="kpi-value num ${yb.savings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(yb.savings)}</span></div>
-      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">两年差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">第二年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>`;
+    const leader = Math.abs(d) < 500 ? null : d > 0 ? 'A' : 'B';
+    headline.textContent = leader
+      ? `两年后差距：${leader} 领先 ${formatIntCNY(Math.abs(d))}`
+      : '两年后，两条航线仍站在同一水平线上';
+    tweenNumber(delta, d, (n) => `${n >= 0 ? 'A − B  ' : 'B − A  '}${formatIntCNY(Math.abs(n))}`);
+    delta.className = `battle-delta num ${leader === 'B' ? 'side-b-text' : 'side-a-text'}`;
+    const deficitSide = snap.results.some((r) => r!.months.some((m) => m.month >= 13 && m.month <= 24 && m.closingSavings < 0));
+    seaCondition.textContent = snap.swan
+      ? '黑天鹅已经落水，涟漪正沿着第二年的账本扩散。'
+      : snap.shocks.length
+        ? `当前有 ${snap.shocks.length} 面压力旗升起，船速不变，航线却在改写。`
+        : deficitSide
+          ? '海面仍平静，但水下已有暗礁：第二年出现资金缺口。'
+          : '海况平稳。继续前行，或主动给未来加一点风浪。';
 
     if (this.prevY2 && ['flag', 'swan', 'swan-undo', 'clear', 'clear-one'].includes(source)) {
       const da = ya.savings - this.prevY2[0];
       const db = yb.savings - this.prevY2[1];
-      if (Math.abs(da) >= 1) this.spawnBubble('[data-kpi-a24]', da);
-      if (Math.abs(db) >= 1) this.spawnBubble('[data-kpi-b24]', db);
+      if (Math.abs(da - db) >= 1) this.spawnBubble('[data-battle-value]', da - db);
     }
     this.prevY2 = [ya.savings, yb.savings];
 
@@ -729,9 +758,11 @@ export class Acts {
         <h2 class="act-title">36 个月，两条存款曲线的全程海图</h2>
         <div class="act4-grid">
           <div class="act4-left">
-            <div class="kpi-grid" data-kpis4></div>
+            <div class="final-duo" data-kpis4></div>
+            <p class="finish-line" data-finish></p>
+            <div class="safety-badge" data-safety></div>
             <details class="reef-details">
-              <summary>风险暗礁诊断</summary>
+              <summary>查看风险暗礁</summary>
               <div data-reefs></div>
             </details>
           </div>
@@ -742,10 +773,6 @@ export class Acts {
               <button data-speed="2" type="button">2x</button>
               <input type="range" class="race-cursor" data-cursor min="1" max="36" step="0.1" value="36" aria-label="播放进度（1–36 月）">
               <span class="meta" data-play-label>第 36 月</span>
-            </div>
-            <div class="odo-duo">
-              <div class="odo"><span class="odo-label side-a-text">航线 A</span><span class="odo-value side-a-text" data-odo-a>¥0</span></div>
-              <div class="odo"><span class="odo-label side-b-text">航线 B</span><span class="odo-value side-b-text" data-odo-b>¥0</span></div>
             </div>
             <div class="chart-wrap">
               <div class="chart-host" data-chart4></div>
@@ -783,7 +810,6 @@ export class Acts {
       this.playMonth = Number(cursor.value);
       this.updatePlayUI();
       this.renderChart4();
-      this.updateOdo();
       this.emitRace();
     });
 
@@ -860,16 +886,6 @@ export class Acts {
     return month >= arr.length ? arr[arr.length - 1]! : a + (b - a) * f;
   }
 
-  private updateOdo(): void {
-    const act = this.actEls[4]!;
-    const va = this.interpAt(this.dispA, this.playMonth);
-    const vb = this.interpAt(this.dispB, this.playMonth);
-    (act.querySelector('[data-odo-a]') as HTMLElement).textContent = formatIntCNY(Math.round(va));
-    (act.querySelector('[data-odo-b]') as HTMLElement).textContent = formatIntCNY(Math.round(vb));
-    (act.querySelector('[data-odo-a]') as HTMLElement).classList.toggle('risk-text', va < 0);
-    (act.querySelector('[data-odo-b]') as HTMLElement).classList.toggle('risk-text', vb < 0);
-  }
-
   private emitRace(): void {
     if (this.playMonth >= 36) {
       this.opts.onRace(null, 0, 0);
@@ -904,7 +920,6 @@ export class Acts {
         busy = true;
       }
       this.renderChart4();
-      this.updateOdo();
       if (busy || this.playing) this.act4Raf = requestAnimationFrame(loop);
       else {
         this.act4Raf = 0;
@@ -919,7 +934,6 @@ export class Acts {
       this.dispA = toA;
       this.dispB = toB;
       this.renderChart4();
-      this.updateOdo();
       return;
     }
     this.morph = { fromA: [...this.dispA], fromB: [...this.dispB], toA, toB, start: performance.now() };
@@ -936,7 +950,7 @@ export class Acts {
     const snap = this.store.snapshot;
     const W = window.innerWidth;
     const H = window.innerHeight;
-    const cw = Math.max(360, Math.min(720, W * 0.46));
+    const cw = Math.max(420, Math.min(920, W * 0.62));
     const ch = Math.max(220, Math.min(340, H * 0.36));
     const evA = snap.results[0] ? seriesOf(snap.results[0], 36, 'var(--od-now)').events : [];
     const evB = snap.results[1] ? seriesOf(snap.results[1], 36, 'var(--od-b)').events : [];
@@ -956,28 +970,37 @@ export class Acts {
   private renderAct4(snap: VoyageSnapshot): void {
     const act = this.actEls[4]!;
     const kpis = act.querySelector('[data-kpis4]') as HTMLElement;
+    const finish = act.querySelector('[data-finish]') as HTMLElement;
+    const safety = act.querySelector('[data-safety]') as HTMLElement;
     const reefs = act.querySelector('[data-reefs]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1] || !snap.comparison) {
       kpis.innerHTML = '';
+      finish.textContent = '';
+      safety.textContent = '';
       reefs.innerHTML = '';
       this.dispA = [];
       this.dispB = [];
       this.renderChart4();
       return;
     }
+    if (!kpis.querySelector('[data-final-a]')) {
+      kpis.innerHTML = `<div class="final-number"><span>航线 A · 三年末</span><strong class="side-a-text num" data-final-a>¥0</strong></div>
+        <div class="final-number"><span>航线 B · 三年末</span><strong class="side-b-text num" data-final-b>¥0</strong></div>`;
+    }
     const a = snap.results[0];
     const b = snap.results[1];
-    const buf = (r: RouteResult) => (r.safetyBufferMonths === null ? '—' : `${round1(r.safetyBufferMonths)} 个月`);
-    const negCount = (r: RouteResult) => r.months.filter((m) => m.closingSavings < 0).length;
-    kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">A · 三年末存款</span><span class="kpi-value num ${a.totals.finalSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(a.totals.finalSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">B · 三年末存款</span><span class="kpi-value num ${b.totals.finalSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(b.totals.finalSavings)}</span></div>
-      <div class="kpi risk"><span class="kpi-label">A · 最低现金底线</span><span class="kpi-value num ${a.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(a.totals.minBalance.amount)}</span><span class="meta">第 ${a.totals.minBalance.atMonth} 月</span></div>
-      <div class="kpi risk"><span class="kpi-label">B · 最低现金底线</span><span class="kpi-value num ${b.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(b.totals.minBalance.amount)}</span><span class="meta">第 ${b.totals.minBalance.atMonth} 月</span></div>
-      <div class="kpi good"><span class="kpi-label">A · 安全缓冲</span><span class="kpi-value num">${buf(a)}</span></div>
-      <div class="kpi good"><span class="kpi-label">B · 安全缓冲</span><span class="kpi-value num">${buf(b)}</span></div>
-      <div class="kpi ${negCount(a) > 0 ? 'risk' : 'good'}"><span class="kpi-label">A · 现金缺口月数</span><span class="kpi-value num ${negCount(a) > 0 ? 'risk-text' : 'good-text'}">${negCount(a)}</span></div>
-      <div class="kpi ${negCount(b) > 0 ? 'risk' : 'good'}"><span class="kpi-label">B · 现金缺口月数</span><span class="kpi-value num ${negCount(b) > 0 ? 'risk-text' : 'good-text'}">${negCount(b)}</span></div>`;
+    const fa = kpis.querySelector('[data-final-a]') as HTMLElement;
+    const fb = kpis.querySelector('[data-final-b]') as HTMLElement;
+    tweenNumber(fa, a.totals.finalSavings);
+    tweenNumber(fb, b.totals.finalSavings);
+    fa.classList.toggle('risk-text', a.totals.finalSavings < 0);
+    fb.classList.toggle('risk-text', b.totals.finalSavings < 0);
+    const gap = a.totals.finalSavings - b.totals.finalSavings;
+    finish.textContent = Math.abs(gap) < 500
+      ? '两条航线同时到港，存款没有分出胜负。'
+      : `${gap > 0 ? '航线 A' : '航线 B'} 先抵达更宽的终点，多留下 ${formatIntCNY(Math.abs(gap))}。`;
+    const safer = a.totals.minBalance.amount >= b.totals.minBalance.amount ? 0 : 1;
+    safety.innerHTML = `<span>${safer === 0 ? 'A' : 'B'} 的现金底线更高</span><strong class="num">${formatIntCNY(snap.results[safer]!.totals.minBalance.amount)}</strong>`;
 
     const rc = snap.comparison.riskComparison;
     const { verdict } = fullDiagnosis(snap.comparison, snap.effective);
@@ -1007,7 +1030,7 @@ export class Acts {
             <div class="wind-notice" data-wind-notice role="status" hidden></div>
             <p class="verdict-headline" data-headline></p>
             <div data-danger></div>
-            <h3>机会成本 · 得与失</h3>
+            <h3 data-opp-title>机会成本 · 得与失</h3>
             <div class="opp-duo" data-opp></div>
             <div class="stamp" data-stamp><span data-stamp-text>稳健远航</span><small data-stamp-name></small></div>
           </div>
@@ -1033,28 +1056,7 @@ export class Acts {
     act.querySelector('[data-restart]')?.addEventListener('click', () => this.opts.onRestart());
     act.querySelector('[data-open-drawer]')?.addEventListener('click', () => this.opts.onOpenDrawer());
     const pc = act.querySelector('[data-postcard]') as HTMLButtonElement;
-    pc.addEventListener('click', async () => {
-      if (pc.disabled) return;
-      const original = pc.innerHTML;
-      pc.disabled = true;
-      pc.classList.add('is-generating');
-      pc.textContent = '生成明信片中…';
-      const saved = await exportPostcard(this.store.snapshot);
-      if (saved) {
-        pc.classList.remove('is-generating');
-        pc.classList.add('is-saved');
-        pc.textContent = '✓ 已保存明信片';
-        window.setTimeout(() => {
-          pc.classList.remove('is-saved');
-          pc.innerHTML = original;
-          pc.disabled = false;
-        }, 2000);
-      } else {
-        pc.classList.remove('is-generating');
-        pc.innerHTML = original;
-        pc.disabled = false;
-      }
-    });
+    pc.addEventListener('click', () => void this.savePostcard(pc));
     (act.querySelector('[data-wind-notice]') as HTMLElement).addEventListener('click', (e) => {
       if ((e.target as HTMLElement).closest('[data-clear-wind]')) this.store.clearShocks('clear-wind');
     });
@@ -1074,6 +1076,43 @@ export class Acts {
         this.store.toggleShock('gap3', 'A', 'probe');
       }
     });
+  }
+
+  async savePostcard(button: HTMLButtonElement): Promise<void> {
+    if (button.disabled) return;
+    const original = button.innerHTML;
+    button.disabled = true;
+    button.classList.add('is-generating');
+    button.textContent = '正在绘制双线明信片…';
+    const saved = await exportPostcard(this.store.snapshot);
+    if (saved) {
+      button.classList.remove('is-generating');
+      button.classList.add('is-saved');
+      button.textContent = '明信片已保存';
+      window.setTimeout(() => {
+        button.classList.remove('is-saved');
+        button.innerHTML = original;
+        button.disabled = false;
+      }, 2000);
+    } else {
+      button.classList.remove('is-generating');
+      button.innerHTML = original;
+      button.disabled = false;
+    }
+  }
+
+  renderClosing(snap: VoyageSnapshot): void {
+    const summary = document.querySelector('[data-closing-summary]') as HTMLElement | null;
+    if (!summary) return;
+    if (!snap.comparison) {
+      summary.textContent = '航线仍在等待一份完整的起点。';
+      return;
+    }
+    const d = snap.comparison.differences.finalSavings;
+    const gap = Math.abs(d) < 500
+      ? '三年后，存款打平；差异留在风险与生活节奏里。'
+      : `三年后，${d > 0 ? snap.base[0].routeName : snap.base[1].routeName} 多留下 ${formatIntCNY(Math.abs(d))}。`;
+    summary.textContent = `${snap.base[0].routeName} 与 ${snap.base[1].routeName} · ${gap}`;
   }
 
   private cuSideHTML(label: string, s: CatchUpSide, kind: 'income' | 'expense', sideCls: string): string {
@@ -1133,6 +1172,7 @@ export class Acts {
     const act = this.actEls[5]!;
     const headline = act.querySelector('[data-headline]') as HTMLElement;
     const danger = act.querySelector('[data-danger]') as HTMLElement;
+    const oppTitle = act.querySelector('[data-opp-title]') as HTMLElement;
     const opp = act.querySelector('[data-opp]') as HTMLElement;
     const cuGap = act.querySelector('[data-cu-gap]') as HTMLElement;
     const cuSides = act.querySelector('[data-cu-sides]') as HTMLElement;
@@ -1156,10 +1196,19 @@ export class Acts {
     }
     pc.disabled = false;
     const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
-    headline.textContent = verdict.headline;
+    const even = Math.abs(snap.comparison.differences.finalSavings) < 500;
+    headline.textContent = even
+      ? '两条航线三年末存款打平（差额 ¥0），胜负在风险与生活节奏。'
+      : verdict.headline;
     stampText.textContent = verdict.stamp;
     stampName.textContent = verdict.winnerName;
-    danger.innerHTML = verdict.danger.map((d) => `<p class="danger-item ${d.broke ? 'is-broke' : ''}">${d.broke ? '▲' : '◈'} ${esc(d.message)}</p>`).join('');
+    const brokeSides = snap.results.map((result, side) => {
+      const first = result?.months.find((month) => month.closingSavings < 0);
+      return first ? `航线 ${side === 0 ? 'A' : 'B'} 在第 ${first.month} 月出现资金缺口` : '';
+    }).filter(Boolean);
+    danger.innerHTML = even
+      ? `<p class="danger-item">${brokeSides.length ? brokeSides.join('；') : '两条航线全程都守住了 0 元现金底线'}。</p>`
+      : verdict.danger.map((d) => `<p class="danger-item ${d.broke ? 'is-broke' : ''}">${d.broke ? '▲' : '◈'} ${esc(d.message)}</p>`).join('');
     const page = (name: string, list: { gained: string[]; gaveUp: string[] }, cls: string) => `
       <div class="opp-col">
         <h4 class="${cls}">${esc(name)}</h4>
@@ -1168,7 +1217,18 @@ export class Acts {
         <p class="opp-label">放弃</p>
         <ul>${list.gaveUp.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>
       </div>`;
-    opp.innerHTML = page(`选 A · ${snap.base[0].routeName}`, verdict.opportunity.a, 'side-a-text') + page(`选 B · ${snap.base[1].routeName}`, verdict.opportunity.b, 'side-b-text');
+    oppTitle.textContent = even ? '风险与生活节奏' : '机会成本 · 得与失';
+    opp.innerHTML = even
+      ? [0, 1].map((side) => {
+          const base = snap.base[side]!;
+          const result = snap.results[side]!;
+          return `<div class="opp-col">
+          <h4 class="${side === 0 ? 'side-a' : 'side-b'}-text">${esc(base.routeName ?? `航线 ${side === 0 ? 'A' : 'B'}`)}</h4>
+          <p class="ledger-events">现金底线 ${formatIntCNY(result.totals.minBalance.amount)}</p>
+          <p class="ledger-events">每月生活支出 ${formatIntCNY(base.monthlyExpense ?? 0)}</p>
+        </div>`;
+        }).join('')
+      : page(`选 A · ${snap.base[0].routeName}`, verdict.opportunity.a, 'side-a-text') + page(`选 B · ${snap.base[1].routeName}`, verdict.opportunity.b, 'side-b-text');
     if (!catchUp) {
       cuGap.textContent = '';
       cuSides.innerHTML = '';
@@ -1193,21 +1253,26 @@ export class Acts {
 
   private renderDynamic(snap: VoyageSnapshot, source: string): void {
     const preview = this.actEls[1]!.querySelector('[data-preview]') as HTMLElement;
-    const cmp = snap.comparison;
-    preview.textContent = cmp
-      ? `${Math.abs(cmp.differences.finalSavings) < 500 ? '两条航线旗鼓相当' : `「${cmp.differences.finalSavings > 0 ? snap.base[0].routeName : snap.base[1].routeName}」领先 ${formatIntCNY(Math.abs(cmp.differences.finalSavings))}`} · 现金底线 A ${formatIntCNY(cmp.resultA.totals.minBalance.amount)} / B ${formatIntCNY(cmp.resultB.totals.minBalance.amount)}`
-      : snap.error ?? '输入待完善…';
-    if (['chip', 'preset', 'reset'].includes(source)) {
-      preview.classList.remove('is-bump');
-      void preview.offsetWidth;
-      preview.classList.add('is-bump');
-    }
+    const previewWrap = this.actEls[1]!.querySelector('[data-preview-wrap]') as HTMLElement;
+    const previewWarning = this.actEls[1]!.querySelector('[data-preview-warning]') as HTMLElement;
+    const netA = snap.base[0].monthlyIncome - snap.base[0].monthlyExpense;
+    const netB = snap.base[1].monthlyIncome - snap.base[1].monthlyExpense;
+    preview.textContent = `A ${formatIntCNY(netA)} / B ${formatIntCNY(netB)} 每月`;
+    const short = netA < 0 || netB < 0;
+    preview.classList.toggle('risk-text', short);
+    previewWrap.classList.toggle('is-short', short);
+    previewWarning.hidden = !short;
+    if (short) {
+      const sides = [netA < 0 ? 'A' : '', netB < 0 ? 'B' : ''].filter(Boolean).join(' 与 ');
+      preview.title = `航线 ${sides} 当前每月入不敷出，先调整收入或开支再启航。`;
+    } else preview.title = '按当前收入与开支，尚未计入人生事件。';
     this.renderChart2(snap);
     this.renderKpis2(snap);
     this.renderLedger(snap);
     this.renderAct3(snap, source);
     this.renderAct4(snap);
     this.renderAct5(snap);
+    this.renderClosing(snap);
     this.renderArt();
     this.syncScene(snap);
   }
@@ -1280,7 +1345,6 @@ export class Acts {
       this.playMonth = 36;
       this.updatePlayUI();
       this.renderChart4();
-      this.updateOdo();
       this.opts.onRace(null, 0, 0);
     }
     this.syncScene(this.store.snapshot);
