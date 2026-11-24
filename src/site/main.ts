@@ -55,6 +55,8 @@ function boot(): void {
       voyageRef?.goTo(0);
     },
   });
+  store.subscribe(() => nav.setDirty(store.isDirty));
+  nav.setDirty(store.isDirty);
   const voyage = new Voyage(container, {
     onChapter: (i) => {
       nav.setChapter(i);

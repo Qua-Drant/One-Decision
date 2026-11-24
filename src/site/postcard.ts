@@ -3,7 +3,7 @@
  * 纯本地 toBlob → objectURL → a.download，零网络。
  */
 import type { VoyageSnapshot } from './store';
-import { fullDiagnosis, formatIntCNY } from './analysis';
+import { fullDiagnosis, formatIntCNY, activeShockSummary } from './analysis';
 import { round1 } from './engine-api';
 
 const fmt = formatIntCNY;
@@ -39,8 +39,8 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: num
   return cy + lineH;
 }
 
-export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
-  if (!snap.comparison || !snap.results[0] || !snap.results[1]) return;
+export async function exportPostcard(snap: VoyageSnapshot): Promise<boolean> {
+  if (!snap.comparison || !snap.results[0] || !snap.results[1]) return false;
   const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
   const a = snap.results[0];
   const b = snap.results[1];
@@ -61,7 +61,7 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
   canvas.width = W * 2;
   canvas.height = H * 2;
   const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!ctx) return false;
   ctx.scale(2, 2);
 
   ctx.fillStyle = paper;
@@ -87,7 +87,8 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
   ctx.fillStyle = label;
   ctx.font = `16px ${mono}`;
   ctx.textAlign = 'right';
-  ctx.fillText('航海判决明信片 · 第 36 月终局', W - 64, 82);
+  const windSummary = activeShockSummary(snap.shocks, snap.swan);
+  ctx.fillText(windSummary ? `含风向测试：${windSummary}` : '航海判决明信片 · 第 36 月终局', W - 64, 82);
   ctx.textAlign = 'left';
   ctx.strokeStyle = tick;
   ctx.lineWidth = 1.2;
@@ -278,7 +279,7 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
   ctx.textAlign = 'left';
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) return;
+  if (!blob) return false;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
@@ -287,4 +288,5 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  return true;
 }

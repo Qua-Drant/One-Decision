@@ -23,6 +23,7 @@ var OneDecisionAnalysis = (() => {
   __export(analysis_exports, {
     SHOCKS: () => SHOCKS,
     SURVIVAL_FLOOR: () => SURVIVAL_FLOOR,
+    activeShockSummary: () => activeShockSummary,
     adaptRouteInput: () => adaptRouteInput,
     applyShocks: () => applyShocks,
     compareRoutes: () => compareRoutes,
@@ -975,7 +976,7 @@ var OneDecisionAnalysis = (() => {
   function linkedIncomeRoute(route, value) {
     const base = route.monthlyIncome;
     const delta = value - base;
-    const scale = (n) => Math.min(MAX_MONTHLY, round2(base > 0 ? n * (value / base) : n + delta));
+    const scale = (n) => Math.min(MAX_MONTHLY, Math.round((base > 0 ? n * (value / base) : n + delta) / 100) * 100);
     const lifeEvents = clone(route.lifeEvents ?? []);
     for (const e of lifeEvents) {
       const imp = e.financialImpact;
@@ -1147,6 +1148,13 @@ var OneDecisionAnalysis = (() => {
     const winnerIdx = d > 0 ? 0 : 1;
     return { verdict: v, catchUp: findCatchUp(effective[loserIdx], effective[winnerIdx]) };
   }
+  function activeShockSummary(shocks, swan) {
+    const target = (t) => t === "both" ? "A+B" : t;
+    return [
+      ...shocks.map((s) => `${SHOCKS.find((x) => x.id === s.id)?.label ?? s.id} \xB7 ${target(s.target)}`),
+      ...swan ? [`\u9ED1\u5929\u9E45 \xB7 ${target(swan.target)}`] : []
+    ].join("\u3001");
+  }
   if (typeof globalThis !== "undefined") {
     globalThis.OneDecisionAnalysis = {
       adaptRouteInput,
@@ -1159,7 +1167,8 @@ var OneDecisionAnalysis = (() => {
       fullDiagnosis,
       formatIntCNY,
       SURVIVAL_FLOOR,
-      compareRoutes
+      compareRoutes,
+      activeShockSummary
     };
   }
   return __toCommonJS(analysis_exports);

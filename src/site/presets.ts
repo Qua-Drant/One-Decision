@@ -4,6 +4,7 @@ import { EXAMPLE_ROUTES } from './engine-api';
 export interface Preset {
   id: string;
   label: string;
+  shortName: string;
   tagline: string;
   routes: [RouteInput, RouteInput];
 }
@@ -134,9 +135,9 @@ export function buildPresets(): Preset[] {
   const custom: [RouteInput, RouteInput] = [blank('a', '我的选择 A'), blank('b', '我的选择 B')];
 
   return [
-    { id: 'campus', label: '一线大厂 vs 老家考公', tagline: '高薪高压 vs 稳定上岸', routes: polish(campus) },
-    { id: 'study', label: '直接工作 vs 脱产考研', tagline: '先攒钱 vs 先充电', routes: polish(study) },
-    { id: 'sprint', label: '高薪冲刺 vs 自由职业', tagline: '确定性高薪 vs 波动自由', routes: polish(sprint) },
-    { id: 'custom', label: '空白自定义', tagline: '填入你的真实数字', routes: custom },
+    { id: 'campus', shortName: '大厂 vs 考公', label: '一线大厂 vs 老家考公', tagline: '高薪高压 vs 稳定上岸', routes: polish(campus) },
+    { id: 'study', shortName: '工作 vs 考研', label: '直接工作 vs 脱产考研', tagline: '先攒钱 vs 先充电', routes: polish(study) },
+    { id: 'sprint', shortName: '高薪 vs 自由职业', label: '高薪冲刺 vs 自由职业', tagline: '确定性高薪 vs 波动自由', routes: polish(sprint) },
+    { id: 'custom', shortName: '', label: '空白自定义', tagline: '填入你的真实数字', routes: custom },
   ];
 }

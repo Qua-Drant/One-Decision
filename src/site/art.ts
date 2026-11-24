@@ -6,15 +6,12 @@
 import type { RouteResult } from '../types';
 import { formatCNY } from './engine-api';
 
-export const SEA_RATIO = 0.825;
-export const PROLOGUE_SEA_RATIO = 0.74;
+export const SEA_RATIO = 0.73;
+export const PROLOGUE_SEA_RATIO = 0.73;
 export const CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
 
 /** 各场景水线距 SVG 底边的偏移（acts 锚定用） */
 export const ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 } as const;
-
-/** 第 3 幕横桁上 4 面信号旗的悬挂位置（宽度比例） */
-const FLAG_HANGS = [0.12, 0.335, 0.55, 0.765] as const;
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -63,7 +60,7 @@ export function sharedDefs(): string {
   </defs></svg>`;
 }
 
-/** 远景：天色渐变 + 星野（夜航）+ 3 层无描边水彩远山 + 细线云 */
+/** 天空：六幕天色、天体、云、海鸥与低对比海图刻度。 */
 export function bgLayer(w: number, h: number): string {
   const horizon = h * SEA_RATIO;
   const r = rng(41);
@@ -74,76 +71,207 @@ export function bgLayer(w: number, h: number): string {
     const sr = 0.5 + r() * 1.1;
     stars += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="var(--od-ink)" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
   }
-  const ridge = (baseY: number, amp: number, seed: number, fill: string): string => {
-    const rr = rng(seed);
-    const seg = 9;
-    let d = `M 0 ${baseY}`;
-    for (let i = 1; i <= seg; i++) {
-      const x = (w / seg) * i;
-      const px = (w / seg) * (i - 0.5);
-      const py = baseY - amp * (0.35 + rr() * 0.65);
-      const y = baseY - amp * 0.15 * rr();
-      d += ` Q ${px.toFixed(1)} ${py.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
-    }
-    d += ` L ${w} ${horizon + 4} L 0 ${horizon + 4} Z`;
-    return `<path d="${d}" fill="${fill}" stroke="none"/>`;
-  };
   let clouds = '';
-  for (let i = 0; i < Math.max(4, Math.floor(w / 420)); i++) {
-    const cx = r() * w;
-    const cy = h * (0.08 + r() * 0.3);
-    const s = 46 + r() * 70;
-    clouds += `<path d="M ${cx - s} ${cy} q ${s * 0.3} ${-s * 0.34} ${s * 0.7} ${-s * 0.08} q ${s * 0.4} ${-s * 0.26} ${s * 0.8} 0 q ${s * 0.4} ${-s * 0.08} ${s * 0.5} ${s * 0.12}" fill="none" stroke="var(--od-tick)" stroke-width="0.9" opacity="0.4" stroke-linecap="round"/>`;
+  for (let i = 0; i < 8; i++) {
+    const cx = w * (0.055 + i * 0.135);
+    const cy = h * (0.11 + r() * 0.26);
+    const s = 38 + r() * 54;
+    clouds += `<g class="sky-cloud sky-cloud-${i % 3}" opacity="${(0.3 + r() * 0.22).toFixed(2)}">
+      <path d="M ${cx - s} ${cy} q ${s * 0.25} ${-s * 0.28} ${s * 0.58} ${-s * 0.08} q ${s * 0.34} ${-s * 0.3} ${s * 0.74} ${-s * 0.02} q ${s * 0.4} ${-s * 0.12} ${s * 0.64} ${s * 0.08} q ${s * 0.32} ${s * 0.16} ${s * 0.74} ${s * 0.12} Z" fill="var(--od-cloud)"/>
+      <path d="M ${cx - s * 0.82} ${cy + 3} q ${s * 0.48} ${s * 0.12} ${s * 0.92} 0 q ${s * 0.42} ${s * 0.1} ${s * 0.84} ${-1}" fill="none" stroke="var(--od-tick)" stroke-width="0.8" opacity=".45" stroke-linecap="round"/>
+    </g>`;
   }
+  const gull = (x: number, y: number, s: number, delay: number): string => `<g class="sky-gull" style="animation-delay:${delay}s" transform="translate(${x} ${y}) scale(${s})">
+    <path d="M-12 2 Q-6-7 0 1 Q6-7 12 2" fill="none" stroke="var(--od-secondary)" stroke-width="1" stroke-linecap="round"/>
+    <path d="M-5 8 Q0 3 5 8" fill="none" stroke="var(--od-secondary)" stroke-width="0.8" stroke-linecap="round" opacity=".55"/>
+  </g>`;
+  const compassX = w * 0.54;
+  const compassY = h * 0.34;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
     <g style="opacity:var(--od-star-op)">${stars}</g>
-    ${ridge(horizon - h * 0.085, h * 0.085, 5, 'var(--od-mtn1)')}
-    ${ridge(horizon - h * 0.048, h * 0.062, 9, 'var(--od-mtn2)')}
-    ${ridge(horizon - h * 0.016, h * 0.042, 13, 'var(--od-mtn3)')}
+    <g class="sky-chart" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity=".13">
+      <path d="M0 ${h * 0.47} Q ${w * 0.25} ${h * 0.36} ${w * 0.5} ${h * 0.47} T ${w} ${h * 0.47}"/>
+      <path d="M0 ${h * 0.55} Q ${w * 0.25} ${h * 0.44} ${w * 0.5} ${h * 0.55} T ${w} ${h * 0.55}"/>
+      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.13}"/>
+      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.105}" stroke-dasharray="2 7"/>
+      <path d="M${compassX} ${compassY - h * 0.17} V${compassY + h * 0.17} M${compassX - h * 0.17} ${compassY} H${compassX + h * 0.17}"/>
+      <path d="M${compassX} ${compassY - h * 0.15} l${h * 0.018} ${h * 0.075} l${-h * 0.018} ${h * 0.075} Z" fill="var(--od-now)" fill-opacity=".2" stroke="none"/>
+      <path d="M${compassX} ${compassY + h * 0.15} l${h * 0.018} ${-h * 0.075} l${-h * 0.018} ${-h * 0.075} Z" fill="var(--od-b)" fill-opacity=".18" stroke="none"/>
+    </g>
     ${clouds}
-  </svg>`;
+    ${gull(w * 0.18, h * 0.22, 0.8, -1.2)}
+    ${gull(w * 0.43, h * 0.17, 0.62, -3.8)}
+    ${gull(w * 0.43 + 46, h * 0.17 + 18, 0.48, -4.2)}
+    ${gull(w * 0.79, h * 0.25, 0.72, -2.4)}
+    <g class="wind-streaks" fill="none" stroke="var(--od-tick)" stroke-width="0.8" stroke-linecap="round" opacity="0">
+      <path d="M${w * 0.1} ${h * 0.38} q${w * 0.05} -8 ${w * 0.11} 0 t${w * 0.11} 0"/>
+      <path d="M${w * 0.58} ${h * 0.31} q${w * 0.04} -7 ${w * 0.09} 0 t${w * 0.09} 0"/>
+      <path d="M${w * 0.77} ${h * 0.43} q${w * 0.045} -6 ${w * 0.1} 0 t${w * 0.1} 0"/>
+    </g>
+  </svg><div class="sky-celestial" aria-hidden="true"><i></i></div>`;
 }
 
-/** 连续海面：地平线 + 海图经纬刻度 + 细浪（微波漂移组，风暴加速） */
+function pine(x: number, baseY: number, scale = 1): string {
+  return `<g transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" fill="none" stroke="var(--od-ink)" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M0 2V-35M0-30Q-9-24-13-14M0-23Q9-18 13-9M0-15Q-7-10-10-3" opacity=".72"/>
+    <path d="M-10-3Q0-7 10-3" opacity=".45"/>
+  </g>`;
+}
+
+function cottage(x: number, baseY: number, scale = 1): string {
+  return `<g transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round">
+    <path d="M-19 0V-21L0-34L20-21V0Z" fill="var(--od-paper)" fill-opacity=".52"/>
+    <path d="M-23-20L0-37L24-20" fill="var(--od-wash-strong)"/>
+    <path d="M-4 0V-13H5V0M9-27V-36H14V-22" fill="var(--od-beam)" fill-opacity=".3"/>
+    <path d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
+  </g>`;
+}
+
+function jetty(x: number, y: number, scale = 1): string {
+  return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale})" fill="none" stroke="var(--od-ink)" stroke-width="0.9" stroke-linecap="round">
+    <path d="M0 0L84-15L112-8L27 8Z" fill="var(--od-wash-strong)" fill-opacity=".6"/>
+    <path d="M15 2L94-12M30 5L108-9M19 1V24M53-4V19M88-10V13" opacity=".7"/>
+    <path d="M4 19Q22 15 39 20T75 19" opacity=".4"/>
+  </g>`;
+}
+
+function beaconTower(x: number, baseY: number): string {
+  return `<g transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)})" fill="none" stroke="var(--od-ink)" stroke-width="0.95" stroke-linejoin="round">
+    <path d="M-13 0L-7-52H7L13 0Z" fill="var(--od-paper)" fill-opacity=".58"/>
+    <path d="M-10-18H10M-11-34H11" opacity=".55"/>
+    <path d="M-10-52H10V-66H-10Z" fill="var(--od-beam)" fill-opacity=".24"/>
+    <path d="M-13-66L0-76L13-66M0-76V-84" stroke-linecap="round"/>
+    <path d="M-22 0H22" stroke-linecap="round"/>
+  </g>`;
+}
+
+/** 六段远岸：0.6x 视差，水线随主海面统一为 73vh。 */
+export function terrainLayer(w: number, h: number): string {
+  const pw = w / 6;
+  const horizon = h * SEA_RATIO;
+  const far = (i: number): string => {
+    const r = rng(300 + i);
+    let d = `M0 ${horizon}`;
+    for (let x = 0; x <= pw; x += pw / 8) {
+      const y = horizon - (12 + r() * 30) * (0.4 + Math.sin((x / pw) * Math.PI) * 0.6);
+      d += ` Q${(x - pw / 16).toFixed(1)} ${(y - 12).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    return `<path d="${d}L${pw} ${horizon + 3}H0Z" fill="var(--od-mtn3)" opacity=".58"/>`;
+  };
+  const scenes = Array.from({ length: 6 }, (_, i) => {
+    const x = i * pw;
+    let art = '';
+    if (i === 0) {
+      const cliff = `M0 ${horizon}V${horizon - 54}Q${pw * 0.08} ${horizon - 66} ${pw * 0.16} ${horizon - 42}Q${pw * 0.23} ${horizon - 74} ${pw * 0.32} ${horizon - 22}L${pw * 0.36} ${horizon}Z`;
+      art = `<path d="${cliff}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
+        <path d="${cliff}" fill="url(#od-hatch45)" opacity=".7"/>
+        ${lighthouse(pw * 0.06, horizon - 10, Math.min(128, h * 0.145))}
+        ${pine(pw * 0.19, horizon - 37, 0.9)}${pine(pw * 0.235, horizon - 31, 0.68)}${pine(pw * 0.275, horizon - 24, 0.55)}
+        ${cottage(pw * 0.305, horizon - 16, 0.65)}`;
+    } else if (i === 1) {
+      art = `<path d="M0 ${horizon}Q${pw * 0.12} ${horizon - 25} ${pw * 0.31} ${horizon - 5}T${pw * 0.55} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".38" stroke="var(--od-ink)" stroke-width="0.9"/>
+        ${jetty(pw * 0.04, horizon - 5, 1.05)}${jetty(pw * 0.78, horizon - 1, 0.72)}
+        <path d="M${pw * 0.56} ${horizon}q${pw * 0.1} -12 ${pw * 0.22} 0" fill="var(--od-mtn2)" stroke="none"/>
+        ${pine(pw * 0.88, horizon - 11, 0.6)}${pine(pw * 0.92, horizon - 8, 0.45)}`;
+    } else if (i === 2) {
+      art = `${[0.1, 0.42, 0.76].map((p, k) => {
+        const bx = pw * p;
+        const iw = pw * (0.12 + k * 0.012);
+        const ih = 15 + k * 5;
+        const d = `M${bx} ${horizon}Q${bx + iw * 0.2} ${horizon - ih} ${bx + iw * 0.52} ${horizon - ih * 0.82}Q${bx + iw * 0.82} ${horizon - ih * 0.64} ${bx + iw} ${horizon}Z`;
+        return `<path d="${d}" fill="var(--od-sand)" fill-opacity=".42" stroke="var(--od-ink)" stroke-width="0.9"/><path d="${d}" fill="url(#od-hatch45)" opacity=".45"/>${pine(bx + iw * 0.52, horizon - ih * 0.82, 0.42 + k * 0.08)}`;
+      }).join('')}
+        <g transform="translate(${pw * 0.61} ${horizon - 12})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linejoin="round">
+          <path d="M0 0V-40M0-38L22-8H0Z" fill="var(--od-paper)" fill-opacity=".85"/><path d="M-13 0Q0 8 15 0Z" fill="var(--od-b)" fill-opacity=".16"/>
+        </g>
+        <path d="M${pw * 0.34} ${horizon + 3}Q${pw * 0.48} ${horizon - 5} ${pw * 0.66} ${horizon + 3}" fill="none" stroke="var(--od-tick)" stroke-width="0.8" opacity=".45"/>`;
+    } else if (i === 3) {
+      art = `<path d="M${pw * 0.03} ${horizon}q${pw * 0.06} -17 ${pw * 0.15} -2q${pw * 0.05} -9 ${pw * 0.11} 2Z" fill="var(--od-mtn3)" stroke="var(--od-ink)" stroke-width="0.8"/>
+        <path d="M${pw * 0.63} ${horizon}q${pw * 0.07} -13 ${pw * 0.16} -1q${pw * 0.05} -8 ${pw * 0.13} 1Z" fill="var(--od-mtn3)" stroke="var(--od-ink)" stroke-width="0.8"/>
+        ${beaconTower(pw * 0.91, horizon - 3)}
+        <path d="M${pw * 0.24} ${horizon + 4}q${pw * 0.05} -5 ${pw * 0.11} 0t${pw * 0.11} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.8" opacity=".45"/>`;
+    } else if (i === 4) {
+      art = `<path d="M0 ${horizon}V${horizon - 30}Q${pw * 0.08} ${horizon - 58} ${pw * 0.17} ${horizon - 16}L${pw * 0.22} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".48" stroke="var(--od-ink)" stroke-width="1"/>
+        <path d="M${pw} ${horizon}V${horizon - 35}Q${pw * 0.91} ${horizon - 64} ${pw * 0.81} ${horizon - 18}L${pw * 0.77} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".48" stroke="var(--od-ink)" stroke-width="1"/>
+        ${pine(pw * 0.1, horizon - 39, 0.7)}${pine(pw * 0.145, horizon - 24, 0.52)}
+        ${pine(pw * 0.9, horizon - 43, 0.72)}${pine(pw * 0.855, horizon - 25, 0.5)}`;
+    } else {
+      const steps = `M${pw * 0.7} ${horizon}L${pw * 0.73} ${horizon - 16}H${pw * 0.79}V${horizon - 31}H${pw * 0.85}V${horizon - 47}H${pw}V${horizon}Z`;
+      art = `<path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
+        <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
+        ${lighthouse(pw * 0.93, horizon - 49, Math.min(118, h * 0.132))}
+        ${cottage(pw * 0.815, horizon - 47, 0.82)}
+        ${jetty(pw * 0.63, horizon - 1, 0.62)}`;
+    }
+    return `<g transform="translate(${x.toFixed(1)} 0)">${far(i)}${art}<path d="M0 ${horizon}H${pw}" fill="none" stroke="var(--od-ink)" stroke-width="0.8" opacity=".24"/></g>`;
+  });
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${scenes.join('')}</svg>`;
+}
+
+/** 连续海面：地平线、三道柔波、细墨浪花与随天体移动的金色反光。 */
 export function seaLayer(w: number, h: number): string {
   const horizon = h * SEA_RATIO;
   const seaH = h - horizon;
   const r = rng(77);
   let grid = '';
   for (let x = 90; x < w; x += 180) {
-    grid += `<line x1="${x}" y1="${horizon + 6}" x2="${x}" y2="${h - 4}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.05"/>`;
+    grid += `<line x1="${x}" y1="${horizon + 6}" x2="${x}" y2="${h - 4}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.045"/>`;
   }
-  for (const f of [0.38, 0.72]) {
+  const bands = [0.25, 0.56, 0.84].map((f, i) => {
     const y = horizon + seaH * f;
-    grid += `<path d="M 0 ${y} Q ${w * 0.25} ${y - 1.5} ${w * 0.5} ${y} T ${w} ${y}" fill="none" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.06"/>`;
-  }
+    let d = `M0 ${y.toFixed(1)}`;
+    for (let x = 0; x <= w; x += w / 18) {
+      const yy = y + Math.sin(x / 150 + i * 1.8) * (1.1 + i * 0.35);
+      d += `${x === 0 ? 'M' : 'L'}${x.toFixed(1)} ${yy.toFixed(1)}`;
+    }
+    return `<path d="${d}" fill="none" stroke="var(--od-tick)" stroke-width="${0.7 + i * 0.1}" opacity="${0.1 + i * 0.025}"/>`;
+  }).join('');
   let waves = '';
-  for (let i = 0; i < Math.floor(w / 70); i++) {
+  for (let i = 0; i < Math.floor(w / 58); i++) {
     const wx = r() * w;
-    const wy = horizon + 8 + r() * (seaH - 16);
-    const ww = 22 + r() * 40;
-    waves += `<path d="M ${wx} ${wy} q ${ww * 0.25} -2.4 ${ww * 0.5} 0 q ${ww * 0.25} 2.4 ${ww * 0.5} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.9" opacity="${(0.16 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
+    const wy = horizon + 7 + r() * (seaH - 14);
+    const ww = 18 + r() * 38;
+    waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.14 + r() * 0.24).toFixed(2)}" stroke-linecap="round"/>`;
+  }
+  let reflection = '';
+  for (let i = 0; i < 22; i++) {
+    const y = horizon + 8 + (i / 21) * (seaH - 18);
+    const spread = 10 + i * 2.8;
+    const len = 5 + r() * (9 + i * 0.9);
+    const x = (r() - 0.5) * spread;
+    reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.75 + r() * 0.45).toFixed(2)}" stroke-linecap="round" opacity="${(0.24 + r() * 0.38).toFixed(2)}"/>`;
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
-    ${grid}<g class="od-waves">${waves}</g>
-    <path d="M 0 ${horizon} Q ${w * 0.25} ${horizon - 1.6} ${w * 0.5} ${horizon} T ${w} ${horizon}" fill="none" stroke="var(--od-ink)" stroke-width="1.2" opacity="0.55" stroke-linecap="round"/>
+    ${grid}${bands}<g class="od-waves">${waves}</g>
+    <g class="od-reflection">${reflection}</g>
+    <path d="M 0 ${horizon} Q ${w * 0.25} ${horizon - 1.6} ${w * 0.5} ${horizon} T ${w} ${horizon}" fill="none" stroke="var(--od-ink)" stroke-width="1.2" opacity="0.5" stroke-linecap="round"/>
   </svg>`;
 }
 
-/** 前景稀疏浪墨 */
+/** 近景浪墨与海岸剪影：1.35x 视差，不遮挡可点击生态。 */
 export function fgLayer(w: number, h: number): string {
-  const horizon = h * SEA_RATIO;
   const r = rng(123);
+  const base = h - 6;
   let ink = '';
-  for (let i = 0; i < Math.floor(w / 260); i++) {
+  for (let i = 0; i < Math.floor(w / 240); i++) {
     const wx = r() * w;
-    const wy = horizon + 14 + r() * (h - horizon - 26);
-    const ww = 60 + r() * 90;
-    ink += `<path d="M ${wx} ${wy} q ${ww * 0.2} -6 ${ww * 0.45} -1.5 q ${ww * 0.3} 4.5 ${ww * 0.55} -1" fill="none" stroke="var(--od-ink)" stroke-width="1.1" opacity="${(0.07 + r() * 0.12).toFixed(2)}" stroke-linecap="round"/>`;
+    const lift = 18 + r() * 35;
+    const ww = 90 + r() * 130;
+    ink += `<path d="M${wx.toFixed(1)} ${base}Q${(wx + ww * 0.2).toFixed(1)} ${(base - lift).toFixed(1)} ${(wx + ww * 0.46).toFixed(1)} ${(base - lift * 0.38).toFixed(1)}Q${(wx + ww * 0.72).toFixed(1)} ${(base - lift * 0.7).toFixed(1)} ${(wx + ww).toFixed(1)} ${base}Z" fill="var(--od-fg-wash)" stroke="none"/>`;
   }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${ink}</svg>`;
+  let grass = '';
+  for (let i = 0; i < Math.floor(w / 520); i++) {
+    const gx = r() * w;
+    const gh = 18 + r() * 32;
+    grass += `<g transform="translate(${gx.toFixed(1)} ${base})" fill="none" stroke="var(--od-ink)" stroke-width="0.85" stroke-linecap="round" opacity=".2">
+      <path d="M0 0Q-3 ${-gh * 0.55} -10 ${-gh}M0 0Q1 ${-gh * 0.7} 5 ${-gh * 1.1}M0 0Q7 ${-gh * 0.4} 13 ${-gh * 0.66}"/>
+    </g>`;
+  }
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${ink}${grass}
+    <path d="M0 ${h - 16}Q${w * 0.2} ${h - 24} ${w * 0.4} ${h - 16}T${w * 0.8} ${h - 16}T${w} ${h - 16}" fill="none" stroke="var(--od-tick)" stroke-width="1" opacity=".18"/>
+  </svg>`;
 }
 
 /** 主角小船：细墨线 + 版画排线船体 */
@@ -152,6 +280,7 @@ export function boatSVG(color: 'magenta' | 'ink', size: number): string {
   const sailFill = color === 'magenta' ? 'var(--od-now-soft)' : 'var(--od-b-soft)';
   return `<svg width="${size}" height="${size * 0.9}" viewBox="0 0 72 64" aria-hidden="true">
     <path d="M36 6 L36 44" stroke="var(--od-ink)" stroke-width="1.2" stroke-linecap="round"/>
+    <path class="boat-mast-flag" d="M36 7L47 10L36 13Z" fill="${sailColor}" stroke="none"/>
     <path d="M36 8 Q54 22 50 42 L36 42 Z" fill="${sailFill}" stroke="${sailColor}" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M36 12 Q23 25 27 42 L36 42 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round" opacity="0.92"/>
     <path d="M36 6 L44 9 L36 12 Z" fill="${sailColor}" stroke="none"/>
@@ -245,18 +374,11 @@ export function mastSVG(w: number, h: number): string {
   const x = w * 0.07;
   const topY = h * 0.06;
   const yardY = h * 0.1;
-  let hangers = '';
-  for (const f of FLAG_HANGS) {
-    const hx = w * f;
-    const hy = yardY + (hx - x) * (-6 / (w * 0.9));
-    hangers += `<line x1="${hx}" y1="${hy}" x2="${hx}" y2="${hy + 12}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.7"/>`;
-  }
   return `<svg class="mast-bg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round" mask="url(#od-mast-fade-mask)"/>
     <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4" mask="url(#od-mast-fade-mask)"/>
     <path d="M ${x - 2} ${yardY + 4} L ${w * 0.97} ${yardY - 6} L ${w * 0.97} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
     <path d="M ${x} ${topY} L ${x - w * 0.05} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
-    ${hangers}
     <circle cx="${x}" cy="${topY - 3}" r="2.2" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1"/>
     <path d="M ${x - 16} ${waterY} Q ${x} ${waterY - 6} ${x + 16} ${waterY}" fill="var(--od-sand)" fill-opacity="0.6" stroke="var(--od-ink)" stroke-width="1"/>
   </svg>`;

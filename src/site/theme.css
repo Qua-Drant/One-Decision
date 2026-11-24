@@ -25,8 +25,10 @@
 
   /* 双方案语义色 */
   --od-now: #C43E6B;
+  --route-a: var(--od-now);
   --od-now-soft: rgba(196, 62, 107, .12);
   --od-b: #1F5C7A;
+  --route-b: var(--od-b);
   --od-b-soft: rgba(31, 92, 122, .12);
   --od-risk: #B5473A;
   --od-risk-soft: rgba(181, 71, 58, .12);
@@ -43,6 +45,8 @@
   --od-star-op: 0;
   --od-sky-top: #E8DFD2;
   --od-sky-bottom: #F4EFE4;
+  --od-cloud: rgba(250, 246, 237, .74);
+  --od-fg-wash: rgba(45, 62, 69, .085);
 
   /* 字体（本地回退，零网络） */
   --od-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
@@ -82,8 +86,10 @@
   --od-primary-ink: #0F1620;
 
   --od-now: #EC6B96;
+  --route-a: var(--od-now);
   --od-now-soft: rgba(236, 107, 150, .16);
   --od-b: #5EB0D6;
+  --route-b: var(--od-b);
   --od-b-soft: rgba(94, 176, 214, .16);
   --od-risk: #F58E7E;
   --od-risk-soft: rgba(245, 142, 126, 0.14);
@@ -99,6 +105,8 @@
   --od-star-op: .85;
   --od-sky-top: #131C2A;
   --od-sky-bottom: #0F1620;
+  --od-cloud: rgba(148, 164, 182, .12);
+  --od-fg-wash: rgba(6, 12, 20, .28);
 
   --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.022'/%3E%3C/svg%3E");
   --od-vignette: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(0, 4, 10, .38) 100%);

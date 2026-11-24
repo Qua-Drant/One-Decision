@@ -16,6 +16,8 @@ const ICON_RESET = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" 
 export class Nav {
   private root: HTMLElement;
   private themeBtn: HTMLButtonElement;
+  private resetBtn: HTMLButtonElement;
+  private resetTimer = 0;
   private opts: NavOpts;
 
   constructor(opts: NavOpts) {
@@ -35,20 +37,58 @@ export class Nav {
       </div>
       <div class="nav-actions">
         <button class="nav-theme" data-theme type="button" aria-pressed="false" aria-label="切换纸本与夜航主题">${compassSVG()}<span data-theme-label>纸本</span></button>
-        <button class="nav-drawer" data-drawer type="button" aria-label="打开全部参数与事件">${ICON_DRAWER}<span class="nav-tool-label">调参</span></button>
-        <button class="nav-reset" data-reset type="button" title="重置为当前剧本初始值" aria-label="重置为当前剧本初始值">${ICON_RESET}<span class="nav-tool-label">重置</span></button>
+        <button class="nav-drawer" data-drawer type="button" aria-label="打开参数与事件">${ICON_DRAWER}<span class="nav-tool-label">参数与事件</span><span class="nav-tool-short">参数</span></button>
+        <button class="nav-reset" data-reset type="button" title="重置为当前剧本初始值" aria-label="重置为当前剧本初始值" hidden>${ICON_RESET}<span class="nav-tool-label" data-reset-label>重置</span></button>
       </div>`;
     document.body.appendChild(nav);
     this.root = nav;
     this.themeBtn = nav.querySelector('[data-theme]') as HTMLButtonElement;
+    this.resetBtn = nav.querySelector('[data-reset]') as HTMLButtonElement;
 
     nav.querySelector('[data-brand]')?.addEventListener('click', () => this.opts.onJump(0));
     this.themeBtn.addEventListener('click', () => this.opts.onToggleTheme());
     nav.querySelector('[data-drawer]')?.addEventListener('click', () => this.opts.onOpenDrawer());
-    nav.querySelector('[data-reset]')?.addEventListener('click', () => this.opts.onReset());
+    this.resetBtn.addEventListener('click', () => {
+      if (!this.resetBtn.classList.contains('is-confirming')) {
+        this.confirmReset();
+        return;
+      }
+      this.cancelReset();
+      this.opts.onReset();
+    });
+    this.resetBtn.addEventListener('pointerleave', () => this.cancelReset());
+    document.addEventListener('pointerdown', (e) => {
+      if (!this.resetBtn.contains(e.target as Node)) this.cancelReset();
+    }, true);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.cancelReset();
+    });
     nav.querySelectorAll<HTMLElement>('[data-jump]').forEach((b) => {
       b.addEventListener('click', () => this.opts.onJump(Number(b.dataset.jump)));
     });
+  }
+
+  setDirty(dirty: boolean): void {
+    this.resetBtn.hidden = !dirty;
+    if (!dirty) this.cancelReset();
+  }
+
+  private confirmReset(): void {
+    this.resetBtn.classList.add('is-confirming');
+    this.resetBtn.title = '再次点击确认重置；3 秒后或点击别处取消';
+    this.resetBtn.setAttribute('aria-label', '确认重置当前剧本？再次点击执行');
+    (this.resetBtn.querySelector('[data-reset-label]') as HTMLElement).textContent = '确认重置？';
+    window.clearTimeout(this.resetTimer);
+    this.resetTimer = window.setTimeout(() => this.cancelReset(), 3000);
+  }
+
+  private cancelReset(): void {
+    window.clearTimeout(this.resetTimer);
+    this.resetTimer = 0;
+    this.resetBtn.classList.remove('is-confirming');
+    this.resetBtn.title = '重置为当前剧本初始值';
+    this.resetBtn.setAttribute('aria-label', '重置为当前剧本初始值');
+    (this.resetBtn.querySelector('[data-reset-label]') as HTMLElement).textContent = '重置';
   }
 
   setChapter(i: number): void {

@@ -965,7 +965,7 @@ var OneDecisionStore = (() => {
   function linkedIncomeRoute(route, value) {
     const base = route.monthlyIncome;
     const delta = value - base;
-    const scale = (n) => Math.min(MAX_MONTHLY, round2(base > 0 ? n * (value / base) : n + delta));
+    const scale = (n) => Math.min(MAX_MONTHLY, Math.round((base > 0 ? n * (value / base) : n + delta) / 100) * 100);
     const lifeEvents = clone(route.lifeEvents ?? []);
     for (const e of lifeEvents) {
       const imp = e.financialImpact;
@@ -1137,6 +1137,13 @@ var OneDecisionStore = (() => {
     const winnerIdx = d > 0 ? 0 : 1;
     return { verdict: v, catchUp: findCatchUp(effective[loserIdx], effective[winnerIdx]) };
   }
+  function activeShockSummary(shocks, swan) {
+    const target = (t) => t === "both" ? "A+B" : t;
+    return [
+      ...shocks.map((s) => `${SHOCKS.find((x) => x.id === s.id)?.label ?? s.id} \xB7 ${target(s.target)}`),
+      ...swan ? [`\u9ED1\u5929\u9E45 \xB7 ${target(swan.target)}`] : []
+    ].join("\u3001");
+  }
   if (typeof globalThis !== "undefined") {
     globalThis.OneDecisionAnalysis = {
       adaptRouteInput,
@@ -1149,7 +1156,8 @@ var OneDecisionStore = (() => {
       fullDiagnosis,
       formatIntCNY,
       SURVIVAL_FLOOR,
-      compareRoutes
+      compareRoutes,
+      activeShockSummary
     };
   }
 
@@ -1168,6 +1176,9 @@ var OneDecisionStore = (() => {
     }
     get snapshot() {
       return this._snap;
+    }
+    get isDirty() {
+      return this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
     }
     subscribe(fn) {
       this._listeners.push(fn);
@@ -1214,6 +1225,7 @@ var OneDecisionStore = (() => {
       this.emit(source);
     }
     applyPreset(routes, source) {
+      this._initial = clone2(routes);
       this._base = clone2(routes);
       this._shocks = [];
       this._swan = null;

@@ -1,0 +1,330 @@
+{
+  "prologue": {
+    "chapter": 0,
+    "theme": "day"
+  },
+  "world": {
+    "seaHeight": 243,
+    "stars": 112,
+    "clouds": 8,
+    "terrains": 6,
+    "reflections": 22,
+    "foreground": 62,
+    "transforms": {
+      ".layer-bg": "matrix(1, 0, 0, 1, 0, 0)",
+      ".layer-terrain": "matrix(1, 0, 0, 1, 0, 0)",
+      ".layer-mid": "matrix(1, 0, 0, 1, 0, 0)",
+      ".layer-fg": "matrix(1, 0, 0, 1, 0, 0)"
+    },
+    "celestial": {
+      "left": 186.390625,
+      "top": 199,
+      "right": 274.390625,
+      "bottom": 287,
+      "width": 88,
+      "height": 88
+    },
+    "lighthouse": {
+      "left": -78.5999984741211,
+      "top": 504.5,
+      "right": 112.4000015258789,
+      "bottom": 647,
+      "width": 191,
+      "height": 142.5
+    },
+    "horizontalOverflow": false,
+    "oldArtHosts": 0,
+    "svgHangers": 0
+  },
+  "act3": {
+    "chapter": 3,
+    "theme": "day"
+  },
+  "flags": {
+    "stage": {
+      "left": 266.57568359375,
+      "top": 195.71875,
+      "right": 787.29443359375,
+      "bottom": 481.71875,
+      "width": 520.71875,
+      "height": 286
+    },
+    "rack": {
+      "left": 266.57568359375,
+      "top": 327.71875,
+      "right": 787.29443359375,
+      "bottom": 481.71875,
+      "width": 520.71875,
+      "height": 154
+    },
+    "rows": [
+      {
+        "index": 0,
+        "top": 327.71875,
+        "bottom": 397.71875,
+        "left": 266.57568359375,
+        "right": 389.24755859375,
+        "beforeHeight": 114,
+        "beforeLeft": "21.7188px",
+        "afterHeight": 114,
+        "afterLeft": "96.9531px"
+      },
+      {
+        "index": 1,
+        "top": 327.71875,
+        "bottom": 397.71875,
+        "left": 399.24755859375,
+        "right": 521.93505859375,
+        "beforeHeight": 116,
+        "beforeLeft": "21.7188px",
+        "afterHeight": 116,
+        "afterLeft": "96.9688px"
+      },
+      {
+        "index": 2,
+        "top": 327.71875,
+        "bottom": 397.71875,
+        "left": 531.93505859375,
+        "right": 654.60693359375,
+        "beforeHeight": 118,
+        "beforeLeft": "21.7188px",
+        "afterHeight": 118,
+        "afterLeft": "96.9531px"
+      },
+      {
+        "index": 3,
+        "top": 327.71875,
+        "bottom": 397.71875,
+        "left": 664.60693359375,
+        "right": 787.29443359375,
+        "beforeHeight": 120,
+        "beforeLeft": "21.7188px",
+        "afterHeight": 120,
+        "afterLeft": "96.9688px"
+      }
+    ],
+    "yardBottom": 217.71875
+  },
+  "act4": {
+    "chapter": 4,
+    "theme": "day"
+  },
+  "sunset": {
+    "top": "rgb(195,193,185)",
+    "bottom": "rgb(223,222,212)",
+    "celestial": 964.9228515625,
+    "transforms": {
+      ".layer-bg": "matrix(1, 0, 0, 1, -1431.17, 0)",
+      ".layer-terrain": "matrix(1, 0, 0, 1, -3434.81, 0)",
+      ".layer-mid": "matrix(1, 0, 0, 1, -5724.68, 0)",
+      ".layer-fg": "matrix(1, 0, 0, 1, -7728.32, 0)"
+    },
+    "headlands": 12
+  },
+  "act5": {
+    "chapter": 5,
+    "theme": "day"
+  },
+  "equal": {
+    "left": {
+      "top": 153.71875,
+      "bottom": 610.296875,
+      "left": 188.94873046875,
+      "right": 806.58935546875,
+      "width": 617.640625,
+      "height": 456.578125
+    },
+    "right": {
+      "top": 153.71875,
+      "bottom": 610.296875,
+      "left": 840.54248046875,
+      "right": 1320.94873046875,
+      "width": 480.40625,
+      "height": 456.578125
+    },
+    "details": {
+      ".log-duo": {
+        "height": 456.578125,
+        "top": 153.71875,
+        "bottom": 610.296875,
+        "minHeight": "0px",
+        "heightCss": "456.578px",
+        "padding": "0px",
+        "margin": "8px 0px 0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".catchup-card": {
+        "height": 340.578125,
+        "top": 170.71875,
+        "bottom": 511.296875,
+        "minHeight": "0px",
+        "heightCss": "340.578px",
+        "padding": "0px",
+        "margin": "0px",
+        "flex": "1 1 0%",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      "[data-cu-sides]": {
+        "height": 193.0625,
+        "top": 222.734375,
+        "bottom": 415.796875,
+        "minHeight": "auto",
+        "heightCss": "193.062px",
+        "padding": "0px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".cu-msg": {
+        "height": 19.5625,
+        "top": 226.734375,
+        "bottom": 246.296875,
+        "minHeight": "0px",
+        "heightCss": "19.5625px",
+        "padding": "0px",
+        "margin": "4px 0px 0px",
+        "flex": "0 1 auto",
+        "font": "13.5px",
+        "lineHeight": "19.575px"
+      },
+      ".tie-break": {
+        "height": 165.5,
+        "top": 250.296875,
+        "bottom": 415.796875,
+        "minHeight": "0px",
+        "heightCss": "159.5px",
+        "padding": "5px 0px 0px",
+        "margin": "4px 0px 0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".probe-list": {
+        "height": 110,
+        "top": 305.796875,
+        "bottom": 415.796875,
+        "minHeight": "0px",
+        "heightCss": "110px",
+        "padding": "0px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".probe-button": {
+        "height": 34,
+        "top": 305.796875,
+        "bottom": 339.796875,
+        "minHeight": "34px",
+        "heightCss": "34px",
+        "padding": "4px 12px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "14px",
+        "lineHeight": "normal"
+      },
+      ".log-actions": {
+        "height": 84,
+        "top": 511.296875,
+        "bottom": 595.296875,
+        "minHeight": "auto",
+        "heightCss": "74px",
+        "padding": "9px 0px 0px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".log-actions button": {
+        "height": 34,
+        "top": 521.296875,
+        "bottom": 555.296875,
+        "minHeight": "34px",
+        "heightCss": "34px",
+        "padding": "5px 10px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "13px",
+        "lineHeight": "normal"
+      },
+      ".opp-duo": {
+        "height": 130.984375,
+        "top": 388.34375,
+        "bottom": 519.328125,
+        "minHeight": "auto",
+        "heightCss": "130.984px",
+        "padding": "0px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "15px",
+        "lineHeight": "24.75px"
+      },
+      ".stamp": {
+        "height": 84.318603515625,
+        "top": 512.1531982421875,
+        "bottom": 596.4718017578125,
+        "minHeight": "auto",
+        "heightCss": "53.9688px",
+        "padding": "6px 14px",
+        "margin": "0px",
+        "flex": "0 1 auto",
+        "font": "19px",
+        "lineHeight": "31.35px"
+      }
+    },
+    "gap": 0,
+    "title": "旗鼓相当 · 打破僵局",
+    "probes": [
+      "如果航线 A 月薪多 ¥2,000→",
+      "如果航线 B 每月省下 ¥1,000→",
+      "给航线 A 一次 3 个月空窗→"
+    ],
+    "actionsBottom": 595.296875,
+    "seaTop": 657
+  },
+  "probeIncome": {
+    "before": 8000,
+    "after": 10000,
+    "gap": 74181.6,
+    "probesVisible": 0
+  },
+  "probeExpense": {
+    "before": 4500,
+    "after": 3500,
+    "gap": -36000
+  },
+  "probeGap": {
+    "before": 0,
+    "after": -24720,
+    "active": true,
+    "pressed": "false",
+    "probesVisible": 0
+  },
+  "night": {
+    "visible": true,
+    "text": "rgb(245, 184, 174)",
+    "button": "rgb(240, 237, 230)"
+  },
+  "mobile": {
+    "overflow": false,
+    "scrollWidth": 390,
+    "width": 390,
+    "probes": 3
+  },
+  "finalState": {
+    "chapter": 0,
+    "theme": "day",
+    "dirty": false,
+    "resetHidden": true,
+    "width": 1440,
+    "height": 900,
+    "activeFlags": 0
+  },
+  "consoleErrors": [],
+  "externalRequests": [],
+  "passed": true
+}

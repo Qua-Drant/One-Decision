@@ -133,6 +133,33 @@ test('黑天鹅：store 掷出后可撤销，账本完全还原', () => {
   assert.equal(store.snapshot.results[0].totals.finalSavings, before);
 });
 
+test('store：isDirty 跟随路线、冲击与黑天鹅，换预设更新重置基线', () => {
+  const a = route({ routeId: 'a' });
+  const b = route({ routeId: 'b' });
+  const store = new VoyageStore([a, b]);
+  assert.equal(store.isDirty, false);
+  store.setBase(0, { ...a, monthlyIncome: 11_000 }, 'test');
+  assert.equal(store.isDirty, true);
+  store.reset('test');
+  assert.equal(store.isDirty, false);
+  store.toggleShock('freeze', 'A', 'test');
+  assert.equal(store.isDirty, true);
+  store.toggleShock('freeze', 'A', 'test');
+  assert.equal(store.isDirty, false);
+  store.rollSwan('B', 'test', () => 0);
+  assert.equal(store.isDirty, true);
+  store.clearShocks('test');
+  assert.equal(store.isDirty, false);
+  const nextA = route({ routeId: 'next-a', monthlyIncome: 20_000 });
+  const nextB = route({ routeId: 'next-b', monthlyIncome: 5_000 });
+  store.applyPreset([nextA, nextB], 'preset');
+  assert.equal(store.isDirty, false);
+  store.setBase(0, { ...nextA, monthlyIncome: 21_000 }, 'test');
+  store.reset('test');
+  assert.equal(store.snapshot.base[0].monthlyIncome, 20_000);
+  assert.equal(store.isDirty, false);
+});
+
 test('store：toggleShock 可开关，reset 还原初始并清空冲击', () => {
   const store = new VoyageStore([route({ routeId: 'a' }), route({ routeId: 'b' })]);
   store.toggleShock('freeze', 'A', 'test');
@@ -192,6 +219,23 @@ test('临界点：后期事件锁定月薪 → 等比联动后仍可追平（不
   const ev = linked.lifeEvents.find((e) => e.eventId === 'lock');
   assert.ok(ev.financialImpact.newMonthlyIncome > 3_000);
   assert.equal(loser.lifeEvents[0].financialImpact.newMonthlyIncome, 3_000);
+});
+
+test('风向摘要：信号旗与黑天鹅使用统一目标和中文标签', () => {
+  assert.equal(AN.activeShockSummary([{ id: 'freeze', target: 'A' }], null), '薪资停涨 · A');
+  assert.equal(AN.activeShockSummary([{ id: 'cost25', target: 'both' }], { target: 'B', outcome: {} }), '支出 +25% · A+B、黑天鹅 · B');
+});
+
+test('临界点：联动事件月薪统一规整至百元', () => {
+  const base = route({
+    monthlyIncome: 10_000,
+    lifeEvents: [{
+      eventId: 'lock', eventType: 'civil_success', month: 14, title: '入职',
+      financialImpact: { kind: 'income_change', newMonthlyIncome: 21_111 },
+    }],
+  });
+  const linked = AN.linkedIncomeRoute(base, 15_000);
+  assert.equal(linked.lifeEvents[0].financialImpact.newMonthlyIncome, 31_700);
 });
 
 test('临界点：联动保持事件相对比例（×k）', () => {

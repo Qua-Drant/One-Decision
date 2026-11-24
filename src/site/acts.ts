@@ -4,11 +4,11 @@
  */
 import type { VoyageStore, Side, VoyageSnapshot } from './store';
 import type { Preset } from './presets';
-import { fullDiagnosis, adaptRouteInput, formatIntCNY, SHOCKS, type ShockTarget, type CatchUpSide, type ReverseGuard } from './analysis';
+import { fullDiagnosis, adaptRouteInput, formatIntCNY, activeShockSummary, SHOCKS, type ShockTarget, type CatchUpSide, type ReverseGuard } from './analysis';
 import { round1 } from './engine-api';
 import {
-  coastSVG, islandsSVG, mastSVG, voyageChartSVG, destSVG,
-  ART_WATER, CHART_PAD, SEA_RATIO, PROLOGUE_SEA_RATIO, type ChartSeries, type SeaEcologyData,
+  mastSVG, voyageChartSVG,
+  CHART_PAD, type ChartSeries, type SeaEcologyData,
 } from './art';
 import { exportPostcard } from './postcard';
 import type { RouteInput, RouteResult, LifeEvent } from '../types';
@@ -19,7 +19,7 @@ function esc(s: string): string {
 
 /** 引擎面向开发者的括号备注（如「（超出第 36 月部分截断）」）不进入展示文案。 */
 function cleanSummary(s: string): string {
-  return s.replace(/（[^）]*(?:截断|调试|开发备注)[^）]*）/g, '').trim();
+  return s.replace(/（[^）]*(?:截断|调试|开发备注)[^）]*）/g, '').replace(/\.00(?=\D|$)/g, '').trim();
 }
 
 /** 滑块已选进度：轨道左侧用本侧色线性渐变填充。 */
@@ -98,11 +98,11 @@ const CHIPS: Array<{ id: string; label: string; make: (r: RouteInput) => LifeEve
   },
 ];
 
-const FLAGS: Array<{ id: string; label: string; sub: string; color: string }> = [
-  { id: 'freeze', label: '薪资停涨', sub: '涨幅归零', color: 'var(--od-b)' },
-  { id: 'cost25', label: '开支 +25%', sub: '×1.25 每月', color: 'var(--od-risk)' },
-  { id: 'hit30k', label: '突发医疗', sub: '−3万·第16月', color: 'var(--od-risk)' },
-  { id: 'gap3', label: '求职空窗', sub: '3月·第15–17月', color: 'var(--od-secondary)' },
+const FLAGS: Array<{ id: string; label: string; sub: string }> = [
+  { id: 'freeze', label: '薪资停涨', sub: '涨幅归零' },
+  { id: 'cost25', label: '开支 +25%', sub: '×1.25 每月' },
+  { id: 'hit30k', label: '突发医疗', sub: '−3万·第16月' },
+  { id: 'gap3', label: '求职空窗', sub: '3月·第15–17月' },
 ];
 
 const CHAPTER_MONTH = [1, 1, 12, 24, 36, 36];
@@ -177,7 +177,7 @@ export class Acts {
     this.wireAct5();
     store.subscribe((snap, source) => {
       this.syncCards(snap);
-      if (source === 'preset' || source === 'reset') this.markPreset(source === 'reset' ? 'campus' : this.activePreset);
+      if (source === 'preset' || source === 'reset' || source === 'launch') this.markPreset(this.activePreset);
       this.renderDynamic(snap, source);
     });
     this.renderDynamic(store.snapshot, 'init');
@@ -193,7 +193,6 @@ export class Acts {
       ['M4 34C42 34 42 12 82 12S122 36 162 36S202 12 236 12', 'M4 20C42 20 42 38 82 38S122 14 162 14S202 38 236 38'],
     ];
     return `<section class="act act-0" data-act="0">
-      <div class="art-host" data-art="coast"></div>
       <div class="act-inner">
         <h1 class="act-title">如果人生可以并排航行</h1>
         <p class="act-lede">选一个与你相近的起点，或从空白开始。接下来的 36 个月，让真实账本替你推演。</p>
@@ -351,6 +350,9 @@ export class Acts {
   }
 
   private markPreset(id: string): void {
+    const preset = this.presets.find((p) => p.id === id);
+    const launch = this.actEls[0]!.querySelector('[data-launch]') as HTMLButtonElement;
+    launch.textContent = preset?.id === 'custom' ? '去填写我的两条航线 →' : `以「${preset?.shortName ?? id}」启航 →`;
     for (const [actIndex, selector] of [[0, '[data-launch-preset]'], [1, '[data-preset]']] as const) {
       this.actEls[actIndex]!.querySelectorAll<HTMLElement>(selector).forEach((b) => {
         const selected = (b.dataset.launchPreset ?? b.dataset.preset) === id;
@@ -389,7 +391,6 @@ export class Acts {
 
   private act2HTML(): string {
     return `<section class="act act-2" data-act="2">
-      <div class="art-host" data-art="islands"></div>
       <div class="act-inner act2-grid">
         <div class="act2-left">
           <p class="act-kicker">第 2 幕 · 第一年</p>
@@ -566,21 +567,21 @@ export class Acts {
         <div class="act3-left">
           <p class="act-kicker">第 3 幕 · 季风变数</p>
           <h2 class="act-title">升起的每一面旗，都会改写账本</h2>
-          <div class="target-switch" role="group" aria-label="压力测试对象">
+          <div class="target-switch" data-target-switch-group role="group" aria-label="压力测试对象">
             <span class="meta" style="align-self:center;padding-left:10px">测试对象</span>
             <button data-target-switch="A" type="button" class="is-on">航线 A</button>
             <button data-target-switch="B" type="button">航线 B</button>
             <button data-target-switch="both" type="button">双航线</button>
           </div>
-          <div class="mast-stage">
+          <div class="mast-stage" data-target="A">
             <div class="mast-rope" aria-hidden="true"></div>
             <div class="flag-rack">
-              ${FLAGS.map((f) => `<button class="signal-flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:${f.color}" title="${esc(SHOCKS.find((s) => s.id === f.id)?.hint ?? '')}"><strong>${f.label}</strong><span>${f.sub}</span></button>`).join('')}
+              ${FLAGS.map((f) => `<button class="signal-flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:var(--route-a)" title="${esc(SHOCKS.find((s) => s.id === f.id)?.hint ?? '')}"><strong>${f.label}</strong><span>${f.sub}</span></button>`).join('')}
             </div>
           </div>
           <div class="swan-row">
             <button class="primary swan-roll" data-swan-roll type="button">${ICON_DICE} 随机掷一枚黑天鹅</button>
-            <button data-clear type="button">↺ 恢复风平浪静</button>
+            <button data-clear type="button" hidden>↺ 恢复风平浪静</button>
           </div>
           <p class="swan-announce" data-swan-announce>尚未掷出黑天鹅。它可能是一次裁撤，也可能是一笔意外之财。</p>
         </div>
@@ -599,7 +600,14 @@ export class Acts {
     act.querySelectorAll<HTMLElement>('[data-target-switch]').forEach((b) => {
       b.addEventListener('click', () => {
         this.act3Target = b.dataset.targetSwitch as ShockTarget;
-        act.querySelectorAll<HTMLElement>('[data-target-switch]').forEach((x) => x.classList.toggle('is-on', x === b));
+        const stage = act.querySelector('[data-target]') as HTMLElement;
+        stage.dataset.target = this.act3Target;
+        const group = act.querySelector('[data-target-switch-group]') as HTMLElement;
+        group.style.setProperty('--target-color', this.act3Target === 'B' ? 'var(--route-b)' : this.act3Target === 'both' ? 'var(--od-ink)' : 'var(--route-a)');
+        act.querySelectorAll<HTMLElement>('[data-target-switch]').forEach((x) => {
+          x.classList.toggle('is-on', x === b);
+          x.setAttribute('aria-pressed', String(x === b));
+        });
         this.renderAct3(this.store.snapshot, 'target');
       });
     });
@@ -615,6 +623,12 @@ export class Acts {
       this.store.rollSwan(this.act3Target, 'swan');
     });
     act.querySelector('[data-clear]')?.addEventListener('click', () => this.store.clearShocks('clear'));
+    (act.querySelector('[data-tags]') as HTMLElement).addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-remove-shock], button[data-undo-swan]');
+      if (!btn) return;
+      if (btn.dataset.removeShock) this.store.toggleShock(btn.dataset.removeShock, btn.dataset.target as ShockTarget, 'clear-one');
+      else this.store.undoSwan('swan-undo');
+    });
   }
 
   private spawnBubble(kpiSel: string, delta: number): void {
@@ -638,11 +652,14 @@ export class Acts {
 
   private renderAct3(snap: VoyageSnapshot, source: string): void {
     const act = this.actEls[3]!;
+    const color = this.act3Target === 'B' ? 'var(--route-b)' : this.act3Target === 'both' ? 'var(--od-ink)' : 'var(--route-a)';
     act.querySelectorAll<HTMLElement>('[data-flag]').forEach((b) => {
       const on = this.store.isShockActive(b.dataset.flag!, this.act3Target);
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-pressed', String(on));
+      b.style.setProperty('--flag-color', color);
     });
+    (act.querySelector('[data-clear]') as HTMLButtonElement).hidden = snap.shocks.length === 0 && !snap.swan;
     const announce = act.querySelector('[data-swan-announce]') as HTMLElement;
     announce.innerHTML = snap.swan
       ? `${ICON_STORM}${esc(`${snap.swan.outcome.announce}（落点：${snap.swan.target === 'both' ? '两条航线' : `航线 ${snap.swan.target}`}）`)}`
@@ -673,7 +690,7 @@ export class Acts {
       <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">两年差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></div>
       <div class="kpi risk"><span class="kpi-label">第二年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>`;
 
-    if (this.prevY2 && ['flag', 'swan', 'swan-undo', 'clear'].includes(source)) {
+    if (this.prevY2 && ['flag', 'swan', 'swan-undo', 'clear', 'clear-one'].includes(source)) {
       const da = ya.savings - this.prevY2[0];
       const db = yb.savings - this.prevY2[1];
       if (Math.abs(da) >= 1) this.spawnBubble('[data-kpi-a24]', da);
@@ -686,8 +703,8 @@ export class Acts {
       : snap.shocks.map((s) => {
           const def = SHOCKS.find((x) => x.id === s.id);
           const t = s.target === 'both' ? 'A+B' : s.target;
-          return `<span class="tag risk">${esc(def?.label ?? s.id)} · ${t}</span>`;
-        }).join('') + (snap.swan ? `<span class="tag risk">${ICON_STORM} 黑天鹅 · ${snap.swan.target === 'both' ? 'A+B' : snap.swan.target}</span>` : '');
+          return `<span class="tag risk shock-tag">${esc(def?.label ?? s.id)} · ${t}<button type="button" data-remove-shock="${esc(s.id)}" data-target="${s.target}" aria-label="撤销${esc(def?.label ?? s.id)} · ${t}">×</button></span>`;
+        }).join('') + (snap.swan ? `<span class="tag risk shock-tag">${ICON_STORM} 黑天鹅 · ${snap.swan.target === 'both' ? 'A+B' : snap.swan.target}<button type="button" data-undo-swan aria-label="撤销黑天鹅">×</button></span>` : '');
 
     const items = [0, 1].flatMap((i) =>
       snap.results[i]!.eventTimeline
@@ -981,13 +998,13 @@ export class Acts {
 
   private act5HTML(): string {
     return `<section class="act act-5" data-act="5">
-      <div class="art-host" data-art="dest"></div>
       <div class="act-inner">
         <p class="act-kicker">第 5 幕 · 终局判决</p>
         <h2 class="act-title">航海日志的最后一页</h2>
         <div class="log-duo">
           <div class="log-page">
             <h3>航海判决书</h3>
+            <div class="wind-notice" data-wind-notice role="status" hidden></div>
             <p class="verdict-headline" data-headline></p>
             <div data-danger></div>
             <h3>机会成本 · 得与失</h3>
@@ -1003,7 +1020,7 @@ export class Acts {
             <div class="log-actions">
               <button class="primary" data-postcard type="button">${ICON_POSTCARD} 保存航海判决明信片（PNG）</button>
               <button data-restart type="button">← 回到起点修改</button>
-              <button data-open-drawer type="button">${ICON_SLIDERS} 详细参数与事件</button>
+              <button data-open-drawer type="button">${ICON_SLIDERS} 微调参数与事件</button>
             </div>
           </div>
         </div>
@@ -1016,8 +1033,46 @@ export class Acts {
     act.querySelector('[data-restart]')?.addEventListener('click', () => this.opts.onRestart());
     act.querySelector('[data-open-drawer]')?.addEventListener('click', () => this.opts.onOpenDrawer());
     const pc = act.querySelector('[data-postcard]') as HTMLButtonElement;
-    pc.addEventListener('click', () => {
-      void exportPostcard(this.store.snapshot);
+    pc.addEventListener('click', async () => {
+      if (pc.disabled) return;
+      const original = pc.innerHTML;
+      pc.disabled = true;
+      pc.classList.add('is-generating');
+      pc.textContent = '生成明信片中…';
+      const saved = await exportPostcard(this.store.snapshot);
+      if (saved) {
+        pc.classList.remove('is-generating');
+        pc.classList.add('is-saved');
+        pc.textContent = '✓ 已保存明信片';
+        window.setTimeout(() => {
+          pc.classList.remove('is-saved');
+          pc.innerHTML = original;
+          pc.disabled = false;
+        }, 2000);
+      } else {
+        pc.classList.remove('is-generating');
+        pc.innerHTML = original;
+        pc.disabled = false;
+      }
+    });
+    (act.querySelector('[data-wind-notice]') as HTMLElement).addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('[data-clear-wind]')) this.store.clearShocks('clear-wind');
+    });
+    (act.querySelector('[data-cu-sides]') as HTMLElement).addEventListener('click', (e) => {
+      const probe = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-probe]');
+      if (!probe) return;
+      const snap = this.store.snapshot;
+      if (probe.dataset.probe === 'income-a') {
+        const route = clone(snap.base[0]);
+        route.monthlyIncome += 2000;
+        this.store.setBase(0, route, 'probe');
+      } else if (probe.dataset.probe === 'expense-b') {
+        const route = clone(snap.base[1]);
+        route.monthlyExpense = Math.max(0, route.monthlyExpense - 1000);
+        this.store.setBase(1, route, 'probe');
+      } else if (probe.dataset.probe === 'gap-a') {
+        this.store.toggleShock('gap3', 'A', 'probe');
+      }
     });
   }
 
@@ -1032,10 +1087,14 @@ export class Acts {
     const value = ok && s.required !== null
       ? `${formatIntCNY(s.required)}<small class="good-text">${kind === 'income' ? '+' : '−'}${formatIntCNY(Math.abs(delta))}</small>`
       : s.status === 'below_floor' ? `${formatIntCNY(s.required ?? 0)}<small class="risk-text">低于生存底线</small>` : '<span class="risk-text">不可达</span>';
+    const required = s.required;
+    const criticalLegend = required !== null ? `<span><i class="legend-critical"></i>临界 ${formatIntCNY(required)}</span>` : '';
+    const currentLegend = `<span><i class="legend-current"></i>当前 ${formatIntCNY(s.current)}</span>`;
+    const legends = required !== null && required < s.current ? criticalLegend + currentLegend : currentLegend + criticalLegend;
     return `<div class="cu-side ${sideCls}">
       <span class="cu-label">${label}</span>
       <div class="cu-value num">${value}</div>
-      ${s.required !== null ? `<div class="cu-legend"><span><i class="legend-current"></i>当前 ${formatIntCNY(s.current)}</span><span><i class="legend-critical"></i>临界 ${formatIntCNY(s.required)}</span></div>
+      ${s.required !== null ? `<div class="cu-legend">${legends}</div>
       <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark" style="left:${markPct!.toFixed(1)}%"></i></div>
       <div class="cu-scale"><span>¥0</span><span>${formatIntCNY(scaleMax)}</span></div>` : ''}
       <p class="cu-msg">${esc(s.message)}</p>
@@ -1050,10 +1109,23 @@ export class Acts {
     return `<div class="cu-side is-reverse ${sideCls}">
       <span class="cu-label">反向守擂 · 领先方降薪警戒线</span>
       <div class="cu-value num">${formatIntCNY(r.guard)}<small class="risk-text">降至此线以下将被反超</small></div>
-      <div class="cu-legend"><span><i class="legend-current"></i>当前 ${formatIntCNY(r.current)}</span><span><i class="legend-critical"></i>临界 ${formatIntCNY(r.guard)}</span></div>
+      <div class="cu-legend"><span><i class="legend-critical"></i>临界 ${formatIntCNY(r.guard)}</span><span><i class="legend-current"></i>当前 ${formatIntCNY(r.current)}</span></div>
       <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark is-risk" style="left:${markPct.toFixed(1)}%"></i></div>
       <div class="cu-scale"><span>¥0</span><span>${formatIntCNY(scaleMax)}</span></div>
       <p class="cu-msg">${esc(r.message)}</p>
+    </div>`;
+  }
+
+  private tieBreakHTML(snap: VoyageSnapshot): string {
+    const gapActive = this.store.isShockActive('gap3', 'A');
+    return `<div class="tie-break">
+      <h4>旗鼓相当 · 打破僵局</h4>
+      <p class="tie-break-copy">三年后几乎站在同一条线上。点一项小变量，让真实账本继续回答。</p>
+      <div class="probe-list">
+        <button class="probe-button side-a" data-probe="income-a" type="button"><strong>如果航线 A 月薪多 ¥2,000</strong><span>→</span></button>
+        <button class="probe-button side-b" data-probe="expense-b" type="button"><strong>如果航线 B 每月省下 ¥1,000</strong><span>→</span></button>
+        <button class="probe-button probe-risk" data-probe="gap-a" type="button" aria-pressed="${gapActive}"><strong>给航线 A 一次 3 个月空窗</strong><span>${gapActive ? '撤销 ×' : '→'}</span></button>
+      </div>
     </div>`;
   }
 
@@ -1067,6 +1139,12 @@ export class Acts {
     const stampText = act.querySelector('[data-stamp-text]') as HTMLElement;
     const stampName = act.querySelector('[data-stamp-name]') as HTMLElement;
     const pc = act.querySelector('[data-postcard]') as HTMLButtonElement;
+    const notice = act.querySelector('[data-wind-notice]') as HTMLElement;
+    const windSummary = activeShockSummary(snap.shocks, snap.swan);
+    notice.hidden = !windSummary;
+    notice.innerHTML = windSummary
+      ? `<span>已计入风向测试：${esc(windSummary)}</span><button type="button" data-clear-wind aria-label="恢复基准对比">× 恢复基准对比</button>`
+      : '';
     if (!snap.comparison) {
       headline.textContent = snap.error ?? '输入待完善…';
       danger.innerHTML = '';
@@ -1096,7 +1174,9 @@ export class Acts {
       cuSides.innerHTML = '';
       return;
     }
-    cuGap.textContent = `落后方视角 · 三年末差额 ${formatIntCNY(Math.abs(catchUp.gap))} · 二分法实时反推`;
+    cuGap.textContent = catchUp.status === 'even'
+      ? `两条航线三年末差额 ${formatIntCNY(Math.abs(catchUp.gap))}`
+      : `落后方视角 · 三年末差额 ${formatIntCNY(Math.abs(catchUp.gap))} · 二分法实时反推`;
     const loserCls = snap.comparison.differences.finalSavings > 0 ? 'side-b' : 'side-a';
     const winnerCls = loserCls === 'side-b' ? 'side-a' : 'side-b';
     const secondLever = catchUp.reverse
@@ -1104,7 +1184,7 @@ export class Acts {
         + '<p class="cu-switch-note">注：单纯压缩落后方月支出无法追平，已自动切换为领先方降薪警戒线。</p>'
       : this.cuSideHTML('支出杠杆 · 每月支出需压到', catchUp.expense, 'expense', loserCls);
     cuSides.innerHTML = catchUp.status === 'even'
-      ? `<p class="cu-msg good-text">${esc(catchUp.income.message)}</p>`
+      ? `<p class="cu-msg good-text">${esc(catchUp.income.message)}</p>${this.tieBreakHTML(snap)}`
       : this.cuSideHTML('月薪杠杆 · 起始月薪需提到', catchUp.income, 'income', loserCls)
         + secondLever;
   }
@@ -1128,6 +1208,7 @@ export class Acts {
     this.renderAct3(snap, source);
     this.renderAct4(snap);
     this.renderAct5(snap);
+    this.renderArt();
     this.syncScene(snap);
   }
 
@@ -1205,67 +1286,13 @@ export class Acts {
     this.syncScene(this.store.snapshot);
   }
 
-  /** 美术插画按真实视口锚定水线；灯塔高度受上方内容留白约束（resize 后由 main 调用） */
+  /** 仅重建视口相关的图表与桅杆，海岸与海面由独立视差层持有。 */
   renderArt(): void {
-    const W = window.innerWidth;
-    const H = window.innerHeight;
-    if (W <= 900) {
-      this.mid.querySelectorAll<HTMLElement>('.art-host').forEach((h) => {
-        h.innerHTML = '';
-      });
-      return;
-    }
-    const horizon = H * SEA_RATIO;
-    const place = (key: keyof typeof ART_WATER, w: number, h: number, el: HTMLElement, align: 'left' | 'right') => {
-      el.style.top = `${horizon - (h - ART_WATER[key])}px`;
-      el.style.width = `${w}px`;
-      el.style.height = `${h}px`;
-      if (align === 'left') {
-        el.style.left = '0';
-        el.style.right = '';
-      } else {
-        el.style.right = '0';
-        el.style.left = '';
-      }
-    };
-
-    const prologueHorizon = H * PROLOGUE_SEA_RATIO;
-    const coastW = Math.min(W * 0.3, 440);
-    const coastH = H * 0.32;
-    const coastTower = Math.max(64, Math.min(coastH * 0.62, prologueHorizon - 130));
-    const coast = this.mid.querySelector('[data-art="coast"]') as HTMLElement;
-    coast.style.top = `${prologueHorizon - (coastH - ART_WATER.coast)}px`;
-    coast.style.left = `${W * 0.06 - coastW * 0.26}px`;
-    coast.style.right = '';
-    coast.style.width = `${coastW}px`;
-    coast.style.height = `${coastH}px`;
-    coast.innerHTML = coastSVG(coastW, coastH, coastTower);
-
-    const islands = this.mid.querySelector('[data-art="islands"]') as HTMLElement;
-    place('islands', W, H * 0.2, islands, 'left');
-    islands.innerHTML = islandsSVG(W, H * 0.2);
-
+    if (window.innerWidth <= 900) return;
     const rope = this.actEls[3]!.querySelector('.mast-rope') as HTMLElement;
     const mw = rope.clientWidth;
     const mh = rope.clientHeight;
-    if (mw > 0 && mh > 0) {
-      rope.querySelector('svg.mast-bg')?.remove();
-      rope.innerHTML = mastSVG(mw, mh);
-    }
-
-    const act5Right = this.actEls[5]!.querySelector('.act5-right') as HTMLElement;
-    const rightBottom = act5Right.getBoundingClientRect().bottom;
-    const dw = Math.min(W * 0.34, 500);
-    const dh = H * 0.187;
-    const destTower = Math.max(52, Math.min(dh * 0.72, horizon - rightBottom - 28));
-    const dest = this.mid.querySelector('[data-art="dest"]') as HTMLElement;
-    dest.style.top = `${horizon - (dh - ART_WATER.dest)}px`;
-    dest.style.left = `${W * 0.86 - dw * 0.68}px`;
-    dest.style.right = '';
-    dest.style.width = `${dw}px`;
-    dest.style.height = `${dh}px`;
-    dest.innerHTML = destSVG(dw, dh, destTower);
-
+    if (mw > 0 && mh > 0) rope.innerHTML = mastSVG(mw, mh);
     this.renderChart2(this.store.snapshot);
     this.renderChart4();
   }

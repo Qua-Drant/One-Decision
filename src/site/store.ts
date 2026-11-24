@@ -48,6 +48,10 @@ export class VoyageStore {
     return this._snap;
   }
 
+  get isDirty(): boolean {
+    return this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
+  }
+
   subscribe(fn: Listener): () => void {
     this._listeners.push(fn);
     return () => {
@@ -97,6 +101,7 @@ export class VoyageStore {
   }
 
   applyPreset(routes: [RouteInput, RouteInput], source: string): void {
+    this._initial = clone(routes);
     this._base = clone(routes);
     this._shocks = [];
     this._swan = null;

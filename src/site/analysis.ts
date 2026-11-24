@@ -241,7 +241,7 @@ function finalOf(route: RouteInput): number {
 export function linkedIncomeRoute(route: RouteInput, value: number): RouteInput {
   const base = route.monthlyIncome;
   const delta = value - base;
-  const scale = (n: number) => Math.min(MAX_MONTHLY, round2(base > 0 ? n * (value / base) : n + delta));
+  const scale = (n: number) => Math.min(MAX_MONTHLY, Math.round((base > 0 ? n * (value / base) : n + delta) / 100) * 100);
   const lifeEvents = clone(route.lifeEvents ?? []);
   for (const e of lifeEvents) {
     const imp = e.financialImpact;
@@ -475,8 +475,19 @@ export function fullDiagnosis(cmp: ComparisonResult, effective: [RouteInput, Rou
 
 export { compareRoutes };
 
+export function activeShockSummary(
+  shocks: ActiveShock[],
+  swan: { target: ShockTarget; outcome: SwanOutcome } | null,
+): string {
+  const target = (t: ShockTarget) => t === 'both' ? 'A+B' : t;
+  return [
+    ...shocks.map((s) => `${SHOCKS.find((x) => x.id === s.id)?.label ?? s.id} · ${target(s.target)}`),
+    ...(swan ? [`黑天鹅 · ${target(swan.target)}`] : []),
+  ].join('、');
+}
+
 if (typeof globalThis !== 'undefined') {
   (globalThis as unknown as Record<string, unknown>).OneDecisionAnalysis = {
-    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, formatIntCNY, SURVIVAL_FLOOR, compareRoutes,
+    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, formatIntCNY, SURVIVAL_FLOOR, compareRoutes, activeShockSummary,
   };
 }

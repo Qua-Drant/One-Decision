@@ -1,5 +1,5 @@
 import {
-  bgLayer, seaLayer, fgLayer, boatSVG, miniBoatSVG, seaEcologyHTML,
+  bgLayer, terrainLayer, seaLayer, fgLayer, boatSVG, miniBoatSVG, seaEcologyHTML,
   SEA_RATIO, PROLOGUE_SEA_RATIO, type SeaEcologyData,
 } from './art';
 
@@ -37,9 +37,9 @@ const SKY_NIGHT: Array<[number[], number[]]> = [
 const STORM_DAY: [number[], number[]] = [[164, 174, 180], [206, 210, 205]];
 const STORM_NIGHT: [number[], number[]] = [[9, 15, 25], [11, 17, 27]];
 
-const WAKE_SVG = `<svg class="wake" width="72" height="12" viewBox="0 0 72 12" aria-hidden="true">
-  <path d="M2 5 Q 18 1.5 34 5 T 70 5" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
-  <path d="M8 9 Q 24 6 40 9 T 66 9" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity="0.6" stroke-linecap="round"/>
+const WAKE_SVG = `<svg class="wake" width="96" height="14" viewBox="0 0 96 14" aria-hidden="true">
+  <path d="M2 5 Q 24 1.5 46 5 T 94 5" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
+  <path d="M10 10 Q 32 6.5 54 10 T 90 10" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity="0.6" stroke-linecap="round"/>
 </svg>`;
 
 function easeInOutCubic(t: number): number {
@@ -63,6 +63,7 @@ export class Voyage {
   private container: HTMLElement;
   private stage: HTMLElement;
   private bg: HTMLElement;
+  private terrain: HTMLElement;
   private mid: HTMLElement;
   private fg: HTMLElement;
   private seaHost: HTMLElement;
@@ -73,6 +74,7 @@ export class Voyage {
   private boatNote: HTMLElement;
   private seaFx: HTMLElement;
   private seaLife: HTMLElement;
+  private reflection: SVGGElement | null = null;
   private scaleBoat: HTMLElement;
   private scaleStops: HTMLElement[] = [];
   private opts: VoyageOpts;
@@ -90,6 +92,7 @@ export class Voyage {
   private lastSky = '';
   private storm = false;
   private stormK = 0;
+  private activeSkyP = -1;
   private W = 0;
   private H = 0;
   private range = 1;
@@ -113,6 +116,7 @@ export class Voyage {
     this.opts = opts;
     this.stage = container.querySelector('.stage') as HTMLElement;
     this.bg = container.querySelector('.layer-bg') as HTMLElement;
+    this.terrain = container.querySelector('.layer-terrain') as HTMLElement;
     this.mid = container.querySelector('.layer-mid') as HTMLElement;
     this.fg = container.querySelector('.layer-fg') as HTMLElement;
     this.seaHost = container.querySelector('.sea-host') as HTMLElement;
@@ -120,7 +124,7 @@ export class Voyage {
 
     const boats = document.createElement('div');
     boats.className = 'boats';
-    boats.innerHTML = `<div class="boat boat-a" role="button" tabindex="0" aria-label="探查航线 A 小船">${boatSVG('magenta', 76)}${WAKE_SVG}</div><div class="boat boat-b" role="button" tabindex="0" aria-label="探查航线 B 小船">${boatSVG('ink', 68)}${WAKE_SVG}</div>`;
+    boats.innerHTML = `<div class="boat boat-a" role="button" tabindex="0" aria-label="探查航线 A 小船">${boatSVG('magenta', 95)}${WAKE_SVG}</div><div class="boat boat-b" role="button" tabindex="0" aria-label="探查航线 B 小船">${boatSVG('ink', 85)}${WAKE_SVG}</div>`;
     this.stage.appendChild(boats);
     this.boatA = boats.querySelector('.boat-a') as HTMLElement;
     this.boatB = boats.querySelector('.boat-b') as HTMLElement;
@@ -200,6 +204,7 @@ export class Voyage {
   setTheme(night: boolean): void {
     this.night = night;
     this.lastSky = '';
+    this.activeSkyP = -1;
   }
 
   /** 赤字风暴：天空转沉 + 海面浪速加快 */
@@ -208,6 +213,7 @@ export class Voyage {
     this.storm = on;
     this.stage.classList.toggle('is-storm', on);
     this.lastSky = '';
+    this.activeSkyP = -1;
   }
 
   /** 小船探查数据：航线名、当前幕存款与完整 36 月连续序列。 */
@@ -277,7 +283,7 @@ export class Voyage {
     const boat = this.noteSide === 0 ? this.boatA : this.boatB;
     const m = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(boat.style.transform);
     if (!m) return;
-    const bx = Number(m[1]) + (this.noteSide === 0 ? 38 : 34);
+    const bx = Number(m[1]) + (this.noteSide === 0 ? 47 : 42);
     const by = Number(m[2]) - 4;
     this.boatNote.style.left = `${Math.min(this.W - 130, Math.max(130, bx))}px`;
     this.boatNote.style.top = `${by}px`;
@@ -335,17 +341,21 @@ export class Voyage {
 
     if (this.mobile) {
       this.bg.style.width = '100%';
+      this.terrain.style.width = '100%';
       this.mid.style.width = '100%';
       this.fg.style.width = '100%';
       this.bg.innerHTML = '';
+      this.terrain.innerHTML = '';
       this.fg.innerHTML = '';
       this.seaHost.innerHTML = seaLayer(this.W, this.H);
+      this.reflection = null;
       this.seaLife.innerHTML = '';
       this.acts.forEach((a) => {
         a.style.left = '';
         a.style.width = '';
       });
       this.bg.style.transform = '';
+      this.terrain.style.transform = '';
       this.mid.style.transform = '';
       this.seaLife.style.transform = '';
       this.fg.style.transform = '';
@@ -353,15 +363,19 @@ export class Voyage {
     }
 
     this.bg.style.width = `${this.W * 2.2}px`;
+    this.terrain.style.width = `${this.W * ACT_COUNT}px`;
     this.mid.style.width = `${this.W * ACT_COUNT}px`;
     this.seaLife.style.width = `${this.W * ACT_COUNT}px`;
     this.seaLife.style.height = `${this.H}px`;
     this.fg.style.width = `${this.W * (ACT_COUNT + 1)}px`;
     this.bg.style.height = `${this.H}px`;
+    this.terrain.style.height = `${this.H}px`;
     this.mid.style.height = `${this.H}px`;
     this.fg.style.height = `${this.H}px`;
     this.bg.innerHTML = bgLayer(this.W * 2.2, this.H);
+    this.terrain.innerHTML = terrainLayer(this.W * ACT_COUNT, this.H);
     this.seaHost.innerHTML = seaLayer(this.W * ACT_COUNT, this.H);
+    this.reflection = this.seaHost.querySelector<SVGGElement>('.od-reflection');
     this.fg.innerHTML = fgLayer(this.W * (ACT_COUNT + 1), this.H);
     this.renderSeaLife();
     this.acts.forEach((a, i) => {
@@ -410,6 +424,8 @@ export class Voyage {
   }
 
   private paintSky(p: number, dt: number): void {
+    if (Math.abs(p - this.activeSkyP) < 0.0005 && !this.storm) return;
+    this.activeSkyP = p;
     const kf = this.night ? SKY_NIGHT : SKY_DAY;
     const f = Math.min(kf.length - 1 - 0.001, Math.max(0, p * (ACT_COUNT - 1)));
     const i = Math.floor(f);
@@ -424,7 +440,7 @@ export class Voyage {
       bottom = lerpColor(bottom, sk[1], this.stormK * 0.55);
     }
     const key = `${rgb(top)}|${rgb(bottom)}`;
-    if (key === this.lastSky) return;
+    if (key === this.lastSky && this.stormK < 0.004) return;
     this.lastSky = key;
     this.stage.style.setProperty('--od-sky-top', rgb(top));
     this.stage.style.setProperty('--od-sky-bottom', rgb(bottom));
@@ -460,12 +476,18 @@ export class Voyage {
 
     const p = this.cur;
     const travel = (ACT_COUNT - 1) * this.W;
-    this.bg.style.transform = `translate3d(${-p * travel * 0.3}px,0,0)`;
+    const backdropCoverage = 1 + travel * 0.25 / this.W;
+    this.bg.style.width = `${this.W * backdropCoverage}px`;
+    this.bg.style.transform = `translate3d(${-p * travel * 0.25}px,0,0)`;
+    const terrainCoverage = ACT_COUNT + travel * 0.6 / this.W;
+    this.terrain.style.width = `${this.W * terrainCoverage}px`;
+    this.terrain.style.transform = `translate3d(${-p * travel * 0.6}px,0,0)`;
     this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
     this.seaLife.style.transform = `translate3d(${-p * travel}px,0,0)`;
-    this.fg.style.transform = `translate3d(${-p * travel * 1.25}px,0,0)`;
+    this.fg.style.transform = `translate3d(${-p * travel * 1.35}px,0,0)`;
 
     this.paintSky(p, dt);
+    this.placeSky(p);
     this.setChapter(Math.round(p * (ACT_COUNT - 1)));
     this.opts.onProgress(p);
     this.scaleBoat.style.left = `${(p * 100).toFixed(2)}%`;
@@ -473,6 +495,19 @@ export class Voyage {
     this.placeBoats(p, t, dt);
     this.positionBoatNote();
   };
+
+  private placeSky(p: number): void {
+    const travel = (ACT_COUNT - 1) * this.W;
+    const screenX = this.W * (0.16 + p * 0.68);
+    const skyX = screenX + p * travel * 0.25;
+    const skyY = this.H * (0.15 + 0.12 * Math.pow(2 * p - 1, 2));
+    this.bg.style.setProperty('--celestial-x', `${skyX.toFixed(1)}px`);
+    this.bg.style.setProperty('--celestial-y', `${skyY.toFixed(1)}px`);
+    if (this.reflection) {
+      this.reflection.style.transform = `translateX(${(screenX + p * travel).toFixed(1)}px)`;
+    }
+    this.stage.classList.toggle('is-windy', p >= 0.48 && p <= 0.72);
+  }
 
   private placeSea(p: number): void {
     const opening = Math.min(1, Math.max(0, p / 0.2));
@@ -506,8 +541,8 @@ export class Voyage {
     const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8));
     const bobA = Math.sin(t / 620) * 2.4;
     const bobB = Math.sin(t / 700 + 1.4) * 2.4;
-    const yA = seaY - 30 - diverge * 8 + bobA;
-    const yB = seaY + 2 + diverge * 8 + bobB;
+    const yA = seaY - 38 - diverge * 8 + bobA;
+    const yB = seaY + 4 + diverge * 8 + bobB;
 
     let [savA, savB] = this.savingsAtProgress(p);
     if (this.race) {
@@ -533,7 +568,7 @@ export class Voyage {
     for (const [boat, wake, y, bx, heelScale, leadWake] of rows) {
       boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale).toFixed(2)}deg)`;
       wake.style.opacity = Math.min(0.5, Math.abs(velocity) * 26 + leadWake).toFixed(3);
-      wake.style.left = dir > 0 ? '-74px' : '80px';
+      wake.style.left = dir > 0 ? '-98px' : '90px';
       wake.style.transform = `scaleX(${dir * (0.4 + speed * 0.8)})`;
     }
   }
