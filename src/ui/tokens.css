@@ -1,27 +1,171 @@
 /*
- * 临时设计令牌：值取自 Tideline（src/styles/prototype.css、container.css）。
- * 成员 A 的 DESIGN.md 发布后，仅需替换本文件的值，组件无需改动。
- * 组件内部全部通过 var(--od-*) 引用，并带同值回退。
+ * One Decision · 手绘航海设计令牌
+ * 原创「手绘航海速写本风格」：「另一条航线」纸本 / 夜航双主题。
+ *       规范见根目录 DESIGN.md。
+ *
+ * 换肤契约：组件一律 var(--od-*, 同值回退) 引用下列变量。
+ *   - 现有 --od-* 变量名与语义保持不变，仅允许调整值；
+ *   - 新增视觉需求以追加变量表达，不删除、不重命名既有变量。
+ * 纸本 = 默认（:root）；夜航 = [data-theme='night']。
  */
+
 :root {
-  --od-paper: #F4F5F2;
-  --od-ink: #1C2A35;
-  --od-secondary: #5B6871;
-  --od-muted: #7A8489;
-  --od-line: #D9DEE0;
-  --od-tick: #B6C0C5;
-  --od-now: #C8206A;
+  color-scheme: light;
+
+  /* —— 既有核心令牌（语义不变；纸本：暖白纸 + 石墨墨）—— */
+  --od-paper: #F2F1EC;
+  --od-ink: #2B3036;
+  --od-secondary: #6B7278;
+  --od-muted: #8B9197;
+  --od-line: rgba(43, 48, 54, .10);
+  --od-tick: rgba(43, 48, 54, .28);
+  --od-now: #C43E6B;
   --od-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --od-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', serif;
   --od-mono: 'IBM Plex Mono', monospace;
+
+  /* —— 语义状态色（暗礁 = 暖赭，克制；警告 = 赭黄）—— */
+  --od-danger: #A85842;
+  --od-warn: #8A5A1E;
+  --od-reef: #A85842;
+
+  /* —— 海面水洗与灯塔光束（海图 / 插画用）—— */
+  --od-sky-wash: rgba(176, 198, 206, .24);
+  --od-sea: #B0C6CE;
+  --od-sea-mid: #C4D4D6;
+  --od-sea-fade: #E4E7E2;
+  --od-beam: #FFF4C9;
+  --od-beam-night: rgba(235, 205, 140, .25);
+  --od-star: transparent;
+  --od-sand: #D8B77D;
+
+  /* —— 交互底色（hover / selected 的墨水淡洗）—— */
+  --od-wash: color-mix(in srgb, var(--od-ink) 6%, transparent);
+  --od-wash-strong: color-mix(in srgb, var(--od-ink) 10%, transparent);
+
+  /* —— 纸张材质：三层 feTurbulence 噪纹 + 四周晕影（克制，非羊皮纸拟物）—— */
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .16 0 0 0 0 .21 1.5 0 0 0 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --od-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.018' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .31 0 0 0 0 .24 -9 0 0 0 .22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --od-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .38 0 0 0 0 .3 .9 0 0 0 -.38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse 78% 70% at 50% 46%, transparent 58%, rgba(70, 58, 40, .05) 100%);
+  --od-grain-op: .035;
+
+  /* —— 浮层（纸面浮起，轻阴影 + 内描边，非玻璃拟态）—— */
+  --od-overlay-bg: #F7F6F1;
+  --od-overlay-shadow: 0 4px 16px rgba(43, 48, 54, .08), inset 0 0 0 1px rgba(43, 48, 54, .04);
+
+  /* —— 线条与墨笔 —— */
+  --od-hairline: 1px;
+  --od-stroke-ink: 1.4px;
+  --od-dash-array: 4 4;
+  --od-radius: 0px;
+  --od-radius-round: 50%;
+
+  /* —— 焦点环（键盘可见）—— */
+  --od-focus-width: 1.5px;
+  --od-focus-offset: 5px;
+
+  /* —— 字号 / 行高 —— */
+  --od-text-xs: 11px;
+  --od-text-sm: 12px;
+  --od-text-body: 14px;
+  --od-lh-body: 1.65;
+  --od-text-md: 16px;
+  --od-text-lg: 20px;
+  --od-text-xl: 24px;
+  --od-text-quote: 17px;
+  --od-lh-quote: 1.95;
+  --od-text-display: 30px;
+
+  /* —— 间距刻度 —— */
+  --od-space-1: 4px;
+  --od-space-2: 8px;
+  --od-space-3: 12px;
+  --od-space-4: 16px;
+  --od-space-5: 20px;
+  --od-space-6: 24px;
+  --od-space-7: 32px;
+  --od-space-8: 48px;
+  --od-space-9: 64px;
+
+  /* —— 动效（短促、纸面轻移；reduced-motion 时关闭）—— */
+  --od-dur-fast: 140ms;
+  --od-dur: 220ms;
+  --od-dur-slow: 420ms;
+  --od-ease: cubic-bezier(.2, .65, .25, 1);
+  --od-ease-out: ease-out;
 }
 
 [data-theme='night'] {
-  --od-paper: #122029;
-  --od-ink: #E4DFD1;
-  --od-secondary: #A3AEB4;
-  --od-muted: #7F8C94;
-  --od-line: #26363F;
-  --od-tick: #43545F;
-  --od-now: #EC5C97;
+  color-scheme: dark;
+
+  /* —— 既有核心令牌（夜航：深靛海 + 暖白墨 + 品红信标）—— */
+  --od-paper: #151E28;
+  --od-ink: #E5E1D8;
+  --od-secondary: #8F9BA6;
+  --od-muted: #66727E;
+  --od-line: rgba(229, 225, 216, .12);
+  --od-tick: rgba(229, 225, 216, .30);
+  --od-now: #E05A84;
+
+  /* —— 语义状态色（夜航）—— */
+  --od-danger: #D08A72;
+  --od-warn: #D9A866;
+  --od-reef: #D08A72;
+
+  /* —— 海面与光束（夜航：深海水色、暖光收敛、星点与灯塔光束）—— */
+  --od-sky-wash: rgba(35, 64, 76, .35);
+  --od-sea: #23404C;
+  --od-sea-mid: #1A2F38;
+  --od-sea-fade: #16262E;
+  --od-beam: #E8D9A8;
+  --od-beam-night: rgba(235, 205, 140, .25);
+  --od-star: #E5E1D8;
+  --od-sand: #8A6A3C;
+
+  /* —— 纸张材质（夜航：暖白噪点 + 更深晕影）—— */
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .86 0 0 0 0 .84 0 0 0 0 .76 1.5 0 0 0 -.68'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --od-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.018' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .72 0 0 0 0 .76 0 0 0 0 .78 -9 0 0 0 .18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --od-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .02 0 0 0 0 .05 0 0 0 0 .08 1.1 0 0 0 -.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse 80% 72% at 50% 44%, transparent 52%, rgba(3, 9, 13, .40) 100%);
+
+  /* —— 浮层（夜航：半透明深海面 + 暖白内描边）—— */
+  --od-overlay-bg: rgba(21, 30, 40, .92);
+  --od-overlay-shadow: 0 5px 20px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(229, 225, 216, .06);
+}
+
+/*
+ * 可选纸面容器：为页面提供「纸张材质」叠加层。
+ *  opt-in：仅作用于加了 .od-paper-surface 的容器，不影响组件内部。
+ *  isolation 建立独立堆叠上下文，噪纹只覆盖本容器。
+ */
+.od-paper-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--od-paper);
+  color: var(--od-ink);
+}
+.od-paper-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background:
+    var(--od-vignette),
+    var(--od-mottle) 0 0 / 900px 900px,
+    var(--od-fiber) 0 0 / 520px 520px,
+    var(--od-grain) 0 0 / 220px 220px;
+  opacity: var(--od-grain-op);
+}
+@media print {
+  .od-paper-surface::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --od-dur-fast: 0ms;
+    --od-dur: 0ms;
+    --od-dur-slow: 0ms;
+  }
 }

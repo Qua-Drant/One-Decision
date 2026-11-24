@@ -32,6 +32,12 @@ const SIM_CSS = `
 @media (max-width:900px){.results{grid-template-columns:1fr}}
 od-comparison{display:block;margin-top:16px}
 .note{margin-top:12px;color:var(--od-muted,#7A8489);font-size:12px}
+.sim-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--od-line,#D9DEE0);position:sticky;top:0;background:var(--od-paper,#F4F5F2);z-index:2}
+.sim-tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 13px;font-size:13px;color:var(--od-secondary,#5B6871);background:transparent}
+.sim-tabs button:hover{color:var(--od-ink,#1C2A35)}
+.sim-tabs button[aria-selected="true"]{color:var(--od-now,#C8206A);border-bottom-color:var(--od-now,#C8206A)}
+.sim-panel{padding-top:14px}
+.results-stack{display:grid;grid-template-columns:1fr;gap:16px}
 `;
 
 /**
@@ -76,7 +82,27 @@ export class OdSimulator extends HtmlElementBase {
     style.textContent = BASE_CSS + SIM_CSS;
     root.appendChild(style);
     const wrap = document.createElement('div');
-    wrap.innerHTML = `
+    const tabsMode = this.getAttribute('layout') === 'tabs';
+    wrap.innerHTML = tabsMode
+      ? `
+      <nav class="sim-tabs" role="tablist" aria-label="调参舱视图">
+        <button type="button" role="tab" data-tab="0" aria-selected="true">航线 A 参数</button>
+        <button type="button" role="tab" data-tab="1" aria-selected="false">航线 B 参数</button>
+        <button type="button" role="tab" data-tab="2" aria-selected="false">What If 分支</button>
+        <button type="button" role="tab" data-tab="3" aria-selected="false">完整月度明细</button>
+      </nav>
+      <div class="sim-panel" data-panel="0"><od-route-form data-side="0"></od-route-form></div>
+      <div class="sim-panel" data-panel="1" hidden><od-route-form data-side="1"></od-route-form></div>
+      <div class="sim-panel" data-panel="2" hidden><od-whatif></od-whatif></div>
+      <div class="sim-panel" data-panel="3" hidden>
+        <div class="results-stack">
+          <od-route-result data-side="0" monthly-open></od-route-result>
+          <od-route-result data-side="1" monthly-open></od-route-result>
+        </div>
+        <od-comparison></od-comparison>
+      </div>
+      <p class="note">修改任意参数后自动重新模拟（36 个月 · 人民币税后口径）。演示默认值为虚构情景。</p>`
+      : `
       <div class="routes">
         <od-route-form data-side="0"></od-route-form>
         <od-route-form data-side="1"></od-route-form>
@@ -89,6 +115,20 @@ export class OdSimulator extends HtmlElementBase {
       <od-whatif></od-whatif>
       <p class="note">修改任意参数后自动重新模拟（36 个月 · 人民币税后口径）。演示默认值为虚构情景。</p>`;
     root.appendChild(wrap);
+
+    if (tabsMode) {
+      const tabBtns = wrap.querySelectorAll<HTMLButtonElement>('[data-tab]');
+      const panels = wrap.querySelectorAll<HTMLElement>('[data-panel]');
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = btn.dataset.tab;
+          tabBtns.forEach((b) => b.setAttribute('aria-selected', String(b === btn)));
+          panels.forEach((p) => {
+            p.hidden = p.dataset.panel !== idx;
+          });
+        });
+      });
+    }
 
     const forms = wrap.querySelectorAll('od-route-form');
     const results = wrap.querySelectorAll('od-route-result');

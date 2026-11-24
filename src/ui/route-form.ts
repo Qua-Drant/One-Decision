@@ -44,15 +44,20 @@ export const FALLBACK_DEFAULT_ROUTE: RouteInput = {
 
 const FORM_CSS = `
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px;margin-top:8px}
+.field{min-width:0}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .lists{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.lists section{min-width:0}
+.lists h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.lists{grid-template-columns:1fr}}
+@container (max-width:560px){.grid{grid-template-columns:1fr 1fr}.lists{grid-template-columns:1fr}}
+@container (max-width:360px){.grid{grid-template-columns:1fr}}
 .row{display:flex;gap:6px;align-items:center;margin-top:6px}
 .row input{flex:1;min-width:0}
-.row input.small{flex:0 0 64px}
+.row input.small{flex:0 0 56px}
 .row button{flex:none;padding:2px 8px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .empty{color:var(--od-muted,#7A8489);font-size:12px;margin-top:6px}
 .events{margin-top:14px}
 `;

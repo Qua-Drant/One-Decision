@@ -6,33 +6,176 @@
 <title>One Decision · 人生事件模拟试用版（单文件离线版）</title>
 <style>
 /*
- * 临时设计令牌：值取自 Tideline（src/styles/prototype.css、container.css）。
- * 成员 A 的 DESIGN.md 发布后，仅需替换本文件的值，组件无需改动。
- * 组件内部全部通过 var(--od-*) 引用，并带同值回退。
+ * One Decision · 手绘航海设计令牌
+ * 原创「手绘航海速写本风格」：「另一条航线」纸本 / 夜航双主题。
+ *       规范见根目录 DESIGN.md。
+ *
+ * 换肤契约：组件一律 var(--od-*, 同值回退) 引用下列变量。
+ *   - 现有 --od-* 变量名与语义保持不变，仅允许调整值；
+ *   - 新增视觉需求以追加变量表达，不删除、不重命名既有变量。
+ * 纸本 = 默认（:root）；夜航 = [data-theme='night']。
  */
+
 :root {
-  --od-paper: #F4F5F2;
-  --od-ink: #1C2A35;
-  --od-secondary: #5B6871;
-  --od-muted: #7A8489;
-  --od-line: #D9DEE0;
-  --od-tick: #B6C0C5;
-  --od-now: #C8206A;
+  color-scheme: light;
+
+  /* —— 既有核心令牌（语义不变；纸本：暖白纸 + 石墨墨）—— */
+  --od-paper: #F2F1EC;
+  --od-ink: #2B3036;
+  --od-secondary: #6B7278;
+  --od-muted: #8B9197;
+  --od-line: rgba(43, 48, 54, .10);
+  --od-tick: rgba(43, 48, 54, .28);
+  --od-now: #C43E6B;
   --od-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --od-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'SimSun', serif;
   --od-mono: 'IBM Plex Mono', monospace;
+
+  /* —— 语义状态色（暗礁 = 暖赭，克制；警告 = 赭黄）—— */
+  --od-danger: #A85842;
+  --od-warn: #8A5A1E;
+  --od-reef: #A85842;
+
+  /* —— 海面水洗与灯塔光束（海图 / 插画用）—— */
+  --od-sky-wash: rgba(176, 198, 206, .24);
+  --od-sea: #B0C6CE;
+  --od-sea-mid: #C4D4D6;
+  --od-sea-fade: #E4E7E2;
+  --od-beam: #FFF4C9;
+  --od-beam-night: rgba(235, 205, 140, .25);
+  --od-star: transparent;
+  --od-sand: #D8B77D;
+
+  /* —— 交互底色（hover / selected 的墨水淡洗）—— */
+  --od-wash: color-mix(in srgb, var(--od-ink) 6%, transparent);
+  --od-wash-strong: color-mix(in srgb, var(--od-ink) 10%, transparent);
+
+  /* —— 纸张材质：三层 feTurbulence 噪纹 + 四周晕影（克制，非羊皮纸拟物）—— */
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .11 0 0 0 0 .16 0 0 0 0 .21 1.5 0 0 0 -.6'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --od-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.018' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .31 0 0 0 0 .24 -9 0 0 0 .22'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --od-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .38 0 0 0 0 .3 .9 0 0 0 -.38'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse 78% 70% at 50% 46%, transparent 58%, rgba(70, 58, 40, .05) 100%);
+  --od-grain-op: .035;
+
+  /* —— 浮层（纸面浮起，轻阴影 + 内描边，非玻璃拟态）—— */
+  --od-overlay-bg: #F7F6F1;
+  --od-overlay-shadow: 0 4px 16px rgba(43, 48, 54, .08), inset 0 0 0 1px rgba(43, 48, 54, .04);
+
+  /* —— 线条与墨笔 —— */
+  --od-hairline: 1px;
+  --od-stroke-ink: 1.4px;
+  --od-dash-array: 4 4;
+  --od-radius: 0px;
+  --od-radius-round: 50%;
+
+  /* —— 焦点环（键盘可见）—— */
+  --od-focus-width: 1.5px;
+  --od-focus-offset: 5px;
+
+  /* —— 字号 / 行高 —— */
+  --od-text-xs: 11px;
+  --od-text-sm: 12px;
+  --od-text-body: 14px;
+  --od-lh-body: 1.65;
+  --od-text-md: 16px;
+  --od-text-lg: 20px;
+  --od-text-xl: 24px;
+  --od-text-quote: 17px;
+  --od-lh-quote: 1.95;
+  --od-text-display: 30px;
+
+  /* —— 间距刻度 —— */
+  --od-space-1: 4px;
+  --od-space-2: 8px;
+  --od-space-3: 12px;
+  --od-space-4: 16px;
+  --od-space-5: 20px;
+  --od-space-6: 24px;
+  --od-space-7: 32px;
+  --od-space-8: 48px;
+  --od-space-9: 64px;
+
+  /* —— 动效（短促、纸面轻移；reduced-motion 时关闭）—— */
+  --od-dur-fast: 140ms;
+  --od-dur: 220ms;
+  --od-dur-slow: 420ms;
+  --od-ease: cubic-bezier(.2, .65, .25, 1);
+  --od-ease-out: ease-out;
 }
 
 [data-theme='night'] {
-  --od-paper: #122029;
-  --od-ink: #E4DFD1;
-  --od-secondary: #A3AEB4;
-  --od-muted: #7F8C94;
-  --od-line: #26363F;
-  --od-tick: #43545F;
-  --od-now: #EC5C97;
+  color-scheme: dark;
+
+  /* —— 既有核心令牌（夜航：深靛海 + 暖白墨 + 品红信标）—— */
+  --od-paper: #151E28;
+  --od-ink: #E5E1D8;
+  --od-secondary: #8F9BA6;
+  --od-muted: #66727E;
+  --od-line: rgba(229, 225, 216, .12);
+  --od-tick: rgba(229, 225, 216, .30);
+  --od-now: #E05A84;
+
+  /* —— 语义状态色（夜航）—— */
+  --od-danger: #D08A72;
+  --od-warn: #D9A866;
+  --od-reef: #D08A72;
+
+  /* —— 海面与光束（夜航：深海水色、暖光收敛、星点与灯塔光束）—— */
+  --od-sky-wash: rgba(35, 64, 76, .35);
+  --od-sea: #23404C;
+  --od-sea-mid: #1A2F38;
+  --od-sea-fade: #16262E;
+  --od-beam: #E8D9A8;
+  --od-beam-night: rgba(235, 205, 140, .25);
+  --od-star: #E5E1D8;
+  --od-sand: #8A6A3C;
+
+  /* —— 纸张材质（夜航：暖白噪点 + 更深晕影）—— */
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .86 0 0 0 0 .84 0 0 0 0 .76 1.5 0 0 0 -.68'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --od-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='turbulence' baseFrequency='.018' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .72 0 0 0 0 .76 0 0 0 0 .78 -9 0 0 0 .18'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+  --od-mottle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0045' numOctaves='3' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .02 0 0 0 0 .05 0 0 0 0 .08 1.1 0 0 0 -.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse 80% 72% at 50% 44%, transparent 52%, rgba(3, 9, 13, .40) 100%);
+
+  /* —— 浮层（夜航：半透明深海面 + 暖白内描边）—— */
+  --od-overlay-bg: rgba(21, 30, 40, .92);
+  --od-overlay-shadow: 0 5px 20px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(229, 225, 216, .06);
 }
 
+/*
+ * 可选纸面容器：为页面提供「纸张材质」叠加层。
+ *  opt-in：仅作用于加了 .od-paper-surface 的容器，不影响组件内部。
+ *  isolation 建立独立堆叠上下文，噪纹只覆盖本容器。
+ */
+.od-paper-surface {
+  position: relative;
+  isolation: isolate;
+  background: var(--od-paper);
+  color: var(--od-ink);
+}
+.od-paper-surface::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background:
+    var(--od-vignette),
+    var(--od-mottle) 0 0 / 900px 900px,
+    var(--od-fiber) 0 0 / 520px 520px,
+    var(--od-grain) 0 0 / 220px 220px;
+  opacity: var(--od-grain-op);
+}
+@media print {
+  .od-paper-surface::after { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --od-dur-fast: 0ms;
+    --od-dur: 0ms;
+    --od-dur-slow: 0ms;
+  }
+}
 body{margin:0;padding:24px;background:var(--od-paper);color:var(--od-ink);font-family:var(--od-sans)}
 main{max-width:1100px;margin:0 auto}
 h1{font-size:20px;margin:0 0 4px;font-family:var(--od-serif)}
@@ -1314,22 +1457,26 @@ footer{margin-top:20px;color:var(--od-muted);font-size:12px}
 
   // src/ui/styles.ts
   var BASE_CSS = `
-:host{display:block;color:var(--od-ink,#1C2A35);font-family:var(--od-sans,'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif);font-size:14px;line-height:1.6}
-*{box-sizing:border-box}
+:host{display:block;container-type:inline-size;color:var(--od-ink,#1C2A35);font-family:var(--od-sans,'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif);font-size:14px;line-height:1.6}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--od-tick,#B6C0C5) transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--od-tick,#B6C0C5);border-radius:4px}
+*::-webkit-scrollbar-thumb:hover{background:var(--od-secondary,#5B6871)}
 h3,h4{margin:0 0 8px;font-weight:600}
 h3{font-size:16px}
 h4{font-size:14px;color:var(--od-secondary,#5B6871)}
-.card{background:var(--od-paper,#F4F5F2);border:1px solid var(--od-line,#D9DEE0);border-radius:8px;padding:14px 16px}
+.card{background:var(--od-paper,#F4F5F2);border:1px solid var(--od-line,#D9DEE0);border-radius:0;padding:14px 16px}
 .num{font-family:var(--od-mono,'IBM Plex Mono',monospace)}
 .muted{color:var(--od-muted,#7A8489);font-size:12px}
 .accent{color:var(--od-now,#C8206A)}
-button{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:1px solid var(--od-tick,#B6C0C5);border-radius:6px;padding:4px 10px;cursor:pointer}
+button{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:4px 10px;cursor:pointer}
 button:hover{border-color:var(--od-ink,#1C2A35)}
 button.primary{border-color:var(--od-now,#C8206A);color:var(--od-now,#C8206A)}
-input,select{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:0;border-bottom:1px solid var(--od-tick,#B6C0C5);padding:4px 2px;width:100%}
+input,select{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:0;border-bottom:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:4px 2px;width:100%;min-width:0}
 input:focus{outline:none;border-bottom-color:var(--od-ink,#1C2A35)}
 input[type=number]{font-family:var(--od-mono,'IBM Plex Mono',monospace)}
-.alert{border:1px solid var(--od-now,#C8206A);border-radius:6px;padding:8px 12px;margin-top:10px;font-size:13px}
+.alert{border:1px solid var(--od-now,#C8206A);border-radius:0;padding:8px 12px;margin-top:10px;font-size:13px}
 .alert ul{margin:4px 0 0;padding-left:18px}
 .alert.warn{border-color:var(--od-tick,#B6C0C5);color:var(--od-secondary,#5B6871)}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -1368,15 +1515,20 @@ ul.plain{margin:4px 0 0;padding-left:18px}
   };
   var FORM_CSS = `
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px;margin-top:8px}
+.field{min-width:0}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .lists{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.lists section{min-width:0}
+.lists h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.lists{grid-template-columns:1fr}}
+@container (max-width:560px){.grid{grid-template-columns:1fr 1fr}.lists{grid-template-columns:1fr}}
+@container (max-width:360px){.grid{grid-template-columns:1fr}}
 .row{display:flex;gap:6px;align-items:center;margin-top:6px}
 .row input{flex:1;min-width:0}
-.row input.small{flex:0 0 64px}
+.row input.small{flex:0 0 56px}
 .row button{flex:none;padding:2px 8px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .empty{color:var(--od-muted,#7A8489);font-size:12px;margin-top:6px}
 .events{margin-top:14px}
 `;
@@ -1627,24 +1779,31 @@ ul.plain{margin:4px 0 0;padding-left:18px}
   var RESULT_CSS = `
 .snapshots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
 @media (max-width:560px){.snapshots{grid-template-columns:1fr}}
-.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:6px;padding:8px 10px}
+@container (max-width:640px){.snapshots{grid-template-columns:1fr}}
+.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:0;padding:8px 10px;min-width:0}
 .snap h5{margin:0 0 4px;font-size:12px;color:var(--od-secondary,#5B6871);font-weight:600}
 .snap .big{font-size:16px}
 .kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:2px}
+.kv span{white-space:nowrap}
 .kv span:first-child{color:var(--od-muted,#7A8489)}
 .totals{margin-top:12px}
+@container (max-width:640px){
+  .totals,.totals tbody{display:block}
+  .totals tr{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;padding:5px 0;border-bottom:1px solid var(--od-line,#D9DEE0)}
+  .totals th,.totals td{border:0;padding:0;text-align:left;white-space:normal}
+}
 .risks{margin-top:12px}
 .risks li{margin-top:2px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
 .statusline{margin-top:6px;font-size:13px;color:var(--od-secondary,#5B6871)}
 .timeline{margin-top:12px}
 .timeline li{margin-top:4px}
-.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:4px;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
+.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
 .timeline .sum{color:var(--od-muted,#7A8489);font-size:12px}
 details{margin-top:12px}
 summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
-.monthly{margin-top:8px;max-height:320px;overflow:auto}
-.monthly table{font-size:12px}
+.monthly{margin-top:8px;max-height:360px;overflow:auto}
+.monthly table{font-size:12px;min-width:600px}
 `;
   var OdRouteResult = class extends HtmlElementBase {
     constructor() {
@@ -1721,7 +1880,7 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
               <th>\u53E3\u5F84</th><td class="muted">\u4EBA\u6C11\u5E01 \xB7 \u7A0E\u540E \xB7 36 \u4E2A\u6708</td></tr>
         </table>
         <div class="timeline"><h4>\u4E8B\u4EF6\u65F6\u95F4\u7EBF</h4><ul class="plain">${timeline}</ul></div>
-        <details>
+        <details${this.hasAttribute("monthly-open") ? " open" : ""}>
           <summary>36 \u4E2A\u6708\u9010\u6708\u660E\u7EC6\uFF08\u6536\u5165 / \u652F\u51FA / \u5B58\u6B3E / \u751F\u6548\u4E8B\u4EF6\uFF09</summary>
           <div class="monthly">
             <table>
@@ -2172,8 +2331,10 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
   }
   var CMP_CSS = `
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.cols section{min-width:0}
 @media (max-width:640px){.cols{grid-template-columns:1fr}}
-.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0 6px 6px 0}
+@container (max-width:560px){.cols{grid-template-columns:1fr}}
+.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0}
 .verdict p{margin:2px 0}
 section.block{margin-top:14px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
@@ -2266,6 +2427,12 @@ section.block{margin-top:14px}
 @media (max-width:900px){.results{grid-template-columns:1fr}}
 od-comparison{display:block;margin-top:16px}
 .note{margin-top:12px;color:var(--od-muted,#7A8489);font-size:12px}
+.sim-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--od-line,#D9DEE0);position:sticky;top:0;background:var(--od-paper,#F4F5F2);z-index:2}
+.sim-tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 13px;font-size:13px;color:var(--od-secondary,#5B6871);background:transparent}
+.sim-tabs button:hover{color:var(--od-ink,#1C2A35)}
+.sim-tabs button[aria-selected="true"]{color:var(--od-now,#C8206A);border-bottom-color:var(--od-now,#C8206A)}
+.sim-panel{padding-top:14px}
+.results-stack{display:grid;grid-template-columns:1fr;gap:16px}
 `;
   var OdSimulator = class extends HtmlElementBase {
     constructor() {
@@ -2305,7 +2472,25 @@ od-comparison{display:block;margin-top:16px}
       style.textContent = BASE_CSS + SIM_CSS;
       root.appendChild(style);
       const wrap = document.createElement("div");
-      wrap.innerHTML = `
+      const tabsMode = this.getAttribute("layout") === "tabs";
+      wrap.innerHTML = tabsMode ? `
+      <nav class="sim-tabs" role="tablist" aria-label="\u8C03\u53C2\u8231\u89C6\u56FE">
+        <button type="button" role="tab" data-tab="0" aria-selected="true">\u822A\u7EBF A \u53C2\u6570</button>
+        <button type="button" role="tab" data-tab="1" aria-selected="false">\u822A\u7EBF B \u53C2\u6570</button>
+        <button type="button" role="tab" data-tab="2" aria-selected="false">What If \u5206\u652F</button>
+        <button type="button" role="tab" data-tab="3" aria-selected="false">\u5B8C\u6574\u6708\u5EA6\u660E\u7EC6</button>
+      </nav>
+      <div class="sim-panel" data-panel="0"><od-route-form data-side="0"></od-route-form></div>
+      <div class="sim-panel" data-panel="1" hidden><od-route-form data-side="1"></od-route-form></div>
+      <div class="sim-panel" data-panel="2" hidden><od-whatif></od-whatif></div>
+      <div class="sim-panel" data-panel="3" hidden>
+        <div class="results-stack">
+          <od-route-result data-side="0" monthly-open></od-route-result>
+          <od-route-result data-side="1" monthly-open></od-route-result>
+        </div>
+        <od-comparison></od-comparison>
+      </div>
+      <p class="note">\u4FEE\u6539\u4EFB\u610F\u53C2\u6570\u540E\u81EA\u52A8\u91CD\u65B0\u6A21\u62DF\uFF0836 \u4E2A\u6708 \xB7 \u4EBA\u6C11\u5E01\u7A0E\u540E\u53E3\u5F84\uFF09\u3002\u6F14\u793A\u9ED8\u8BA4\u503C\u4E3A\u865A\u6784\u60C5\u666F\u3002</p>` : `
       <div class="routes">
         <od-route-form data-side="0"></od-route-form>
         <od-route-form data-side="1"></od-route-form>
@@ -2318,6 +2503,19 @@ od-comparison{display:block;margin-top:16px}
       <od-whatif></od-whatif>
       <p class="note">\u4FEE\u6539\u4EFB\u610F\u53C2\u6570\u540E\u81EA\u52A8\u91CD\u65B0\u6A21\u62DF\uFF0836 \u4E2A\u6708 \xB7 \u4EBA\u6C11\u5E01\u7A0E\u540E\u53E3\u5F84\uFF09\u3002\u6F14\u793A\u9ED8\u8BA4\u503C\u4E3A\u865A\u6784\u60C5\u666F\u3002</p>`;
       root.appendChild(wrap);
+      if (tabsMode) {
+        const tabBtns = wrap.querySelectorAll("[data-tab]");
+        const panels = wrap.querySelectorAll("[data-panel]");
+        tabBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = btn.dataset.tab;
+            tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+            panels.forEach((p) => {
+              p.hidden = p.dataset.panel !== idx;
+            });
+          });
+        });
+      }
       const forms = wrap.querySelectorAll("od-route-form");
       const results = wrap.querySelectorAll("od-route-result");
       this._forms = [forms[0], forms[1]];
@@ -3476,6 +3674,9 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
 .chip.origin.active{border-color:var(--od-ink,#1C2A35);color:var(--od-ink,#1C2A35)}
 .create{margin-top:12px;border:1px dashed var(--od-tick,#B6C0C5);border-radius:6px;padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 14px;margin-top:8px}
+.field{min-width:0}
+@container (max-width:480px){.grid{grid-template-columns:1fr 1fr}}
+@container (max-width:340px){.grid{grid-template-columns:1fr}}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .yearnodes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--od-secondary,#5B6871)}
@@ -3495,7 +3696,8 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
 .branchview{margin-top:12px}
 .branchview .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .changes ul{margin:4px 0 0;padding-left:18px}
-.difftable{margin-top:10px}
+.difftable{margin-top:10px;overflow:auto}
+.difftable table{min-width:480px}
 .difftable td.delta{font-weight:600}
 .chart{margin-top:12px}
 .chart svg{width:100%;height:auto;display:block}

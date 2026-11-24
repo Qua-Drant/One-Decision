@@ -20,24 +20,31 @@ function engine() {
 const RESULT_CSS = `
 .snapshots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
 @media (max-width:560px){.snapshots{grid-template-columns:1fr}}
-.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:6px;padding:8px 10px}
+@container (max-width:640px){.snapshots{grid-template-columns:1fr}}
+.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:0;padding:8px 10px;min-width:0}
 .snap h5{margin:0 0 4px;font-size:12px;color:var(--od-secondary,#5B6871);font-weight:600}
 .snap .big{font-size:16px}
 .kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:2px}
+.kv span{white-space:nowrap}
 .kv span:first-child{color:var(--od-muted,#7A8489)}
 .totals{margin-top:12px}
+@container (max-width:640px){
+  .totals,.totals tbody{display:block}
+  .totals tr{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;padding:5px 0;border-bottom:1px solid var(--od-line,#D9DEE0)}
+  .totals th,.totals td{border:0;padding:0;text-align:left;white-space:normal}
+}
 .risks{margin-top:12px}
 .risks li{margin-top:2px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
 .statusline{margin-top:6px;font-size:13px;color:var(--od-secondary,#5B6871)}
 .timeline{margin-top:12px}
 .timeline li{margin-top:4px}
-.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:4px;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
+.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
 .timeline .sum{color:var(--od-muted,#7A8489);font-size:12px}
 details{margin-top:12px}
 summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
-.monthly{margin-top:8px;max-height:320px;overflow:auto}
-.monthly table{font-size:12px}
+.monthly{margin-top:8px;max-height:360px;overflow:auto}
+.monthly table{font-size:12px;min-width:600px}
 `;
 
 export class OdRouteResult extends HtmlElementBase {
@@ -119,7 +126,7 @@ export class OdRouteResult extends HtmlElementBase {
               <th>口径</th><td class="muted">人民币 · 税后 · 36 个月</td></tr>
         </table>
         <div class="timeline"><h4>事件时间线</h4><ul class="plain">${timeline}</ul></div>
-        <details>
+        <details${this.hasAttribute('monthly-open') ? ' open' : ''}>
           <summary>36 个月逐月明细（收入 / 支出 / 存款 / 生效事件）</summary>
           <div class="monthly">
             <table>

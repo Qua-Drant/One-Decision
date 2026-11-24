@@ -1,0 +1,172 @@
+/*
+ * One Decision · 钢笔版画 × 手绘海图 视觉体系（站点专用，独立于旧组件令牌）
+ * 纸本 = 默认 :root；夜航 = [data-theme='night']。全部描边 ≤1.25px，禁纯黑。
+ */
+
+:root {
+  color-scheme: light;
+
+  /* 纸本浅色 */
+  --od-paper: #F4F2EC;
+  --od-paper-deep: #ECE9E0;
+  --od-ink: #161B22;
+  --od-secondary: #47525E;
+  --od-muted: #6B7683;
+  --od-label: #2B3440;
+  --od-line: rgba(22, 27, 34, .14);
+  --od-tick: rgba(22, 27, 34, .34);
+  --od-wash: rgba(22, 27, 34, .05);
+  --od-wash-strong: rgba(22, 27, 34, .09);
+  --od-capsule-border: rgba(22, 27, 34, .22);
+  --od-panel: rgba(255, 253, 249, .46);
+  --od-panel-line: rgba(22, 27, 34, .11);
+  --od-primary: #C43E6B;
+  --od-primary-ink: #FFFFFF;
+
+  /* 双方案语义色 */
+  --od-now: #C43E6B;
+  --od-now-soft: rgba(196, 62, 107, .12);
+  --od-b: #1F5C7A;
+  --od-b-soft: rgba(31, 92, 122, .12);
+  --od-risk: #B5473A;
+  --od-risk-soft: rgba(181, 71, 58, .12);
+  --od-good: #3E6B4F;
+
+  /* 场景材质 */
+  --od-beam: #E8B84B;
+  --od-sand: #D9CFBC;
+  --od-sea: #E3E7E4;
+  --od-sea-deep: #D5DCD9;
+  --od-mtn1: rgba(71, 82, 94, .10);
+  --od-mtn2: rgba(71, 82, 94, .16);
+  --od-mtn3: rgba(71, 82, 94, .24);
+  --od-star-op: 0;
+  --od-sky-top: #E8DFD2;
+  --od-sky-bottom: #F4EFE4;
+
+  /* 字体（本地回退，零网络） */
+  --od-sans: 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --od-serif: 'Noto Serif SC', 'Noto Serif CJK SC', 'Songti SC', 'STSong', 'SimSun', serif;
+  --od-mono: 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', 'Consolas', 'Courier New', monospace;
+
+  /* 动效 */
+  --od-dur-fast: 140ms;
+  --od-dur: 220ms;
+  --od-dur-slow: 420ms;
+  --od-ease: cubic-bezier(.2, .65, .25, 1);
+  --od-focus-width: 2px;
+  --od-focus-offset: 2px;
+
+  /* 纸纹（opacity ≤ .03） */
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.028'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse at 50% 42%, transparent 58%, rgba(22, 27, 34, .07) 100%);
+}
+
+[data-theme='night'] {
+  color-scheme: dark;
+
+  --od-paper: #0F1620;
+  --od-paper-deep: #16202E;
+  --od-ink: #F0EDE6;
+  --od-secondary: #A8B5C2;
+  --od-muted: #8595A6;
+  --od-label: #CBD5E1;
+  --od-line: rgba(240, 237, 230, .14);
+  --od-tick: rgba(240, 237, 230, .36);
+  --od-wash: rgba(240, 237, 230, .06);
+  --od-wash-strong: rgba(240, 237, 230, .11);
+  --od-capsule-border: rgba(240, 237, 230, .22);
+  --od-panel: rgba(24, 34, 48, .46);
+  --od-panel-line: rgba(240, 237, 230, .12);
+  --od-primary: #E05A84;
+  --od-primary-ink: #0F1620;
+
+  --od-now: #EC6B96;
+  --od-now-soft: rgba(236, 107, 150, .16);
+  --od-b: #5EB0D6;
+  --od-b-soft: rgba(94, 176, 214, .16);
+  --od-risk: #D2695A;
+  --od-risk-soft: rgba(210, 105, 90, .16);
+  --od-good: #7FAE8F;
+
+  --od-beam: #F0C86A;
+  --od-sand: #2A3644;
+  --od-sea: #16202E;
+  --od-sea-deep: #121A26;
+  --od-mtn1: rgba(168, 181, 194, .07);
+  --od-mtn2: rgba(168, 181, 194, .12);
+  --od-mtn3: rgba(168, 181, 194, .18);
+  --od-star-op: .85;
+  --od-sky-top: #131C2A;
+  --od-sky-bottom: #0F1620;
+
+  --od-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.022'/%3E%3C/svg%3E");
+  --od-vignette: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(0, 4, 10, .38) 100%);
+}
+
+/* —— 强制字号标准 —— */
+html { font-size: 15px; }
+body {
+  margin: 0;
+  font-family: var(--od-sans);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--od-ink);
+  background: var(--od-paper);
+}
+h1, h2, h3 { font-family: var(--od-serif); color: var(--od-ink); }
+.num, .kpi-value, input[type='number'], .mono { font-family: var(--od-mono); font-variant-numeric: tabular-nums; }
+.kpi-value { font-size: clamp(28px, 2.6vw, 34px); font-weight: 700; line-height: 1.15; }
+.act-title { font-size: clamp(24px, 2.2vw, 32px); font-weight: 700; margin: 0; }
+.meta { font-size: 13.5px; color: var(--od-label); }
+
+button {
+  font-family: var(--od-sans);
+  font-size: 14px;
+  color: var(--od-label);
+  background: none;
+  border: 1px solid var(--od-capsule-border);
+  border-radius: 999px;
+  padding: 7px 16px;
+  cursor: pointer;
+  transition: background var(--od-dur-fast) var(--od-ease), border-color var(--od-dur-fast) var(--od-ease), color var(--od-dur-fast) var(--od-ease), transform var(--od-dur-fast) var(--od-ease), box-shadow var(--od-dur-fast) var(--od-ease);
+}
+button:hover { background: var(--od-wash); transform: translateY(-1px); }
+button:active { transform: scale(.97); }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: var(--od-focus-width) solid var(--od-ink);
+  outline-offset: var(--od-focus-offset);
+}
+button.primary {
+  border-color: transparent;
+  background: var(--od-primary);
+  color: var(--od-primary-ink);
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(196, 62, 107, .18);
+}
+button.primary:hover { background: var(--od-primary); filter: brightness(1.06); transform: translateY(-1px); }
+button.primary:active { transform: scale(.97); }
+button:disabled { opacity: .45; cursor: default; transform: none; }
+
+input, select {
+  font-family: var(--od-sans);
+  font-size: 14px;
+  color: var(--od-ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--od-tick);
+  border-radius: 0;
+  padding: 4px 2px;
+  min-width: 0;
+}
+input:focus { border-bottom-color: var(--od-ink); outline: none; }
+input[type='number'] { font-family: var(--od-mono); font-size: 16px; font-weight: 700; }
+
+/* —— 极细淡墨滚动条（全站统一） —— */
+* { scrollbar-width: thin; scrollbar-color: var(--od-tick) transparent; }
+*::-webkit-scrollbar { width: 7px; height: 7px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: var(--od-tick); border-radius: 4px; }
+*::-webkit-scrollbar-thumb:hover { background: var(--od-secondary); }
+
+::selection { background: var(--od-now-soft); }

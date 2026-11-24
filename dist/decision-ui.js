@@ -6,22 +6,26 @@
 
   // src/ui/styles.ts
   var BASE_CSS = `
-:host{display:block;color:var(--od-ink,#1C2A35);font-family:var(--od-sans,'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif);font-size:14px;line-height:1.6}
-*{box-sizing:border-box}
+:host{display:block;container-type:inline-size;color:var(--od-ink,#1C2A35);font-family:var(--od-sans,'Noto Sans SC','Noto Sans CJK SC','PingFang SC','Microsoft YaHei',sans-serif);font-size:14px;line-height:1.6}
+*{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--od-tick,#B6C0C5) transparent}
+*::-webkit-scrollbar{width:8px;height:8px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--od-tick,#B6C0C5);border-radius:4px}
+*::-webkit-scrollbar-thumb:hover{background:var(--od-secondary,#5B6871)}
 h3,h4{margin:0 0 8px;font-weight:600}
 h3{font-size:16px}
 h4{font-size:14px;color:var(--od-secondary,#5B6871)}
-.card{background:var(--od-paper,#F4F5F2);border:1px solid var(--od-line,#D9DEE0);border-radius:8px;padding:14px 16px}
+.card{background:var(--od-paper,#F4F5F2);border:1px solid var(--od-line,#D9DEE0);border-radius:0;padding:14px 16px}
 .num{font-family:var(--od-mono,'IBM Plex Mono',monospace)}
 .muted{color:var(--od-muted,#7A8489);font-size:12px}
 .accent{color:var(--od-now,#C8206A)}
-button{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:1px solid var(--od-tick,#B6C0C5);border-radius:6px;padding:4px 10px;cursor:pointer}
+button{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:4px 10px;cursor:pointer}
 button:hover{border-color:var(--od-ink,#1C2A35)}
 button.primary{border-color:var(--od-now,#C8206A);color:var(--od-now,#C8206A)}
-input,select{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:0;border-bottom:1px solid var(--od-tick,#B6C0C5);padding:4px 2px;width:100%}
+input,select{font:inherit;font-size:13px;color:var(--od-ink,#1C2A35);background:transparent;border:0;border-bottom:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:4px 2px;width:100%;min-width:0}
 input:focus{outline:none;border-bottom-color:var(--od-ink,#1C2A35)}
 input[type=number]{font-family:var(--od-mono,'IBM Plex Mono',monospace)}
-.alert{border:1px solid var(--od-now,#C8206A);border-radius:6px;padding:8px 12px;margin-top:10px;font-size:13px}
+.alert{border:1px solid var(--od-now,#C8206A);border-radius:0;padding:8px 12px;margin-top:10px;font-size:13px}
 .alert ul{margin:4px 0 0;padding-left:18px}
 .alert.warn{border-color:var(--od-tick,#B6C0C5);color:var(--od-secondary,#5B6871)}
 table{width:100%;border-collapse:collapse;font-size:13px}
@@ -60,15 +64,20 @@ ul.plain{margin:4px 0 0;padding-left:18px}
   };
   var FORM_CSS = `
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px;margin-top:8px}
+.field{min-width:0}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .lists{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px}
+.lists section{min-width:0}
+.lists h4{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media (max-width:640px){.lists{grid-template-columns:1fr}}
+@container (max-width:560px){.grid{grid-template-columns:1fr 1fr}.lists{grid-template-columns:1fr}}
+@container (max-width:360px){.grid{grid-template-columns:1fr}}
 .row{display:flex;gap:6px;align-items:center;margin-top:6px}
 .row input{flex:1;min-width:0}
-.row input.small{flex:0 0 64px}
+.row input.small{flex:0 0 56px}
 .row button{flex:none;padding:2px 8px}
-.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .empty{color:var(--od-muted,#7A8489);font-size:12px;margin-top:6px}
 .events{margin-top:14px}
 `;
@@ -319,24 +328,31 @@ ul.plain{margin:4px 0 0;padding-left:18px}
   var RESULT_CSS = `
 .snapshots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
 @media (max-width:560px){.snapshots{grid-template-columns:1fr}}
-.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:6px;padding:8px 10px}
+@container (max-width:640px){.snapshots{grid-template-columns:1fr}}
+.snap{border:1px solid var(--od-line,#D9DEE0);border-radius:0;padding:8px 10px;min-width:0}
 .snap h5{margin:0 0 4px;font-size:12px;color:var(--od-secondary,#5B6871);font-weight:600}
 .snap .big{font-size:16px}
 .kv{display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:2px}
+.kv span{white-space:nowrap}
 .kv span:first-child{color:var(--od-muted,#7A8489)}
 .totals{margin-top:12px}
+@container (max-width:640px){
+  .totals,.totals tbody{display:block}
+  .totals tr{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;padding:5px 0;border-bottom:1px solid var(--od-line,#D9DEE0)}
+  .totals th,.totals td{border:0;padding:0;text-align:left;white-space:normal}
+}
 .risks{margin-top:12px}
 .risks li{margin-top:2px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
 .statusline{margin-top:6px;font-size:13px;color:var(--od-secondary,#5B6871)}
 .timeline{margin-top:12px}
 .timeline li{margin-top:4px}
-.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:4px;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
+.timeline .tag{display:inline-block;border:1px solid var(--od-tick,#B6C0C5);border-radius:0;padding:0 6px;font-size:11px;color:var(--od-secondary,#5B6871);margin-right:6px}
 .timeline .sum{color:var(--od-muted,#7A8489);font-size:12px}
 details{margin-top:12px}
 summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
-.monthly{margin-top:8px;max-height:320px;overflow:auto}
-.monthly table{font-size:12px}
+.monthly{margin-top:8px;max-height:360px;overflow:auto}
+.monthly table{font-size:12px;min-width:600px}
 `;
   var OdRouteResult = class extends HtmlElementBase {
     constructor() {
@@ -413,7 +429,7 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
               <th>\u53E3\u5F84</th><td class="muted">\u4EBA\u6C11\u5E01 \xB7 \u7A0E\u540E \xB7 36 \u4E2A\u6708</td></tr>
         </table>
         <div class="timeline"><h4>\u4E8B\u4EF6\u65F6\u95F4\u7EBF</h4><ul class="plain">${timeline}</ul></div>
-        <details>
+        <details${this.hasAttribute("monthly-open") ? " open" : ""}>
           <summary>36 \u4E2A\u6708\u9010\u6708\u660E\u7EC6\uFF08\u6536\u5165 / \u652F\u51FA / \u5B58\u6B3E / \u751F\u6548\u4E8B\u4EF6\uFF09</summary>
           <div class="monthly">
             <table>
@@ -864,8 +880,10 @@ summary{cursor:pointer;font-size:13px;color:var(--od-secondary,#5B6871)}
   }
   var CMP_CSS = `
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.cols section{min-width:0}
 @media (max-width:640px){.cols{grid-template-columns:1fr}}
-.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0 6px 6px 0}
+@container (max-width:560px){.cols{grid-template-columns:1fr}}
+.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0}
 .verdict p{margin:2px 0}
 section.block{margin-top:14px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}
@@ -958,6 +976,12 @@ section.block{margin-top:14px}
 @media (max-width:900px){.results{grid-template-columns:1fr}}
 od-comparison{display:block;margin-top:16px}
 .note{margin-top:12px;color:var(--od-muted,#7A8489);font-size:12px}
+.sim-tabs{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--od-line,#D9DEE0);position:sticky;top:0;background:var(--od-paper,#F4F5F2);z-index:2}
+.sim-tabs button{border:none;border-bottom:2px solid transparent;border-radius:0;padding:9px 13px;font-size:13px;color:var(--od-secondary,#5B6871);background:transparent}
+.sim-tabs button:hover{color:var(--od-ink,#1C2A35)}
+.sim-tabs button[aria-selected="true"]{color:var(--od-now,#C8206A);border-bottom-color:var(--od-now,#C8206A)}
+.sim-panel{padding-top:14px}
+.results-stack{display:grid;grid-template-columns:1fr;gap:16px}
 `;
   var OdSimulator = class extends HtmlElementBase {
     constructor() {
@@ -997,7 +1021,25 @@ od-comparison{display:block;margin-top:16px}
       style.textContent = BASE_CSS + SIM_CSS;
       root.appendChild(style);
       const wrap = document.createElement("div");
-      wrap.innerHTML = `
+      const tabsMode = this.getAttribute("layout") === "tabs";
+      wrap.innerHTML = tabsMode ? `
+      <nav class="sim-tabs" role="tablist" aria-label="\u8C03\u53C2\u8231\u89C6\u56FE">
+        <button type="button" role="tab" data-tab="0" aria-selected="true">\u822A\u7EBF A \u53C2\u6570</button>
+        <button type="button" role="tab" data-tab="1" aria-selected="false">\u822A\u7EBF B \u53C2\u6570</button>
+        <button type="button" role="tab" data-tab="2" aria-selected="false">What If \u5206\u652F</button>
+        <button type="button" role="tab" data-tab="3" aria-selected="false">\u5B8C\u6574\u6708\u5EA6\u660E\u7EC6</button>
+      </nav>
+      <div class="sim-panel" data-panel="0"><od-route-form data-side="0"></od-route-form></div>
+      <div class="sim-panel" data-panel="1" hidden><od-route-form data-side="1"></od-route-form></div>
+      <div class="sim-panel" data-panel="2" hidden><od-whatif></od-whatif></div>
+      <div class="sim-panel" data-panel="3" hidden>
+        <div class="results-stack">
+          <od-route-result data-side="0" monthly-open></od-route-result>
+          <od-route-result data-side="1" monthly-open></od-route-result>
+        </div>
+        <od-comparison></od-comparison>
+      </div>
+      <p class="note">\u4FEE\u6539\u4EFB\u610F\u53C2\u6570\u540E\u81EA\u52A8\u91CD\u65B0\u6A21\u62DF\uFF0836 \u4E2A\u6708 \xB7 \u4EBA\u6C11\u5E01\u7A0E\u540E\u53E3\u5F84\uFF09\u3002\u6F14\u793A\u9ED8\u8BA4\u503C\u4E3A\u865A\u6784\u60C5\u666F\u3002</p>` : `
       <div class="routes">
         <od-route-form data-side="0"></od-route-form>
         <od-route-form data-side="1"></od-route-form>
@@ -1010,6 +1052,19 @@ od-comparison{display:block;margin-top:16px}
       <od-whatif></od-whatif>
       <p class="note">\u4FEE\u6539\u4EFB\u610F\u53C2\u6570\u540E\u81EA\u52A8\u91CD\u65B0\u6A21\u62DF\uFF0836 \u4E2A\u6708 \xB7 \u4EBA\u6C11\u5E01\u7A0E\u540E\u53E3\u5F84\uFF09\u3002\u6F14\u793A\u9ED8\u8BA4\u503C\u4E3A\u865A\u6784\u60C5\u666F\u3002</p>`;
       root.appendChild(wrap);
+      if (tabsMode) {
+        const tabBtns = wrap.querySelectorAll("[data-tab]");
+        const panels = wrap.querySelectorAll("[data-panel]");
+        tabBtns.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const idx = btn.dataset.tab;
+            tabBtns.forEach((b) => b.setAttribute("aria-selected", String(b === btn)));
+            panels.forEach((p) => {
+              p.hidden = p.dataset.panel !== idx;
+            });
+          });
+        });
+      }
       const forms = wrap.querySelectorAll("od-route-form");
       const results = wrap.querySelectorAll("od-route-result");
       this._forms = [forms[0], forms[1]];
@@ -2168,6 +2223,9 @@ h3 .sub{font-weight:400;font-size:12px;color:var(--od-muted,#7A8489);margin-left
 .chip.origin.active{border-color:var(--od-ink,#1C2A35);color:var(--od-ink,#1C2A35)}
 .create{margin-top:12px;border:1px dashed var(--od-tick,#B6C0C5);border-radius:6px;padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 14px;margin-top:8px}
+.field{min-width:0}
+@container (max-width:480px){.grid{grid-template-columns:1fr 1fr}}
+@container (max-width:340px){.grid{grid-template-columns:1fr}}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .yearnodes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--od-secondary,#5B6871)}
@@ -2187,7 +2245,8 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
 .branchview{margin-top:12px}
 .branchview .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .changes ul{margin:4px 0 0;padding-left:18px}
-.difftable{margin-top:10px}
+.difftable{margin-top:10px;overflow:auto}
+.difftable table{min-width:480px}
 .difftable td.delta{font-weight:600}
 .chart{margin-top:12px}
 .chart svg{width:100%;height:auto;display:block}

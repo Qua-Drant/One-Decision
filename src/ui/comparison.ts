@@ -9,8 +9,10 @@ function esc(s: string): string {
 
 const CMP_CSS = `
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.cols section{min-width:0}
 @media (max-width:640px){.cols{grid-template-columns:1fr}}
-.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0 6px 6px 0}
+@container (max-width:560px){.cols{grid-template-columns:1fr}}
+.verdict{border-left:3px solid var(--od-now,#C8206A);padding:6px 12px;margin-top:10px;background:color-mix(in srgb,var(--od-ink,#1C2A35) 3%,transparent);border-radius:0}
 .verdict p{margin:2px 0}
 section.block{margin-top:14px}
 .placeholder{color:var(--od-muted,#7A8489);padding:8px 0}

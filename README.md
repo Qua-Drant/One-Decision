@@ -1,7 +1,7 @@
 # One Decision · Decision Engine（feature/decision-engine）
 
 36 个月人生路线财务模拟引擎。纯 TypeScript 计算逻辑，无框架依赖，
-产物为单文件 `dist/decision-engine.js`（IIFE），成员 A 页面直接：
+产物为单文件 `dist/decision-engine.js`（IIFE），页面直接：
 
 ```html
 <script src="decision-engine.js"></script>
@@ -147,9 +147,9 @@ Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引�
 展示层纯函数在 `OneDecisionUI.present`（`pickSavingsWinner` / `pickSaferRoute` /
 `mainRisksOf` / `opportunityCostOf`），只消费引擎结果，可在 Node 中单测。
 
-**设计令牌（临时）**：`od-tokens.css` 的值取自 Tideline 官方样式（日间 + `[data-theme="night"]` 夜航），
-组件内部一律 `var(--od-*)` 引用并带同值回退。成员 A 的 DESIGN.md 发布后仅替换该文件即可整体换肤。
-独立验收页见 `preview/index.html`（不属于成员 A 首页）。
+**设计令牌**：`od-tokens.css` 实现原创「手绘航海速写本风格」（纸本 + `[data-theme="night"]` 夜航），
+组件内部一律 `var(--od-*)` 引用并带同值回退，规范见根目录 DESIGN.md，仅替换该文件即可整体换肤。
+独立组件预览页见 `preview/index.html`。
 
 ## AI 人生决策顾问（第二阶段）
 

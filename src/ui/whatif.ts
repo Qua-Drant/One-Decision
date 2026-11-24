@@ -68,6 +68,9 @@ const WHATIF_CSS = `
 .chip.origin.active{border-color:var(--od-ink,#1C2A35);color:var(--od-ink,#1C2A35)}
 .create{margin-top:12px;border:1px dashed var(--od-tick,#B6C0C5);border-radius:6px;padding:12px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 14px;margin-top:8px}
+.field{min-width:0}
+@container (max-width:480px){.grid{grid-template-columns:1fr 1fr}}
+@container (max-width:340px){.grid{grid-template-columns:1fr}}
 .field label{display:block;font-size:12px;color:var(--od-secondary,#5B6871);margin-bottom:2px}
 .field .unit{font-size:11px;color:var(--od-muted,#7A8489)}
 .yearnodes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--od-secondary,#5B6871)}
@@ -87,7 +90,8 @@ summary{cursor:pointer;font-weight:600;font-size:13px}
 .branchview{margin-top:12px}
 .branchview .head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .changes ul{margin:4px 0 0;padding-left:18px}
-.difftable{margin-top:10px}
+.difftable{margin-top:10px;overflow:auto}
+.difftable table{min-width:480px}
 .difftable td.delta{font-weight:600}
 .chart{margin-top:12px}
 .chart svg{width:100%;height:auto;display:block}
