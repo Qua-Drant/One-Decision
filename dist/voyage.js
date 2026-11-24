@@ -934,6 +934,18 @@
   function clone2(x) {
     return JSON.parse(JSON.stringify(x));
   }
+  function polish(routes) {
+    for (const r of routes) {
+      for (const e of r.lifeEvents ?? []) {
+        e.title = e.title.replace(/（虚构）/g, "");
+        e.description = (e.description ?? "").replace(/（虚构）/g, "");
+        if (e.eventType === "postgrad_success" && e.parameters?.school) {
+          e.parameters.school = e.parameters.school.replace("\u865A\u6784\u9662\u6821", "\u7701\u57CE\u9662\u6821");
+        }
+      }
+    }
+    return routes;
+  }
   function blank(side, name) {
     return {
       routeId: `route-${side}`,
@@ -953,6 +965,7 @@
     const campus = clone2(EXAMPLE_ROUTES);
     campus[0].routeName = "\u4E00\u7EBF\u5927\u5382\xB7\u4EA7\u54C1\u5C97";
     campus[1].routeName = "\u8001\u5BB6\xB7\u8003\u516C\u4E0A\u5CB8";
+    campus[1].city = "\u6B66\u6C49";
     const study = [
       {
         ...blank("a", "\u76F4\u63A5\u5DE5\u4F5C\xB7\u6512\u7ECF\u9A8C"),
@@ -1032,9 +1045,9 @@
     ];
     const custom = [blank("a", "\u6211\u7684\u9009\u62E9 A"), blank("b", "\u6211\u7684\u9009\u62E9 B")];
     return [
-      { id: "campus", label: "\u4E00\u7EBF\u5927\u5382 vs \u8001\u5BB6\u8003\u516C", tagline: "\u9AD8\u85AA\u9AD8\u538B vs \u7A33\u5B9A\u4E0A\u5CB8", routes: campus },
-      { id: "study", label: "\u76F4\u63A5\u5DE5\u4F5C vs \u8131\u4EA7\u8003\u7814", tagline: "\u5148\u6512\u94B1 vs \u5148\u5145\u7535", routes: study },
-      { id: "sprint", label: "\u9AD8\u85AA\u51B2\u523A vs \u81EA\u7531\u804C\u4E1A", tagline: "\u786E\u5B9A\u6027\u9AD8\u85AA vs \u6CE2\u52A8\u81EA\u7531", routes: sprint },
+      { id: "campus", label: "\u4E00\u7EBF\u5927\u5382 vs \u8001\u5BB6\u8003\u516C", tagline: "\u9AD8\u85AA\u9AD8\u538B vs \u7A33\u5B9A\u4E0A\u5CB8", routes: polish(campus) },
+      { id: "study", label: "\u76F4\u63A5\u5DE5\u4F5C vs \u8131\u4EA7\u8003\u7814", tagline: "\u5148\u6512\u94B1 vs \u5148\u5145\u7535", routes: polish(study) },
+      { id: "sprint", label: "\u9AD8\u85AA\u51B2\u523A vs \u81EA\u7531\u804C\u4E1A", tagline: "\u786E\u5B9A\u6027\u9AD8\u85AA vs \u6CE2\u52A8\u81EA\u7531", routes: polish(sprint) },
       { id: "custom", label: "\u7A7A\u767D\u81EA\u5B9A\u4E49", tagline: "\u586B\u5165\u4F60\u7684\u771F\u5B9E\u6570\u5B57", routes: custom }
     ];
   }
@@ -1152,35 +1165,35 @@
     const pool = [
       {
         event: { eventId: "swan-active", eventType: "unemployment", month: 15, title: "\u9ED1\u5929\u9E45\xB7\u9879\u76EE\u88C1\u64A4", description: "\u90E8\u95E8\u6574\u4F53\u88C1\u64A4\uFF0C\u88AB\u8FEB\u91CD\u65B0\u6C42\u804C\u3002", financialImpact: { kind: "income_pause", durationMonths: 3 } },
-        announce: "\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 15 \u6708\u8D77\u9879\u76EE\u88C1\u64A4\uFF0C3 \u4E2A\u6708\u6536\u5165\u5F52\u96F6\u3002"
+        announce: "\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 15 \u6708\u8D77\u9879\u76EE\u88C1\u64A4\uFF0C3 \u4E2A\u6708\u6536\u5165\u5F52\u96F6\u3002"
       },
       {
         event: { eventId: "swan-active", eventType: "medical_expense", month: 16, title: "\u9ED1\u5929\u9E45\xB7\u7A81\u53D1\u533B\u7597", description: "\u5BB6\u4EBA\u7A81\u53D1\u4F4F\u9662\uFF0C\u81EA\u8D39\u90E8\u5206\u4E00\u6B21\u6027\u652F\u51FA\u3002", financialImpact: { kind: "one_time_expense", amount: Math.min(MAX_AMOUNT, Math.max(15e3, round2(income * 1.5))) } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u7A81\u53D1\u533B\u7597\u652F\u51FA ${formatCNY(Math.max(15e3, round2(income * 1.5)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u7A81\u53D1\u533B\u7597\u652F\u51FA ${formatCNY(Math.max(15e3, round2(income * 1.5)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "pay_cut", month: 17, title: "\u9ED1\u5929\u9E45\xB7\u884C\u4E1A\u964D\u85AA", description: "\u884C\u4E1A\u666F\u6C14\u4E0B\u884C\uFF0C\u516C\u53F8\u5168\u5458\u964D\u85AA 20%\u3002", financialImpact: { kind: "income_change", newMonthlyIncome: round2(income * 0.8) } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8D77\u884C\u4E1A\u964D\u85AA 20%\uFF0C\u6708\u85AA\u964D\u81F3 ${formatCNY(round2(income * 0.8))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8D77\u884C\u4E1A\u964D\u85AA 20%\uFF0C\u6708\u85AA\u964D\u81F3 ${formatCNY(round2(income * 0.8))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "rent_change", month: 18, title: "\u9ED1\u5929\u9E45\xB7\u623F\u79DF\u8DF3\u6DA8", description: "\u7EED\u7EA6\u65F6\u79DF\u91D1\u5927\u5E45\u4E0A\u8C03 30%\u3002", financialImpact: { kind: "expense_change", newMonthlyExpense: Math.min(MAX_MONTHLY, round2(expense * 1.3)) } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u8D77\u623F\u79DF\u8DF3\u6DA8\uFF0C\u6708\u652F\u51FA\u5347\u81F3 ${formatCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u8D77\u623F\u79DF\u8DF3\u6DA8\uFF0C\u6708\u652F\u51FA\u5347\u81F3 ${formatCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "job_change", month: 16, title: "\u9ED1\u5929\u9E45\xB7\u730E\u5934\u6316\u89D2", description: "\u730E\u5934\u5F00\u51FA\u66F4\u9AD8\u62A5\u4EF7\uFF0C\u4F46\u5165\u804C\u524D\u6709\u7A7A\u7A97\u3002", financialImpact: { kind: "job_change", newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.2)), gapMonths: 2 } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u88AB\u6316\u89D2\uFF0C\u7A7A\u7A97 2 \u4E2A\u6708\u540E\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u88AB\u6316\u89D2\uFF0C\u7A7A\u7A97 2 \u4E2A\u6708\u540E\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "major_purchase", month: 17, title: "\u9ED1\u5929\u9E45\xB7\u8BBE\u5907\u62A5\u5E9F", description: "\u8C0B\u751F\u8BBE\u5907\u610F\u5916\u62A5\u5E9F\uFF0C\u88AB\u8FEB\u91CD\u7F6E\u3002", financialImpact: { kind: "one_time_expense", amount: 2e4 } },
-        announce: "\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8C0B\u751F\u8BBE\u5907\u62A5\u5E9F\uFF0C\u4E00\u6B21\u6027\u652F\u51FA \xA520,000\u3002"
+        announce: "\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8C0B\u751F\u8BBE\u5907\u62A5\u5E9F\uFF0C\u4E00\u6B21\u6027\u652F\u51FA \xA520,000\u3002"
       },
       {
         event: { eventId: "swan-active", eventType: "pay_raise", month: 15, title: "\u9ED1\u5929\u9E45\xB7\u610F\u5916\u5956\u91D1\u8F6C\u6B63", description: "\u4E34\u65F6\u9879\u76EE\u5927\u83B7\u6210\u529F\uFF0C\u83B7\u6C38\u4E45\u52A0\u85AA 15%\u3002", financialImpact: { kind: "income_change", newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.15)) } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF08\u597D\u8FD0\uFF09\uFF1A\u7B2C 15 \u6708\u8D77\u610F\u5916\u52A0\u85AA 15%\uFF0C\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF08\u597D\u8FD0\uFF09\uFF1A\u7B2C 15 \u6708\u8D77\u610F\u5916\u52A0\u85AA 15%\uFF0C\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "relocation", month: 18, title: "\u9ED1\u5929\u9E45\xB7\u88AB\u8FEB\u642C\u5BB6", description: "\u623F\u4E1C\u6536\u623F\uFF0C\u7D27\u6025\u642C\u5BB6\u5E76\u652F\u4ED8\u62BC\u91D1\u4E2D\u4ECB\u8D39\u3002", financialImpact: { kind: "one_time_expense", amount: Math.max(8e3, round2(expense * 1.2)) } },
-        announce: `\u{1F329} \u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u88AB\u8FEB\u642C\u5BB6\uFF0C\u4E00\u6B21\u6027\u652F\u51FA ${formatCNY(Math.max(8e3, round2(expense * 1.2)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u88AB\u8FEB\u642C\u5BB6\uFF0C\u4E00\u6B21\u6027\u652F\u51FA ${formatCNY(Math.max(8e3, round2(expense * 1.2)))}\u3002`
       }
     ];
     const idx = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
@@ -1189,8 +1202,38 @@
   var SURVIVAL_FLOOR = 800;
   var EVEN_THRESHOLD = 500;
   var BISECT_ROUNDS = 20;
+  var yuan = (n) => formatCNY(Math.round(n)).replace(/\.00$/, "");
   function finalOf(route) {
     return simulateRoute(route).totals.finalSavings;
+  }
+  function linkedIncomeRoute(route, value) {
+    const base = route.monthlyIncome;
+    const delta = value - base;
+    const scale = (n) => Math.min(MAX_MONTHLY, round2(base > 0 ? n * (value / base) : n + delta));
+    const lifeEvents = clone3(route.lifeEvents ?? []);
+    for (const e of lifeEvents) {
+      const imp = e.financialImpact;
+      if (imp.kind === "income_change" || imp.kind === "job_change") imp.newMonthlyIncome = scale(imp.newMonthlyIncome);
+      else if (imp.kind === "income_resume" && imp.monthlyIncome !== null) imp.monthlyIncome = scale(imp.monthlyIncome);
+      else if (imp.kind === "exam_prep") imp.monthlyIncome = scale(imp.monthlyIncome);
+      else if (imp.kind === "exam_failure" && imp.newMonthlyIncome !== void 0) imp.newMonthlyIncome = scale(imp.newMonthlyIncome);
+    }
+    return { ...route, monthlyIncome: value, lifeEvents };
+  }
+  function lastIncomeEvent(route) {
+    const overrides = (route.lifeEvents ?? []).filter((e) => e.financialImpact.kind === "income_change" || e.financialImpact.kind === "job_change" || e.financialImpact.kind === "income_resume" && e.financialImpact.monthlyIncome !== null || e.financialImpact.kind === "exam_prep" || e.financialImpact.kind === "exam_failure" && e.financialImpact.newMonthlyIncome !== void 0);
+    if (overrides.length === 0) return null;
+    return overrides.reduce((a, b) => b.month >= a.month ? b : a);
+  }
+  function linkedEventIncome(route, ev, value) {
+    const scaled = linkedIncomeRoute(route, value).lifeEvents?.find((e) => e.eventId === ev.eventId);
+    const imp = scaled?.financialImpact;
+    if (!imp) return value;
+    if (imp.kind === "income_change" || imp.kind === "job_change") return imp.newMonthlyIncome;
+    if (imp.kind === "income_resume") return imp.monthlyIncome ?? value;
+    if (imp.kind === "exam_prep") return imp.monthlyIncome;
+    if (imp.kind === "exam_failure") return imp.newMonthlyIncome ?? value;
+    return value;
   }
   function findCatchUp(loser, winner) {
     const target = finalOf(winner);
@@ -1202,29 +1245,43 @@
         status: "even",
         gap,
         income: { status: "even", current: loser.monthlyIncome, required: null, message: msg },
-        expense: { status: "even", current: loser.monthlyExpense, required: null, message: msg }
+        expense: { status: "even", current: loser.monthlyExpense, required: null, message: msg },
+        reverse: null
       };
     }
     const incomeCur = loser.monthlyIncome;
+    const linkedFinal = (v) => finalOf(linkedIncomeRoute(loser, v));
     let incomeSide;
     const hiBound = Math.min(MAX_MONTHLY, Math.max(incomeCur * 10, winner.monthlyIncome * 3, 2e5));
-    if (finalOf({ ...loser, monthlyIncome: hiBound }) < target) {
-      incomeSide = { status: "unreachable", current: incomeCur, required: null, message: `\u5373\u4F7F\u6708\u85AA\u63D0\u5230 ${formatCNY(hiBound)}\uFF08\u5408\u7406\u4E0A\u9650\uFF09\uFF0C36 \u4E2A\u6708\u672B\u4ECD\u65E0\u6CD5\u8FFD\u5E73\u2014\u2014\u4E8B\u4EF6\u9501\u5B9A\u4E86\u540E\u671F\u6536\u5165\uFF0C\u52A0\u85AA\u6760\u6746\u5931\u6548\u3002` };
+    if (linkedFinal(hiBound) < target) {
+      incomeSide = { status: "unreachable", current: incomeCur, required: null, message: `\u5373\u4F7F\u8D77\u59CB\u6708\u85AA\u4E0E\u540E\u671F\u4E8B\u4EF6\u6708\u85AA\u540C\u6B65\u63D0\u5230 ${yuan(hiBound)}\uFF08\u5408\u7406\u4E0A\u9650\uFF09\uFF0C36 \u4E2A\u6708\u672B\u4ECD\u65E0\u6CD5\u8FFD\u5E73\u2014\u2014\u5DEE\u8DDD\u5DF2\u8D85\u51FA\u52A0\u85AA\u6760\u6746\u7684\u91CF\u7EA7\u3002` };
     } else {
       let lo = incomeCur;
       let hi = hiBound;
       for (let i = 0; i < BISECT_ROUNDS; i++) {
         const mid = (lo + hi) / 2;
-        if (finalOf({ ...loser, monthlyIncome: mid }) >= target) hi = mid;
+        if (linkedFinal(mid) >= target) hi = mid;
         else lo = mid;
       }
       const required = Math.ceil(hi / 100) * 100;
-      incomeSide = { status: "ok", current: incomeCur, required, message: `\u8D77\u59CB\u6708\u85AA\u81F3\u5C11\u63D0\u5230 ${formatCNY(required)}\uFF08\u5F53\u524D ${formatCNY(incomeCur)}\uFF0C+${formatCNY(required - incomeCur)}\uFF09\uFF0C36 \u4E2A\u6708\u672B\u5373\u53EF\u8FFD\u5E73\u3002` };
+      const late = lastIncomeEvent(loser);
+      const linkNote = late ? `\uFF0C\u4E14\u300C${late.title}\u300D\u751F\u6548\u540E\u6708\u85AA\u8054\u52A8\u63D0\u81F3 ${yuan(linkedEventIncome(loser, late, required))}` : "";
+      incomeSide = { status: "ok", current: incomeCur, required, message: `\u8D77\u59CB\u6708\u85AA\u81F3\u5C11\u63D0\u5230 ${yuan(required)}\uFF08\u5F53\u524D ${yuan(incomeCur)}\uFF0C+${yuan(required - incomeCur)}\uFF09${linkNote}\uFF0C36 \u4E2A\u6708\u672B\u65B9\u53EF\u8FFD\u5E73\u3002` };
     }
     const expenseCur = loser.monthlyExpense;
+    const floorFinal = finalOf({ ...loser, monthlyExpense: SURVIVAL_FLOOR });
     let expenseSide;
-    if (finalOf({ ...loser, monthlyExpense: 0 }) < target) {
-      expenseSide = { status: "unreachable", current: expenseCur, required: null, message: "\u5373\u4F7F\u6BCF\u6708\u652F\u51FA\u538B\u5230 \xA50\uFF0C36 \u4E2A\u6708\u672B\u4ECD\u65E0\u6CD5\u8FFD\u5E73\u2014\u2014\u5DEE\u8DDD\u4E3B\u8981\u6765\u81EA\u6536\u5165\u7AEF\uFF0C\u7701\u94B1\u6760\u6746\u5931\u6548\u3002" };
+    let reverse = null;
+    if (floorFinal >= target) {
+      let lo = 0;
+      let hi = expenseCur;
+      for (let i = 0; i < BISECT_ROUNDS; i++) {
+        const mid = (lo + hi) / 2;
+        if (finalOf({ ...loser, monthlyExpense: mid }) >= target) lo = mid;
+        else hi = mid;
+      }
+      const required = Math.floor(lo / 100) * 100;
+      expenseSide = { status: "ok", current: expenseCur, required, message: `\u6BCF\u6708\u652F\u51FA\u81F3\u5C11\u538B\u5230 ${yuan(required)}\uFF08\u5F53\u524D ${yuan(expenseCur)}\uFF0C\u2212${yuan(expenseCur - required)}\uFF09\uFF0C36 \u4E2A\u6708\u672B\u5373\u53EF\u8FFD\u5E73\u3002` };
     } else {
       let lo = 0;
       let hi = expenseCur;
@@ -1234,21 +1291,35 @@
         else hi = mid;
       }
       const required = Math.floor(lo / 100) * 100;
-      if (required < SURVIVAL_FLOOR) {
-        expenseSide = { status: "below_floor", current: expenseCur, required, message: `\u9700\u628A\u6708\u652F\u51FA\u538B\u5230 ${formatCNY(required)} \u624D\u80FD\u8FFD\u5E73\uFF0C\u4F4E\u4E8E\u751F\u5B58\u5E95\u7EBF ${formatCNY(SURVIVAL_FLOOR)}/\u6708\uFF0C\u4E0D\u53EF\u884C\u3002` };
-      } else {
-        expenseSide = { status: "ok", current: expenseCur, required, message: `\u6BCF\u6708\u652F\u51FA\u81F3\u5C11\u538B\u5230 ${formatCNY(required)}\uFF08\u5F53\u524D ${formatCNY(expenseCur)}\uFF0C\u2212${formatCNY(expenseCur - required)}\uFF09\uFF0C36 \u4E2A\u6708\u672B\u5373\u53EF\u8FFD\u5E73\u3002` };
+      expenseSide = { status: "below_floor", current: expenseCur, required, message: `\u9700\u628A\u6708\u652F\u51FA\u538B\u5230 ${yuan(required)} \u624D\u80FD\u8FFD\u5E73\uFF0C\u4F4E\u4E8E\u751F\u5B58\u5E95\u7EBF ${yuan(SURVIVAL_FLOOR)}/\u6708\uFF0C\u4E0D\u53EF\u884C\u3002` };
+      const winnerCur = winner.monthlyIncome;
+      let rlo = 0;
+      let rhi = winnerCur;
+      if (finalOf(linkedIncomeRoute(winner, 0)) <= loserFinal) {
+        for (let i = 0; i < BISECT_ROUNDS; i++) {
+          const mid = (rlo + rhi) / 2;
+          if (finalOf(linkedIncomeRoute(winner, mid)) <= loserFinal) rlo = mid;
+          else rhi = mid;
+        }
       }
+      const guard = Math.ceil(rlo);
+      reverse = {
+        guard,
+        current: winnerCur,
+        winnerName: winner.routeName,
+        message: `\u82E5\u300C${winner.routeName}\u300D\u8D77\u59CB\u6708\u85AA\u964D\u81F3 ${yuan(guard)} \u4EE5\u4E0B\uFF08\u5F53\u524D ${yuan(winnerCur)}\uFF09\uFF0C3 \u5E74\u672B\u5B58\u6B3E\u5C06\u88AB\u300C${loser.routeName}\u300D\u53CD\u8D85\u3002`
+      };
     }
     const status = incomeSide.status === "ok" || expenseSide.status === "ok" ? "ok" : incomeSide.status === "below_floor" || expenseSide.status === "below_floor" ? "below_floor" : "unreachable";
-    return { status, gap, income: incomeSide, expense: expenseSide };
+    return { status, gap, income: incomeSide, expense: expenseSide, reverse };
   }
-  function dangerOf(result) {
+  function dangerOf(result, monthlyExpense) {
     const { amount, atMonth } = result.totals.minBalance;
     const rec = result.months[atMonth - 1];
     const events = result.eventTimeline.filter((e) => e.month === atMonth).map((e) => e.title);
     const broke = amount < 0;
-    const message = broke ? `\u300C${result.routeName}\u300D\u7B2C ${atMonth} \u6708\u8D44\u91D1\u65AD\u88C2\uFF0C\u7F3A\u53E3 ${formatCNY(-amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4EC5\u4F59 ${formatCNY(amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002`;
+    const ample = amount >= 3 * monthlyExpense;
+    const message = broke ? `\u300C${result.routeName}\u300D\u7B2C ${atMonth} \u6708\u8D44\u91D1\u65AD\u88C2\uFF0C\u7F3A\u53E3 ${formatCNY(-amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : ample ? `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4FDD\u6301\u5728 ${formatCNY(amount)}\uFF08\u5168\u7A0B\u5145\u88D5\uFF09${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4EC5\u4F59 ${formatCNY(amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002`;
     return { routeName: result.routeName, month: atMonth, amount, broke, events: events.length ? events : rec?.majorExpenseLabels ?? [], message };
   }
   function verdictOf(cmp) {
@@ -1294,7 +1365,7 @@
       headline,
       stamp,
       winnerName: abs < EVEN_THRESHOLD ? "\u5E76\u822A\u540C\u6E21" : winner.routeName,
-      danger: [dangerOf(a), dangerOf(b)],
+      danger: [dangerOf(a, a.monthlyExpense), dangerOf(b, b.monthlyExpense)],
       opportunity: { a: mk(a, b, 1), b: mk(b, a, -1) }
     };
   }
@@ -1313,6 +1384,7 @@
       applyShocks,
       rollBlackSwan,
       findCatchUp,
+      linkedIncomeRoute,
       verdictOf,
       fullDiagnosis,
       SURVIVAL_FLOOR,
@@ -1396,6 +1468,13 @@
     isShockActive(id, target) {
       return this._shocks.some((s) => s.id === id && s.target === target);
     }
+    /** 恢复风平浪静：清空全部压力旗与黑天鹅。 */
+    clearShocks(source) {
+      if (this._shocks.length === 0 && !this._swan) return;
+      this._shocks = [];
+      this._swan = null;
+      this.emit(source);
+    }
     /** 掷一枚黑天鹅（同时只保留一枚）；金额按受影响侧当前基数计算。 */
     rollSwan(target, source, rand = Math.random) {
       const ref = target === "B" ? this._base[1] : this._base[0];
@@ -1428,9 +1507,11 @@
   }
 
   // src/site/art.ts
-  var SEA_RATIO = 0.81;
-  var CHART_PAD = { l: 58, r: 26, t: 26, b: 36 };
+  var SEA_RATIO = 0.825;
+  var PROLOGUE_SEA_RATIO = 0.74;
+  var CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
   var ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 };
+  var FLAG_HANGS = [0.12, 0.335, 0.55, 0.765];
   function rng(seed) {
     let s = seed >>> 0;
     return () => {
@@ -1445,6 +1526,9 @@
     return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
     <pattern id="od-hatch45" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="6" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.08"/>
+    </pattern>
+    <pattern id="od-hatch-risk" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="7" stroke="var(--od-risk)" stroke-width="0.8" opacity="0.14"/>
     </pattern>
     <radialGradient id="od-beam-glow">
       <stop offset="0%" style="stop-color:var(--od-beam)" stop-opacity=".55"/>
@@ -1498,9 +1582,9 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
     <g style="opacity:var(--od-star-op)">${stars}</g>
-    ${ridge(horizon - h * 0.1, h * 0.1, 5, "var(--od-mtn1)")}
-    ${ridge(horizon - h * 0.055, h * 0.075, 9, "var(--od-mtn2)")}
-    ${ridge(horizon - h * 0.018, h * 0.05, 13, "var(--od-mtn3)")}
+    ${ridge(horizon - h * 0.085, h * 0.085, 5, "var(--od-mtn1)")}
+    ${ridge(horizon - h * 0.048, h * 0.062, 9, "var(--od-mtn2)")}
+    ${ridge(horizon - h * 0.016, h * 0.042, 13, "var(--od-mtn3)")}
     ${clouds}
   </svg>`;
   }
@@ -1525,7 +1609,7 @@
     }
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
-    ${grid}${waves}
+    ${grid}<g class="od-waves">${waves}</g>
     <path d="M 0 ${horizon} Q ${w * 0.25} ${horizon - 1.6} ${w * 0.5} ${horizon} T ${w} ${horizon}" fill="none" stroke="var(--od-ink)" stroke-width="1.2" opacity="0.55" stroke-linecap="round"/>
   </svg>`;
   }
@@ -1554,6 +1638,13 @@
     <path d="M10 60 q8 -3.4 16 0 q8 3.4 16 0 q8 -3.4 16 0" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
   </svg>`;
   }
+  function miniBoatSVG() {
+    return `<svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
+    <path d="M10 1 L10 12" stroke="var(--od-ink)" stroke-width="0.9"/>
+    <path d="M10 2 Q15 6 14 11 L10 11 Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1"/>
+    <path d="M4 13 Q10 16.5 16 13 L14.5 16 Q10 17.6 5.5 16 Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.9"/>
+  </svg>`;
+  }
   function lighthouse(x, baseY, towerH) {
     const topY = baseY - towerH;
     const lampY = topY + 12;
@@ -1565,7 +1656,7 @@
       stripes += `<path d="M ${x - hw} ${y} L ${x + hw} ${y} L ${x + hw + 1.4} ${y + 7} L ${x - hw - 1.4} ${y + 7} Z" fill="var(--od-wash-strong)" stroke="none" opacity="0.6"/>`;
     }
     const shade = `<path d="M ${x + 3} ${topY + 20} L ${x + halfAt(baseY)} ${baseY} L ${x + halfAt(baseY) - 6} ${baseY} L ${x + 1} ${topY + 20} Z" fill="url(#od-hatch45)" stroke="none"/>`;
-    return `<g>
+    return `<g class="od-lighthouse" role="button" tabindex="0" aria-label="\u706F\u5854\uFF1A\u70B9\u51FB\u89E6\u53D1\u5149\u675F\u626B\u5C04">
     <path d="M ${x - 165} ${lampY - 26} L ${x} ${lampY - 5} L ${x} ${lampY + 5} L ${x - 165} ${lampY + 30} Z" class="od-beam" fill="var(--od-beam)" stroke="none"/>
     <circle cx="${x}" cy="${lampY}" r="17" fill="url(#od-beam-glow)" class="od-lamp-glow"/>
     <path d="M ${x - 22} ${baseY} L ${x - 12} ${topY + 20} L ${x + 12} ${topY + 20} L ${x + 22} ${baseY} Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.2" stroke-linejoin="round"/>
@@ -1580,10 +1671,10 @@
     <path d="M ${x - 26} ${baseY} L ${x + 26} ${baseY}" stroke="var(--od-ink)" stroke-width="1.2"/>
   </g>`;
   }
-  function coastSVG(w, h) {
+  function coastSVG(w, h, towerH) {
     const waterY = h - ART_WATER.coast;
-    const lhX = w * 0.34;
-    const towerH = h * 0.52;
+    const lhX = w * 0.26;
+    const th = towerH ?? h * 0.52;
     const baseY = waterY - 10;
     const rocks = `M 0 ${waterY} L 0 ${waterY - 26} Q ${w * 0.08} ${waterY - 40} ${w * 0.16} ${waterY - 30} Q ${w * 0.24} ${waterY - 46} ${lhX - 30} ${baseY - 4} Q ${lhX} ${baseY - 12} ${lhX + 34} ${baseY - 2} Q ${w * 0.52} ${waterY - 18} ${w * 0.6} ${waterY - 6} Q ${w * 0.72} ${waterY - 12} ${w * 0.82} ${waterY} Z`;
     const breakwater = `<path d="M ${w * 0.6} ${waterY - 2} Q ${w * 0.78} ${waterY - 9} ${w * 0.98} ${waterY - 4}" fill="none" stroke="var(--od-ink)" stroke-width="1.1" opacity="0.5" stroke-linecap="round"/>`;
@@ -1597,7 +1688,7 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <path d="${rocks}" fill="var(--od-sand)" fill-opacity="0.55" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="${rocks}" fill="url(#od-hatch45)" stroke="none"/>
-    ${breakwater}${lighthouse(lhX, baseY, towerH)}${gulls}
+    ${breakwater}${lighthouse(lhX, baseY, th)}${gulls}
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/>
   </svg>`;
   }
@@ -1619,92 +1710,116 @@
   }
   function mastSVG(w, h) {
     const waterY = h - ART_WATER.mast;
-    const x = w * 0.5;
-    const topY = h * 0.05;
-    const yardY = topY + h * 0.1;
+    const x = w * 0.07;
+    const topY = h * 0.06;
+    const yardY = h * 0.1;
+    let hangers = "";
+    for (const f of FLAG_HANGS) {
+      const hx = w * f;
+      const hy = yardY + (hx - x) * (-6 / (w * 0.9));
+      hangers += `<line x1="${hx}" y1="${hy}" x2="${hx}" y2="${hy + 12}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.7"/>`;
+    }
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4"/>
-    <path d="M ${x - 2} ${yardY + 4} L ${x + w * 0.3} ${yardY - 6} L ${x + w * 0.3} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M ${x} ${topY} L ${x + w * 0.3} ${yardY - 6} M ${x} ${topY + 6} L ${x - w * 0.26} ${waterY - 6} M ${x} ${topY + 6} L ${x + w * 0.28} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
-    <path d="M ${x + w * 0.3} ${yardY - 5} L ${x + w * 0.3} ${yardY + 12}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.6"/>
+    <path d="M ${x - 2} ${yardY + 4} L ${w * 0.97} ${yardY - 6} L ${w * 0.97} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M ${x} ${topY} L ${x - w * 0.05} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
+    ${hangers}
     <circle cx="${x}" cy="${topY - 3}" r="2.2" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1"/>
     <path d="M ${x - 16} ${waterY} Q ${x} ${waterY - 6} ${x + 16} ${waterY}" fill="var(--od-sand)" fill-opacity="0.6" stroke="var(--od-ink)" stroke-width="1"/>
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/>
   </svg>`;
   }
   function flagClothSVG(label, sub) {
-    return `<svg width="132" height="56" viewBox="0 0 132 56" aria-hidden="true">
-    <line x1="3" y1="2" x2="3" y2="54" stroke="var(--od-ink)" stroke-width="1.1"/>
+    return `<svg width="120" height="70" viewBox="0 0 120 70" aria-hidden="true">
+    <line x1="3" y1="2" x2="3" y2="68" stroke="var(--od-ink)" stroke-width="1.1"/>
     <g filter="url(#od-wobble)">
-      <path class="od-flag-face" d="M4 5 Q66 0 128 6 Q120 17 128 28 Q66 35 4 30 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
+      <path class="od-flag-face" d="M4 4 Q60 0 116 5 Q110 27 116 51 Q60 57 4 52 Z" fill="var(--od-paper)" stroke-width="1.1" stroke-linejoin="round"/>
     </g>
-    <text class="od-flag-label" x="12" y="19" font-size="14" font-weight="700" fill="var(--od-ink)" style="font-family:var(--od-sans)">${esc(label)}</text>
-    <text class="od-flag-sub" x="12" y="28.5" font-size="12" fill="var(--od-secondary)" style="font-family:var(--od-mono)">${esc(sub)}</text>
+    <text class="od-flag-label" x="14" y="27" font-size="14" font-weight="700" fill="var(--od-ink)" style="font-family:var(--od-sans)">${esc(label)}</text>
+    <text class="od-flag-sub" x="14" y="49" font-size="12" fill="var(--od-label)" style="font-family:var(--od-mono)">${esc(sub)}</text>
   </svg>`;
   }
-  function shortMoney(v) {
+  function niceScale(lo, hi, maxTicks = 5) {
+    lo = Math.min(lo, 0);
+    hi = Math.max(hi, 0);
+    const span = Math.max(1, hi - lo);
+    const raw = span / maxTicks;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const norm = raw / mag;
+    const step = (norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10) * mag;
+    const sLo = Math.floor(lo / step) * step;
+    const sHi = Math.ceil(hi / step) * step;
+    const ticks = [];
+    for (let v = sLo; v <= sHi + step * 1e-3; v += step) ticks.push(Math.round(v));
+    return { lo: sLo, hi: sHi, step, ticks };
+  }
+  function moneyTick(v) {
+    const sign = v < 0 ? "\u2212" : "";
     const a = Math.abs(v);
-    const sign = v < 0 ? "-" : "";
-    if (a >= 1e4) return `${sign}\xA5${(a / 1e4).toFixed(a >= 1e6 ? 0 : 1)}\u4E07`;
+    if (a >= 1e4) {
+      const w = a / 1e4;
+      return `${sign}\xA5${Number.isInteger(w) ? w : w.toFixed(1)}\u4E07`;
+    }
     return `${sign}\xA5${Math.round(a).toLocaleString("zh-CN")}`;
   }
-  function savingsChartSVG(a, b, w, h) {
+  function voyageChartSVG(o) {
     const { l, r, t, b: pb } = CHART_PAD;
-    const iw = w - l - r;
-    const ih = h - t - pb;
-    const vals = [...a.months.map((m) => m.closingSavings), ...b.months.map((m) => m.closingSavings), 0];
-    let lo = Math.min(...vals);
-    let hi = Math.max(...vals);
-    const span = Math.max(1, hi - lo);
-    lo -= span * 0.08;
-    hi += span * 0.08;
-    const x = (m) => l + (m - 1) / 35 * iw;
-    const y = (v) => t + (1 - (v - lo) / (hi - lo)) * ih;
+    const iw = o.w - l - r;
+    const ih = o.h - t - pb;
+    const all = [...o.series[0].points, ...o.series[1].points];
+    const sc = niceScale(Math.min(...all), Math.max(...all));
+    const x = (m) => l + (m - 1) / (o.months - 1) * iw;
+    const y = (v) => t + (1 - (v - sc.lo) / (sc.hi - sc.lo)) * ih;
     const zeroY = y(0);
+    const prog = o.progress ?? o.months;
     let grid = "";
-    for (let i = 0; i <= 4; i++) {
-      const v = lo + (hi - lo) * i / 4;
+    for (const v of sc.ticks) {
       const gy = y(v);
-      grid += `<line x1="${l}" y1="${gy}" x2="${w - r}" y2="${gy}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.08"/>`;
-      grid += `<text x="${l - 8}" y="${gy + 4}" text-anchor="end" font-size="12" fill="var(--od-secondary)" style="font-family:var(--od-mono)">${shortMoney(v)}</text>`;
+      grid += `<line x1="${l}" y1="${gy}" x2="${o.w - r}" y2="${gy}" stroke="var(--od-ink)" stroke-width="0.6" opacity="${v === 0 ? 0 : 0.08}"/>`;
+      grid += `<text x="${l - 8}" y="${gy + 4}" text-anchor="end" font-size="13" fill="var(--od-label)" style="font-family:var(--od-mono)">${moneyTick(v)}</text>`;
     }
-    for (const m of [1, 6, 12, 18, 24, 30, 36]) {
-      grid += `<line x1="${x(m)}" y1="${t}" x2="${x(m)}" y2="${h - pb}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.06"/>`;
-      grid += `<text x="${x(m)}" y="${h - pb + 18}" text-anchor="middle" font-size="12" fill="var(--od-secondary)" style="font-family:var(--od-mono)">${m}\u6708</text>`;
+    for (const m of o.xLabels) {
+      grid += `<line x1="${x(m)}" y1="${t}" x2="${x(m)}" y2="${o.h - pb}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.06"/>`;
+      grid += `<text x="${x(m)}" y="${o.h - pb + 20}" text-anchor="middle" font-size="13" fill="var(--od-label)" style="font-family:var(--od-mono)">${m}\u6708</text>`;
     }
-    const deficit = lo < 0 ? `<rect x="${l}" y="${zeroY}" width="${iw}" height="${Math.max(0, h - pb - zeroY)}" fill="var(--od-risk-soft)"/><rect x="${l}" y="${zeroY}" width="${iw}" height="${Math.max(0, h - pb - zeroY)}" fill="url(#od-hatch45)"/><line x1="${l}" y1="${zeroY}" x2="${w - r}" y2="${zeroY}" stroke="var(--od-risk)" stroke-width="1" stroke-dasharray="5 4" opacity="0.7"/>` : "";
-    const line = (res, color) => {
-      const d = res.months.map((m, i) => `${i === 0 ? "M" : "L"} ${x(m.month).toFixed(1)} ${y(m.closingSavings).toFixed(1)}`).join(" ");
-      let dots = "";
-      for (const m of res.months) {
-        if (m.appliedEventIds.length > 0) {
-          dots += `<circle cx="${x(m.month).toFixed(1)}" cy="${y(m.closingSavings).toFixed(1)}" r="3" fill="var(--od-paper)" stroke="${color}" stroke-width="1.1"/>`;
-        }
+    const deficit = sc.lo < 0 ? `<rect x="${l}" y="${zeroY}" width="${iw}" height="${Math.max(0, o.h - pb - zeroY)}" fill="var(--od-risk-soft)" opacity="0.5"/><rect x="${l}" y="${zeroY}" width="${iw}" height="${Math.max(0, o.h - pb - zeroY)}" fill="url(#od-hatch-risk)"/><line x1="${l}" y1="${zeroY}" x2="${o.w - r}" y2="${zeroY}" stroke="var(--od-risk)" stroke-width="1" stroke-dasharray="5 4" opacity="0.75"/>` : `<line x1="${l}" y1="${zeroY}" x2="${o.w - r}" y2="${zeroY}" stroke="var(--od-risk)" stroke-width="1" stroke-dasharray="5 4" opacity="0.5"/>`;
+    const line = (s) => {
+      const n = Math.min(s.points.length, Math.floor(prog));
+      let d = "";
+      for (let i = 0; i < n; i++) d += `${i === 0 ? "M" : "L"} ${x(i + 1).toFixed(1)} ${y(s.points[i]).toFixed(1)} `;
+      if (prog > n && n < s.points.length) {
+        const f = prog - n;
+        const v = (s.points[n - 1] ?? s.points[0]) + ((s.points[n] ?? s.points[n - 1]) - (s.points[n - 1] ?? s.points[0])) * f;
+        d += `L ${x(prog).toFixed(1)} ${y(v).toFixed(1)}`;
       }
-      return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+      let dots = "";
+      for (const m of s.events) {
+        if (m <= prog) dots += `<circle cx="${x(m).toFixed(1)}" cy="${y(s.points[m - 1]).toFixed(1)}" r="3.2" fill="var(--od-paper)" stroke="${s.color}" stroke-width="1.1"/>`;
+      }
+      return `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="1.25" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
     };
-    let reefs = "";
-    const negMonths = [...new Set([...a.months, ...b.months].filter((m) => m.closingSavings < 0).map((m) => m.month))];
-    negMonths.forEach((m, i) => {
-      const rx = x(m);
-      const ry = zeroY + 7 + i % 2 * 6;
-      reefs += `<path d="M ${rx - 5} ${ry + 6} L ${rx} ${ry} L ${rx + 5} ${ry + 6} Z" fill="var(--od-risk)" opacity="0.75"/>`;
-    });
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="36 \u4E2A\u6708\u8D44\u4EA7\u8D70\u52BF\u56FE">
+    let rings = "";
+    if (o.highlight != null && o.highlight <= prog) {
+      for (const s of o.series) {
+        rings += `<circle class="node-ring" cx="${x(o.highlight).toFixed(1)}" cy="${y(s.points[o.highlight - 1]).toFixed(1)}" r="7" fill="none" stroke="${s.color}" stroke-width="1.2"/>`;
+        rings += `<circle cx="${x(o.highlight).toFixed(1)}" cy="${y(s.points[o.highlight - 1]).toFixed(1)}" r="4" fill="var(--od-paper)" stroke="${s.color}" stroke-width="1.25"/>`;
+      }
+    }
+    return `<svg width="${o.w}" height="${o.h}" viewBox="0 0 ${o.w} ${o.h}" role="img" aria-label="${esc(o.aria)}">
     ${grid}${deficit}
-    ${line(b, "var(--od-b)")}
-    ${line(a, "var(--od-now)")}
-    ${reefs}
-    <g style="font-family:var(--od-sans)" font-size="12">
-      <line x1="${w - r - 118}" y1="${t - 8}" x2="${w - r - 96}" y2="${t - 8}" stroke="var(--od-now)" stroke-width="1.25"/>
-      <text x="${w - r - 90}" y="${t - 4}" fill="var(--od-secondary)">\u822A\u7EBF A</text>
-      <line x1="${w - r - 46}" y1="${t - 8}" x2="${w - r - 24}" y2="${t - 8}" stroke="var(--od-b)" stroke-width="1.25"/>
-      <text x="${w - r - 18}" y="${t - 4}" fill="var(--od-secondary)">\u822A\u7EBF B</text>
+    ${line(o.series[1])}
+    ${line(o.series[0])}
+    ${rings}
+    <g style="font-family:var(--od-sans)" font-size="13">
+      <line x1="${o.w - r - 128}" y1="${t - 10}" x2="${o.w - r - 106}" y2="${t - 10}" stroke="var(--od-now)" stroke-width="1.25"/>
+      <text x="${o.w - r - 100}" y="${t - 6}" fill="var(--od-label)">\u822A\u7EBF A</text>
+      <line x1="${o.w - r - 52}" y1="${t - 10}" x2="${o.w - r - 30}" y2="${t - 10}" stroke="var(--od-b)" stroke-width="1.25"/>
+      <text x="${o.w - r - 24}" y="${t - 6}" fill="var(--od-label)">\u822A\u7EBF B</text>
     </g>
   </svg>`;
   }
-  function destSVG(w, h) {
+  function destSVG(w, h, towerH) {
     const waterY = h - ART_WATER.dest;
     const x = w * 0.68;
     const baseY = waterY - 8;
@@ -1712,9 +1827,98 @@
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <path d="${rocks}" fill="var(--od-sand)" fill-opacity="0.55" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="${rocks}" fill="url(#od-hatch45)" stroke="none"/>
-    ${lighthouse(x, baseY, h * 0.56)}
+    ${lighthouse(x, baseY, towerH ?? h * 0.56)}
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/>
   </svg>`;
+  }
+  function logoSVG() {
+    return `<svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <path d="M14 3.5V20.5" stroke="#1F5C7A" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="rgba(196,62,107,.13)" stroke="#C43E6B" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="rgba(31,92,122,.1)" stroke="#1F5C7A" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="#C43E6B" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="#1F5C7A" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="#C43E6B" stroke-width="1.4" stroke-linecap="round"/>
+  </svg>`;
+  }
+  function bottleSVG(tone) {
+    const color = tone === "magenta" ? "var(--od-now)" : "var(--od-b)";
+    return `<svg width="24" height="54" viewBox="0 0 24 54" fill="none" aria-hidden="true">
+    <path d="M9.5 3h5v5.5c0 1.8 4.5 4.2 4.5 9.2v24.6c0 3.6-2.4 6.2-6 6.2h-2.5c-3.6 0-6-2.6-6-6.2V17.7c0-5 4.5-7.4 4.5-9.2V3Z" fill="var(--od-panel)" stroke="${color}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M9 3h6v4H9z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width=".9"/>
+    <path d="M10.5 18.5h3v13h-3z" fill="var(--od-paper)" stroke="${color}" stroke-width=".9" transform="rotate(8 12 25)"/>
+    <path d="M8 35.5c2.5-1.6 5.2 1.6 8 0" stroke="${color}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
+    <path d="M7.5 18c-1.2 3-1.2 6.5-.6 9.5" stroke="var(--od-paper)" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+  </svg>`;
+  }
+  function buoySVG() {
+    return `<svg width="54" height="78" viewBox="0 0 54 78" fill="none" aria-hidden="true">
+    <path d="M27 4v43" stroke="var(--od-ink)" stroke-width="1.05" stroke-linecap="round"/>
+    <path d="M27 7l17 5-17 6Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M14 43c0-7 5.8-12 13-12s13 5 13 12-5.8 13-13 13-13-6-13-13Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1"/>
+    <path d="M14 43h26M18 50h18" stroke="var(--od-now)" stroke-width="1.1"/>
+    <path d="M7 61q6-3.5 12 0t12 0 12 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M12 67q5-2.8 10 0t10 0 10 0" stroke="var(--od-tick)" stroke-width=".8" stroke-linecap="round" opacity=".65"/>
+    <circle cx="27" cy="4" r="1.8" fill="var(--od-now)"/>
+  </svg>`;
+  }
+  function dockSVG() {
+    return `<svg width="220" height="126" viewBox="0 0 220 126" fill="none" aria-hidden="true">
+    <path d="M10 104L176 56l34 12-166 49Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.05" stroke-linejoin="round"/>
+    <path d="M28 100l145-42M43 110l145-42M59 117l145-42" stroke="var(--od-ink)" stroke-width=".75" opacity=".55"/>
+    <path d="M24 92v29M72 79v32M122 65v32M174 54v31" stroke="var(--od-ink)" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M20 94q4-7 8 0M68 81q4-7 8 0M118 67q4-7 8 0M170 56q4-7 8 0" stroke="var(--od-ink)" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M42 91q28-19 70-29" stroke="var(--od-secondary)" stroke-width=".85" stroke-dasharray="3 3" opacity=".7"/>
+    <circle cx="181" cy="92" r="7" stroke="var(--od-now)" stroke-width="1"/>
+    <path d="M181 85q-9 7 0 14 9-7 0-14Z" stroke="var(--od-now)" stroke-width=".9"/>
+    <path d="M0 117q28-4 55 0t55 0 55 0 55 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
+  </svg>`;
+  }
+  function gullSVG() {
+    return `<svg width="34" height="16" viewBox="0 0 34 16" fill="none" aria-hidden="true">
+    <path d="M2 10q7-7 14 0 7-7 14 0" stroke="var(--od-secondary)" stroke-width="1" stroke-linecap="round"/>
+  </svg>`;
+  }
+  function rainSVG(w, h) {
+    const r = rng(907);
+    let lines = "";
+    for (let i = 0; i < Math.max(34, Math.floor(w / 34)); i++) {
+      const x = r() * w;
+      const y = r() * h;
+      const len = 8 + r() * 14;
+      lines += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l-3.5 ${len.toFixed(1)}" stroke="var(--od-tick)" stroke-width=".7" stroke-linecap="round" opacity="${(0.12 + r() * 0.24).toFixed(2)}"/>`;
+    }
+    return `<svg class="weather-rain" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${lines}</svg>`;
+  }
+  function glintSVG(w, h) {
+    const r = rng(311);
+    const horizon = h * SEA_RATIO;
+    let glints = "";
+    for (let i = 0; i < 30; i++) {
+      const x = r() * w;
+      const y = horizon + 7 + r() * (h - horizon - 14);
+      const len = 2 + r() * 7;
+      glints += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}M${x.toFixed(1)} ${(y - 1.5).toFixed(1)}v3" stroke="var(--od-beam)" stroke-width=".75" stroke-linecap="round" opacity="${(0.2 + r() * 0.45).toFixed(2)}"/>`;
+    }
+    return `<svg class="water-glints" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${glints}</svg>`;
+  }
+  function seaEcologyHTML(data, w, h) {
+    return `<div class="sky-gulls" aria-hidden="true">
+      <span style="left:12%;top:21%;animation-delay:-1.2s">${gullSVG()}</span>
+      <span style="left:18%;top:25%;animation-delay:-3.8s">${gullSVG()}</span>
+      <span style="left:71%;top:17%;animation-delay:-2.4s">${gullSVG()}</span>
+    </div>
+    <div class="sea-ecology-band">
+      <div class="sea-dock" aria-hidden="true">${dockSVG()}</div>
+      ${data.buoys.map((b, i) => `<button class="year-buoy year-buoy-${i}" type="button" data-buoy="${i}" aria-expanded="false" aria-label="\u67E5\u770B\u7B2C ${b.month} \u6708\u5E74\u5EA6\u6D6E\u6807">
+        ${buoySVG()}<span class="buoy-year">${b.month}\u6708</span><span class="buoy-note">${esc(b.text)}</span>
+      </button>`).join("")}
+      ${data.bottles.map((text, i) => `<button class="drift-bottle drift-bottle-${i}" type="button" data-bottle="${i}" aria-expanded="false" aria-label="\u67E5\u770B\u7B2C ${i + 1} \u53EA\u6F02\u6D41\u74F6">
+        ${bottleSVG(i % 2 === 0 ? "magenta" : "blue")}<span class="bottle-note">${esc(text)}</span>
+      </button>`).join("")}
+      <div class="sea-fog" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    ${rainSVG(w, h)}${glintSVG(w, h)}`;
   }
   function compassSVG() {
     return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -1725,12 +1929,14 @@
   }
 
   // src/site/voyage.ts
-  var ACT_COUNT = 5;
+  var ACT_COUNT = 6;
   var LAMBDA = 4.5;
   var MAGNET_IDLE_MS = 240;
   var MAGNET_GLIDE_MS = 420;
   var JUMP_GLIDE_MS = 640;
+  var SCALE_LABELS = ["00 \u5E8F\u5E55", "01 \u8BBE\u5B9A", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE", "04 \u66F2\u7EBF", "05 \u5224\u51B3"];
   var SKY_DAY = [
+    [[227, 216, 204], [244, 238, 226]],
     [[232, 223, 210], [244, 239, 228]],
     [[220, 230, 232], [242, 241, 233]],
     [[201, 212, 214], [232, 234, 228]],
@@ -1738,12 +1944,15 @@
     [[227, 198, 192], [240, 226, 214]]
   ];
   var SKY_NIGHT = [
+    [[13, 20, 31], [12, 18, 27]],
     [[19, 28, 42], [15, 22, 32]],
     [[16, 26, 40], [15, 22, 32]],
     [[18, 32, 44], [16, 24, 35]],
     [[26, 34, 48], [19, 26, 38]],
     [[36, 36, 56], [22, 26, 40]]
   ];
+  var STORM_DAY = [[164, 174, 180], [206, 210, 205]];
+  var STORM_NIGHT = [[9, 15, 25], [11, 17, 27]];
   var WAKE_SVG = `<svg class="wake" width="72" height="12" viewBox="0 0 72 12" aria-hidden="true">
   <path d="M2 5 Q 18 1.5 34 5 T 70 5" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
   <path d="M8 9 Q 24 6 40 9 T 66 9" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity="0.6" stroke-linecap="round"/>
@@ -1752,11 +1961,14 @@
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   }
   function lerpColor(a, b, t) {
-    const c = a.map((v, i) => Math.round(v + ((b[i] ?? v) - v) * t));
-    return `rgb(${c[0]},${c[1]},${c[2]})`;
+    return a.map((v, i) => v + ((b[i] ?? v) - v) * t);
+  }
+  function rgb(c) {
+    return `rgb(${Math.round(c[0] ?? 0)},${Math.round(c[1] ?? 0)},${Math.round(c[2] ?? 0)})`;
   }
   var Voyage = class {
     constructor(container, opts) {
+      this.scaleStops = [];
       this.target = 0;
       this.cur = 0;
       this.raf = 0;
@@ -1768,12 +1980,25 @@
       this.chapter = -1;
       this.night = false;
       this.lastSky = "";
+      this.storm = false;
+      this.stormK = 0;
       this.W = 0;
       this.H = 0;
       this.range = 1;
       this.mobile = false;
       this.reduced = false;
       this.acts = [];
+      this.boatNames = ["\u822A\u7EBF A", "\u822A\u7EBF B"];
+      this.boatSavings = [0, 0];
+      this.boatSeries = [Array(36).fill(0), Array(36).fill(0)];
+      this.seaData = {
+        bottles: ["\u7B49\u5F85\u771F\u5B9E\u8D26\u672C\u3002", "\u7B49\u5F85\u771F\u5B9E\u8D26\u672C\u3002", "\u7B49\u5F85\u771F\u5B9E\u8D26\u672C\u3002", "\u7B49\u5F85\u771F\u5B9E\u8D26\u672C\u3002"],
+        buoys: [12, 24, 36].map((month) => ({ month, text: `\u7B2C ${month} \u6708 \xB7 \u7B49\u5F85\u771F\u5B9E\u8D26\u672C` }))
+      };
+      this.race = null;
+      this.noteSide = null;
+      this.curLeadPx = 0;
+      this.seaRatio = SEA_RATIO;
       this.markInput = () => {
         this.lastInputT = performance.now();
         this.glide = null;
@@ -1786,6 +2011,52 @@
           this.lastT = performance.now();
           this.raf = requestAnimationFrame(this.tick);
         }
+      };
+      this.onSeaLifeClick = (e) => {
+        const trigger = e.target.closest("[data-bottle], [data-buoy]");
+        if (!trigger) return;
+        const open = !trigger.classList.contains("is-open");
+        this.seaLife.querySelectorAll("[data-bottle], [data-buoy]").forEach((el) => {
+          el.classList.remove("is-open");
+          el.setAttribute("aria-expanded", "false");
+        });
+        trigger.classList.toggle("is-open", open);
+        trigger.setAttribute("aria-expanded", String(open));
+      };
+      this.onSeaClick = (e) => {
+        if (this.mobile || this.reduced) return;
+        const seaY = this.H * this.seaRatio;
+        if (e.clientY < seaY + 2) return;
+        if (e.target.closest("button, input, select, a, .boat")) return;
+        const rip = document.createElement("div");
+        rip.className = "sea-ripple";
+        rip.style.left = `${e.clientX}px`;
+        rip.style.top = `${e.clientY}px`;
+        let splash = "";
+        for (let i = 0; i < 4; i++) {
+          const sx = (i - 1.5) * 9;
+          const sy = -14 - i % 2 * 8;
+          splash += `<b style="--sx:${sx}px; --sy:${sy}px; left:${sx / 3}px"></b>`;
+        }
+        rip.innerHTML = `<i></i><i></i>${splash}`;
+        this.seaFx.appendChild(rip);
+        window.setTimeout(() => rip.remove(), 760);
+      };
+      this.onLighthouse = (e) => {
+        const g = e.target.closest(".od-lighthouse");
+        if (!g) return;
+        g.classList.remove("is-pulsing");
+        void g.getBoundingClientRect();
+        g.classList.add("is-pulsing");
+        window.setTimeout(() => g.classList.remove("is-pulsing"), 950);
+      };
+      this.onLighthouseKey = (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const g = e.target.closest?.(".od-lighthouse");
+        if (!g) return;
+        e.preventDefault();
+        g.classList.add("is-pulsing");
+        window.setTimeout(() => g.classList.remove("is-pulsing"), 950);
       };
       this.layout = () => {
         this.W = window.innerWidth;
@@ -1800,6 +2071,7 @@
           this.bg.innerHTML = "";
           this.fg.innerHTML = "";
           this.seaHost.innerHTML = seaLayer(this.W, this.H);
+          this.seaLife.innerHTML = "";
           this.acts.forEach((a) => {
             a.style.left = "";
             a.style.width = "";
@@ -1811,19 +2083,21 @@
         }
         this.bg.style.width = `${this.W * 2.2}px`;
         this.mid.style.width = `${this.W * ACT_COUNT}px`;
-        this.fg.style.width = `${this.W * 6}px`;
+        this.fg.style.width = `${this.W * (ACT_COUNT + 1)}px`;
         this.bg.style.height = `${this.H}px`;
         this.mid.style.height = `${this.H}px`;
         this.fg.style.height = `${this.H}px`;
         this.bg.innerHTML = bgLayer(this.W * 2.2, this.H);
         this.seaHost.innerHTML = seaLayer(this.W * ACT_COUNT, this.H);
-        this.fg.innerHTML = fgLayer(this.W * 6, this.H);
+        this.fg.innerHTML = fgLayer(this.W * (ACT_COUNT + 1), this.H);
+        this.renderSeaLife();
         this.acts.forEach((a, i) => {
           a.style.left = `${i * this.W}px`;
           a.style.width = `${this.W}px`;
         });
       };
       this.onScroll = () => {
+        this.hideBoatNote();
         if (this.mobile) {
           const y = window.scrollY;
           let idx = 0;
@@ -1871,10 +2145,13 @@
         this.bg.style.transform = `translate3d(${-p * travel * 0.3}px,0,0)`;
         this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
         this.fg.style.transform = `translate3d(${-p * travel * 1.25}px,0,0)`;
-        this.paintSky(p);
+        this.paintSky(p, dt);
         this.setChapter(Math.round(p * (ACT_COUNT - 1)));
         this.opts.onProgress(p);
+        this.scaleBoat.style.left = `${(p * 100).toFixed(2)}%`;
+        this.placeSea(p);
         this.placeBoats(p, t, dt);
+        this.positionBoatNote();
       };
       this.container = container;
       this.opts = opts;
@@ -1886,12 +2163,34 @@
       this.reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const boats = document.createElement("div");
       boats.className = "boats";
-      boats.innerHTML = `<div class="boat boat-a">${boatSVG("magenta", 76)}${WAKE_SVG}</div><div class="boat boat-b">${boatSVG("ink", 68)}${WAKE_SVG}</div>`;
+      boats.innerHTML = `<div class="boat boat-a" role="button" tabindex="0" aria-label="\u63A2\u67E5\u822A\u7EBF A \u5C0F\u8239">${boatSVG("magenta", 76)}${WAKE_SVG}</div><div class="boat boat-b" role="button" tabindex="0" aria-label="\u63A2\u67E5\u822A\u7EBF B \u5C0F\u8239">${boatSVG("ink", 68)}${WAKE_SVG}</div>`;
       this.stage.appendChild(boats);
       this.boatA = boats.querySelector(".boat-a");
       this.boatB = boats.querySelector(".boat-b");
       this.wakeA = this.boatA.querySelector(".wake");
       this.wakeB = this.boatB.querySelector(".wake");
+      this.boatNote = document.createElement("div");
+      this.boatNote.className = "boat-note";
+      this.boatNote.hidden = true;
+      this.stage.appendChild(this.boatNote);
+      this.seaFx = document.createElement("div");
+      this.seaFx.className = "sea-fx";
+      this.stage.appendChild(this.seaFx);
+      this.seaLife = document.createElement("div");
+      this.seaLife.className = "sea-life";
+      this.stage.appendChild(this.seaLife);
+      this.seaLife.addEventListener("click", this.onSeaLifeClick);
+      const scale = document.createElement("div");
+      scale.className = "voyage-scale";
+      scale.setAttribute("aria-label", "\u516D\u7AD9\u822A\u7A0B\u523B\u5EA6");
+      scale.innerHTML = `<div class="scale-track">
+      ${SCALE_LABELS.map((s, i) => `<button class="scale-stop" data-stop="${i}" type="button" style="left:${i / (ACT_COUNT - 1) * 100}%" title="${s}">${s.slice(0, 2)}</button>`).join("")}
+      <span class="scale-boat">${miniBoatSVG()}</span>
+    </div>`;
+      this.stage.appendChild(scale);
+      this.scaleBoat = scale.querySelector(".scale-boat");
+      this.scaleStops = Array.from(scale.querySelectorAll(".scale-stop"));
+      this.scaleStops.forEach((b) => b.addEventListener("click", () => this.opts.onJump(Number(b.dataset.stop))));
       this.acts = Array.from(this.mid.querySelectorAll(".act"));
       window.addEventListener("scroll", this.onScroll, { passive: true });
       window.addEventListener("resize", this.layout);
@@ -1900,6 +2199,20 @@
       window.addEventListener("pointerdown", this.markInput, { passive: true });
       window.addEventListener("keydown", this.markInput);
       document.addEventListener("visibilitychange", this.onVis);
+      this.stage.addEventListener("pointerdown", this.onSeaClick);
+      this.container.addEventListener("click", this.onLighthouse);
+      this.container.addEventListener("keydown", this.onLighthouseKey);
+      for (const [boat, side] of [[this.boatA, 0], [this.boatB, 1]]) {
+        boat.addEventListener("pointerenter", () => this.showBoatNote(side));
+        boat.addEventListener("click", () => this.showBoatNote(side));
+        boat.addEventListener("pointerleave", () => this.hideBoatNote());
+        boat.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            this.showBoatNote(side);
+          }
+        });
+      }
       this.layout();
       this.onScroll();
       this.lastT = performance.now();
@@ -1910,9 +2223,63 @@
       this.night = night;
       this.lastSky = "";
     }
+    /** 赤字风暴：天空转沉 + 海面浪速加快 */
+    setStorm(on) {
+      if (this.storm === on) return;
+      this.storm = on;
+      this.stage.classList.toggle("is-storm", on);
+      this.lastSky = "";
+    }
+    /** 小船探查数据：航线名、当前幕存款与完整 36 月连续序列。 */
+    setBoatData(names, savings, series) {
+      this.boatNames = names;
+      this.boatSavings = savings;
+      this.boatSeries = series;
+      if (this.noteSide !== null) this.fillBoatNote(this.noteSide);
+    }
+    setSeaData(data) {
+      this.seaData = data;
+      this.renderSeaLife();
+    }
+    renderSeaLife() {
+      this.seaLife.innerHTML = this.mobile ? "" : seaEcologyHTML(this.seaData, this.W, this.H);
+    }
+    /** 第 4 幕播放期间：船身位跟随播放月份实时拉锯，仍经过同一低通通道。 */
+    setRace(month, a = 0, b = 0) {
+      this.race = month === null ? null : { month, a, b };
+    }
+    showBoatNote(side) {
+      this.noteSide = side;
+      this.fillBoatNote(side);
+      this.boatNote.hidden = false;
+      this.positionBoatNote();
+    }
+    fillBoatNote(side) {
+      const current = this.savingsAtProgress(this.cur);
+      const s = this.race ? side === 0 ? this.race.a : this.race.b : this.cur <= 0.2 ? this.boatSavings[side] : current[side];
+      const cls = side === 0 ? "side-a-text" : "side-b-text";
+      const money = `${s < 0 ? "\u2212" : ""}\xA5${Math.abs(Math.round(s)).toLocaleString("zh-CN")}`;
+      const name = this.boatNames[side].replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
+      this.boatNote.innerHTML = `<strong class="${cls}">${name}</strong> \xB7 \u5F53\u524D\u5B58\u6B3E <span class="num ${s < 0 ? "risk-text" : cls}">${money}</span>`;
+    }
+    positionBoatNote() {
+      if (this.noteSide === null || this.boatNote.hidden) return;
+      const boat = this.noteSide === 0 ? this.boatA : this.boatB;
+      const m = /translate3d\(([-\d.]+)px, ([-\d.]+)px/.exec(boat.style.transform);
+      if (!m) return;
+      const bx = Number(m[1]) + (this.noteSide === 0 ? 38 : 34);
+      const by = Number(m[2]) - 4;
+      this.boatNote.style.left = `${Math.min(this.W - 130, Math.max(130, bx))}px`;
+      this.boatNote.style.top = `${by}px`;
+    }
+    hideBoatNote() {
+      this.noteSide = null;
+      this.boatNote.hidden = true;
+    }
     setChapter(i) {
       if (i !== this.chapter) {
         this.chapter = i;
+        this.scaleStops.forEach((b, k) => b.classList.toggle("is-current", k === i));
         this.opts.onChapter(i);
       }
     }
@@ -1925,39 +2292,79 @@
       this.glide = { from: window.scrollY, to: toY, start: performance.now(), dur };
       this.glideExpectedY = window.scrollY;
     }
-    paintSky(p) {
+    paintSky(p, dt) {
       const kf = this.night ? SKY_NIGHT : SKY_DAY;
-      const f = Math.min(3.999, Math.max(0, p * (ACT_COUNT - 1)));
+      const f = Math.min(kf.length - 1 - 1e-3, Math.max(0, p * (ACT_COUNT - 1)));
       const i = Math.floor(f);
       const t = f - i;
-      const top = lerpColor(kf[i][0], kf[i + 1][0], t);
-      const bottom = lerpColor(kf[i][1], kf[i + 1][1], t);
-      const key = `${top}|${bottom}`;
+      let top = lerpColor(kf[i][0], kf[i + 1][0], t);
+      let bottom = lerpColor(kf[i][1], kf[i + 1][1], t);
+      const stormTarget = this.storm ? 1 : 0;
+      this.stormK += (stormTarget - this.stormK) * (1 - Math.exp(-3 * dt));
+      if (this.stormK > 5e-3) {
+        const sk = this.night ? STORM_NIGHT : STORM_DAY;
+        top = lerpColor(top, sk[0], this.stormK * 0.55);
+        bottom = lerpColor(bottom, sk[1], this.stormK * 0.55);
+      }
+      const key = `${rgb(top)}|${rgb(bottom)}`;
       if (key === this.lastSky) return;
       this.lastSky = key;
-      this.stage.style.setProperty("--od-sky-top", top);
-      this.stage.style.setProperty("--od-sky-bottom", bottom);
+      this.stage.style.setProperty("--od-sky-top", rgb(top));
+      this.stage.style.setProperty("--od-sky-bottom", rgb(bottom));
+    }
+    placeSea(p) {
+      const opening = Math.min(1, Math.max(0, p / 0.2));
+      this.seaRatio = PROLOGUE_SEA_RATIO + (SEA_RATIO - PROLOGUE_SEA_RATIO) * opening;
+      const seaHeight = 1 - this.seaRatio;
+      const scaleY = seaHeight / (1 - SEA_RATIO);
+      const shiftY = (this.seaRatio - SEA_RATIO) * this.H;
+      this.stage.style.setProperty("--sea-top", `${(this.seaRatio * this.H).toFixed(2)}px`);
+      this.stage.style.setProperty("--sea-height", `${(seaHeight * this.H).toFixed(2)}px`);
+      this.stage.style.setProperty("--sea-shift", `${shiftY.toFixed(2)}px`);
+      this.stage.style.setProperty("--sea-scale", scaleY.toFixed(5));
+    }
+    savingsAtProgress(p) {
+      if (p <= 0.2) return [this.boatSavings[0], this.boatSavings[1]];
+      const u = (p - 0.2) / 0.8;
+      const m = u * 35;
+      const i0 = Math.floor(m);
+      const i1 = Math.min(35, i0 + 1);
+      const frac = m - i0;
+      const a0 = this.boatSeries[0][i0] ?? 0;
+      const a1 = this.boatSeries[0][i1] ?? a0;
+      const b0 = this.boatSeries[1][i0] ?? 0;
+      const b1 = this.boatSeries[1][i1] ?? b0;
+      return [a0 + (a1 - a0) * frac, b0 + (b1 - b0) * frac];
     }
     placeBoats(p, t, dt) {
-      const seaY = this.H * SEA_RATIO;
-      const x = this.W * (0.13 + p * 0.6);
-      const diverge = Math.min(1, Math.max(0, (p - 0.12) / 0.3));
-      const bobA = Math.sin(t / 620) * 3;
-      const bobB = Math.sin(t / 700 + 1.4) * 3;
-      const yA = seaY - 40 - diverge * 14 + bobA;
-      const yB = seaY + 4 + diverge * 16 + bobB;
+      const seaY = this.H * this.seaRatio;
+      const x = this.W * (0.16 + p * 0.58);
+      const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8));
+      const bobA = Math.sin(t / 620) * 2.4;
+      const bobB = Math.sin(t / 700 + 1.4) * 2.4;
+      const yA = seaY - 30 - diverge * 8 + bobA;
+      const yB = seaY + 2 + diverge * 8 + bobB;
+      let [savA, savB] = this.savingsAtProgress(p);
+      if (this.race) {
+        savA = this.race.a;
+        savB = this.race.b;
+      }
+      const targetLeadPx = p <= 0.2 && !this.race ? 0 : Math.tanh((savA - savB) / 25e4) * 68;
+      this.curLeadPx += (targetLeadPx - this.curLeadPx) * (1 - Math.exp(-6 * dt));
+      const leadX = this.curLeadPx;
+      const n = leadX / 68;
       const velocity = this.target - this.cur;
       const heelTarget = Math.max(-5, Math.min(5, velocity * 260));
       this.heel += (heelTarget - this.heel) * (1 - Math.exp(-9 * dt));
       const speed = Math.min(1, Math.abs(velocity) * 18);
-      const wakeOp = Math.min(0.45, Math.abs(velocity) * 26);
       const dir = velocity >= 0 ? 1 : -1;
-      for (const [boat, wake, y, bx, heelScale] of [
-        [this.boatA, this.wakeA, yA, x, 1],
-        [this.boatB, this.wakeB, yB, x - 26, 0.8]
-      ]) {
-        boat.style.transform = `translate3d(${bx}px, ${y}px, 0) rotate(${this.heel * heelScale}deg)`;
-        wake.style.opacity = wakeOp.toFixed(3);
+      const rows = [
+        [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0],
+        [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0]
+      ];
+      for (const [boat, wake, y, bx, heelScale, leadWake] of rows) {
+        boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale).toFixed(2)}deg)`;
+        wake.style.opacity = Math.min(0.5, Math.abs(velocity) * 26 + leadWake).toFixed(3);
         wake.style.left = dir > 0 ? "-74px" : "80px";
         wake.style.transform = `scaleX(${dir * (0.4 + speed * 0.8)})`;
       }
@@ -1989,11 +2396,17 @@
       window.removeEventListener("pointerdown", this.markInput);
       window.removeEventListener("keydown", this.markInput);
       document.removeEventListener("visibilitychange", this.onVis);
+      this.stage.removeEventListener("pointerdown", this.onSeaClick);
+      this.seaLife.removeEventListener("click", this.onSeaLifeClick);
+      this.container.removeEventListener("click", this.onLighthouse);
+      this.container.removeEventListener("keydown", this.onLighthouseKey);
     }
   };
 
   // src/site/nav.ts
-  var CHAPTERS = ["01 \u8BBE\u5B9A\u8D77\u70B9", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE\u53D8\u6570", "04 \u4E09\u5E74\u66F2\u7EBF", "05 \u7EC8\u5C40\u5224\u51B3"];
+  var CHAPTERS = ["00 \u5E8F\u5E55", "01 \u8BBE\u5B9A", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE", "04 \u66F2\u7EBF", "05 \u5224\u51B3"];
+  var ICON_DRAWER = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.5" fill="var(--od-paper)"/><circle cx="11" cy="8" r="1.5" fill="var(--od-paper)"/><circle cx="7" cy="12" r="1.5" fill="var(--od-paper)"/></svg>';
+  var ICON_RESET = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 6.2A5.2 5.2 0 1 1 3 9.4"/><path d="M3.2 2.8v3.6h3.6"/></svg>';
   var Nav = class {
     constructor(opts) {
       this.opts = opts;
@@ -2001,21 +2414,24 @@
       nav.className = "topnav";
       nav.setAttribute("aria-label", "\u4E3B\u5BFC\u822A");
       nav.innerHTML = `
-      <div class="nav-brand">
-        <span class="brand-name">One Decision</span>
-        <span class="brand-sub">36\u4E2A\u6708\u5E73\u884C\u4EBA\u751F\u6A21\u62DF\u5668</span>
-      </div>
-      <div class="nav-steps" role="tablist" aria-label="\u4E94\u5E55\u5BFC\u822A">
-        ${CHAPTERS.map((c, i) => `<button class="nav-step" data-jump="${i}" type="button" role="tab">${c}</button>`).join("")}
+      <button class="nav-brand" data-brand type="button" aria-label="One Decision\uFF0C\u56DE\u5230\u542F\u822A\u5E8F\u5E55">
+        ${logoSVG()}<span class="brand-name">One Decision</span>
+      </button>
+      <div class="nav-steps" role="tablist" aria-label="\u516D\u5E55\u5BFC\u822A">
+        ${CHAPTERS.map((c, i) => {
+        const [index, name] = c.split(" ");
+        return `<button class="nav-step" data-jump="${i}" type="button" role="tab" aria-selected="false" title="${c}" aria-label="${c}"><span class="nav-step-index">${index}</span><span class="nav-step-name">${name}</span></button>`;
+      }).join("")}
       </div>
       <div class="nav-actions">
-        <button class="nav-theme" data-theme type="button" aria-pressed="false">${compassSVG()}<span data-theme-label>\u7EB8\u672C\u767D\u5929</span></button>
-        <button class="nav-drawer" data-drawer type="button"><span aria-hidden="true">\u2699</span> \u5168\u90E8\u53C2\u6570\u4E0E\u4E8B\u4EF6</button>
-        <button class="nav-reset" data-reset type="button"><span aria-hidden="true">\u21BA</span> \u91CD\u7F6E</button>
+        <button class="nav-theme" data-theme type="button" aria-pressed="false" aria-label="\u5207\u6362\u7EB8\u672C\u4E0E\u591C\u822A\u4E3B\u9898">${compassSVG()}<span data-theme-label>\u7EB8\u672C</span></button>
+        <button class="nav-drawer" data-drawer type="button" aria-label="\u6253\u5F00\u5168\u90E8\u53C2\u6570\u4E0E\u4E8B\u4EF6">${ICON_DRAWER}<span class="nav-tool-label">\u8C03\u53C2</span></button>
+        <button class="nav-reset" data-reset type="button" title="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C" aria-label="\u91CD\u7F6E\u4E3A\u5F53\u524D\u5267\u672C\u521D\u59CB\u503C">${ICON_RESET}<span class="nav-tool-label">\u91CD\u7F6E</span></button>
       </div>`;
       document.body.appendChild(nav);
       this.root = nav;
       this.themeBtn = nav.querySelector("[data-theme]");
+      nav.querySelector("[data-brand]")?.addEventListener("click", () => this.opts.onJump(0));
       this.themeBtn.addEventListener("click", () => this.opts.onToggleTheme());
       nav.querySelector("[data-drawer]")?.addEventListener("click", () => this.opts.onOpenDrawer());
       nav.querySelector("[data-reset]")?.addEventListener("click", () => this.opts.onReset());
@@ -2028,11 +2444,12 @@
         const current = Number(b.dataset.jump) === i;
         b.classList.toggle("is-current", current);
         b.setAttribute("aria-selected", String(current));
+        b.tabIndex = current ? 0 : -1;
       });
     }
     setTheme(night) {
       this.themeBtn.setAttribute("aria-pressed", String(night));
-      this.themeBtn.querySelector("[data-theme-label]").textContent = night ? "\u591C\u822A\u6DF1\u8272" : "\u7EB8\u672C\u767D\u5929";
+      this.themeBtn.querySelector("[data-theme-label]").textContent = night ? "\u591C\u822A" : "\u7EB8\u672C";
       this.themeBtn.title = night ? "\u5207\u6362\u5230\u7EB8\u672C\u767D\u5929\uFF08\u6D45\u8272\u6A21\u5F0F\uFF09" : "\u5207\u6362\u5230\u591C\u822A\u6DF1\u8272\uFF08\u6DF1\u8272\u6A21\u5F0F\uFF09";
     }
   };
@@ -2359,29 +2776,347 @@
     }
   };
 
+  // src/site/postcard.ts
+  var fmt = (n) => formatCNY(n).replace(/\.00$/, "");
+  var W = 1440;
+  var H = 960;
+  function token(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+  function rng2(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = s * 1664525 + 1013904223 >>> 0;
+      return s / 4294967296;
+    };
+  }
+  function wrapText(ctx, text, x, y, maxW, lineH) {
+    let line = "";
+    let cy = y;
+    for (const ch of text) {
+      const test = line + ch;
+      if (ctx.measureText(test).width > maxW && line.length > 0) {
+        if ("\u3002\uFF0C\u3001\uFF1B\uFF09\u3011\u300D".includes(ch)) {
+          ctx.fillText(line.slice(0, -1), x, cy);
+          line = line.slice(-1) + ch;
+        } else {
+          ctx.fillText(line, x, cy);
+          line = ch;
+        }
+        cy += lineH;
+      } else line = test;
+    }
+    if (line) ctx.fillText(line, x, cy);
+    return cy + lineH;
+  }
+  async function exportPostcard(snap) {
+    if (!snap.comparison || !snap.results[0] || !snap.results[1]) return;
+    const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
+    const a = snap.results[0];
+    const b = snap.results[1];
+    const paper = token("--od-paper");
+    const ink = token("--od-ink");
+    const label = token("--od-label");
+    const now = token("--od-now");
+    const bcol = token("--od-b");
+    const risk = token("--od-risk");
+    const tick = token("--od-tick");
+    const line = token("--od-line");
+    const serif = token("--od-serif");
+    const sans = token("--od-sans");
+    const mono = token("--od-mono");
+    const canvas = document.createElement("canvas");
+    canvas.width = W * 2;
+    canvas.height = H * 2;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.scale(2, 2);
+    ctx.fillStyle = paper;
+    ctx.fillRect(0, 0, W, H);
+    const r = rng2(97);
+    ctx.fillStyle = ink;
+    for (let i = 0; i < 2600; i++) {
+      ctx.globalAlpha = 0.02 + r() * 0.03;
+      ctx.fillRect(r() * W, r() * H, 1, 1);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = ink;
+    ctx.font = `700 34px ${serif}`;
+    ctx.fillText("One Decision \xB7 \u53E6\u4E00\u6761\u822A\u7EBF", 64, 84);
+    ctx.fillStyle = label;
+    ctx.font = `16px ${mono}`;
+    ctx.textAlign = "right";
+    ctx.fillText("\u822A\u6D77\u5224\u51B3\u660E\u4FE1\u7247 \xB7 \u7B2C 36 \u6708\u7EC8\u5C40", W - 64, 82);
+    ctx.textAlign = "left";
+    ctx.strokeStyle = tick;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(64, 104);
+    ctx.lineTo(W - 64, 104);
+    ctx.stroke();
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(64, 109);
+    ctx.lineTo(W - 64, 109);
+    ctx.stroke();
+    ctx.fillStyle = ink;
+    ctx.font = `700 26px ${serif}`;
+    let y = wrapText(ctx, verdict.headline, 64, 152, W - 128, 38);
+    y = Math.max(y + 18, 250);
+    const colW = 600;
+    const drawSide = (x, name, res, color, tag) => {
+      ctx.fillStyle = color;
+      ctx.font = `700 16px ${sans}`;
+      ctx.fillText(tag, x, y);
+      ctx.fillStyle = ink;
+      ctx.font = `700 22px ${serif}`;
+      ctx.fillText(name, x, y + 30);
+      ctx.fillStyle = res.totals.finalSavings < 0 ? risk : color;
+      ctx.font = `700 44px ${mono}`;
+      ctx.fillText(fmt(res.totals.finalSavings), x, y + 82);
+      ctx.fillStyle = label;
+      ctx.font = `15px ${sans}`;
+      const buf = res.safetyBufferMonths === null ? "\u2014" : `${round1(res.safetyBufferMonths)} \u4E2A\u6708`;
+      const negs = res.months.filter((m) => m.closingSavings < 0).length;
+      ctx.fillText(`\u4E09\u5E74\u672B\u5B58\u6B3E \xB7 \u6700\u4F4E\u73B0\u91D1 ${fmt(res.totals.minBalance.amount)}\uFF08\u7B2C ${res.totals.minBalance.atMonth} \u6708\uFF09`, x, y + 110);
+      ctx.fillText(`\u5B89\u5168\u7F13\u51B2 ${buf} \xB7 \u73B0\u91D1\u7F3A\u53E3 ${negs} \u4E2A\u6708`, x, y + 134);
+    };
+    drawSide(64, snap.base[0].routeName, a, now, "\u822A\u7EBF A");
+    drawSide(760, snap.base[1].routeName, b, bcol, "\u822A\u7EBF B");
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(720, y - 16);
+    ctx.lineTo(720, y + 140);
+    ctx.stroke();
+    const chartX = 64;
+    const chartY = y + 180;
+    const chartW = 820;
+    const chartH = 240;
+    ctx.fillStyle = label;
+    ctx.font = `700 16px ${sans}`;
+    ctx.fillText("36 \u4E2A\u6708\u5B58\u6B3E\u66F2\u7EBF", chartX, chartY - 12);
+    const all = [...a.months.map((m) => m.closingSavings), ...b.months.map((m) => m.closingSavings), 0];
+    const lo = Math.min(...all);
+    const hi = Math.max(...all);
+    const span = Math.max(1, hi - lo);
+    const px = (m) => chartX + (m - 1) / 35 * chartW;
+    const py = (v) => chartY + (1 - (v - lo) / span) * chartH;
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(chartX, chartY, chartW, chartH);
+    if (lo < 0) {
+      const hatch = document.createElement("canvas");
+      hatch.width = 8;
+      hatch.height = 8;
+      const hctx = hatch.getContext("2d");
+      if (hctx) {
+        hctx.strokeStyle = risk;
+        hctx.globalAlpha = 0.16;
+        hctx.lineWidth = 1;
+        hctx.beginPath();
+        hctx.moveTo(-2, 10);
+        hctx.lineTo(10, -2);
+        hctx.stroke();
+        const pat = ctx.createPattern(hatch, "repeat");
+        if (pat) {
+          ctx.fillStyle = pat;
+          ctx.fillRect(chartX, py(0), chartW, chartY + chartH - py(0));
+        }
+      }
+    }
+    ctx.strokeStyle = risk;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(chartX, py(0));
+    ctx.lineTo(chartX + chartW, py(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = risk;
+    ctx.font = `12px ${mono}`;
+    ctx.fillText("\xA50", chartX + 6, py(0) - 5);
+    const drawCurve = (res, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      res.months.forEach((m, i) => {
+        const x = px(m.month);
+        const yy = py(m.closingSavings);
+        if (i === 0) ctx.moveTo(x, yy);
+        else ctx.lineTo(x, yy);
+      });
+      ctx.stroke();
+    };
+    drawCurve(b, bcol);
+    drawCurve(a, now);
+    const endA = py(a.totals.finalSavings);
+    const endB = py(b.totals.finalSavings);
+    ctx.font = `700 14px ${mono}`;
+    ctx.textAlign = "right";
+    ctx.fillStyle = now;
+    ctx.fillText(fmt(a.totals.finalSavings), chartX + chartW - 6, endA - 8);
+    ctx.fillStyle = bcol;
+    ctx.fillText(fmt(b.totals.finalSavings), chartX + chartW - 6, Math.abs(endA - endB) < 18 ? endB + 18 : endB - 8);
+    ctx.textAlign = "left";
+    ctx.fillStyle = label;
+    ctx.font = `13px ${mono}`;
+    ctx.fillText("1\u6708", chartX, chartY + chartH + 20);
+    ctx.textAlign = "center";
+    for (const m of [12, 24]) ctx.fillText(`${m}\u6708`, px(m), chartY + chartH + 20);
+    ctx.textAlign = "right";
+    ctx.fillText("36\u6708", chartX + chartW, chartY + chartH + 20);
+    ctx.textAlign = "left";
+    const tipX = 940;
+    ctx.fillStyle = ink;
+    ctx.font = `700 18px ${serif}`;
+    ctx.fillText("\u53CD\u8F6C\u4E34\u754C\u70B9", tipX, chartY - 12);
+    let ty = chartY + 14;
+    const lever = (name, msg, color) => {
+      ctx.fillStyle = color;
+      ctx.font = `700 13px ${sans}`;
+      ctx.fillText(name, tipX, ty);
+      ty += 20;
+      ctx.fillStyle = label;
+      ctx.font = `15px ${sans}`;
+      ty = wrapText(ctx, msg, tipX, ty, 436, 23) + 10;
+    };
+    if (catchUp) {
+      lever("\u6708\u85AA\u6760\u6746", catchUp.income.message, now);
+      if (catchUp.reverse) lever("\u53CD\u5411\u5B88\u64C2 \xB7 \u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF", catchUp.reverse.message, risk);
+      else lever("\u652F\u51FA\u6760\u6746", catchUp.expense.message, bcol);
+    }
+    ctx.save();
+    ctx.translate(1240, H - 170);
+    ctx.rotate(-8 * Math.PI / 180);
+    ctx.strokeStyle = now;
+    ctx.lineWidth = 2.4;
+    ctx.strokeRect(-96, -44, 192, 88);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(-90, -38, 180, 76);
+    ctx.fillStyle = now;
+    ctx.textAlign = "center";
+    ctx.font = `700 28px ${serif}`;
+    ctx.fillText(verdict.stamp, 0, -2);
+    ctx.font = `700 14px ${sans}`;
+    ctx.fillText(verdict.winnerName, 0, 24);
+    ctx.textAlign = "left";
+    ctx.restore();
+    const horizonY = H - 78;
+    for (const [dy, alpha, lw] of [[0, 0.75, 1.2], [7, 0.4, 0.9]]) {
+      ctx.strokeStyle = ink;
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(0, horizonY + dy);
+      for (let x = 0; x <= W; x += 60) ctx.quadraticCurveTo(x + 30, horizonY + dy - 4, x + 60, horizonY + dy);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = label;
+    ctx.font = `13px ${sans}`;
+    ctx.fillText("100% \u7EAF\u524D\u7AEF\u672C\u5730\u8BA1\u7B97 \xB7 \u514D API \xB7 \u6570\u636E\u4E0D\u51FA\u6D4F\u89C8\u5668", 64, H - 30);
+    ctx.textAlign = "right";
+    ctx.fillText("One Decision \xB7 36 \u4E2A\u6708\u5E73\u884C\u4EBA\u751F\u6A21\u62DF\u5668", W - 64, H - 30);
+    ctx.textAlign = "left";
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "one-decision-postcard.png";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2e3);
+  }
+
   // src/site/acts.ts
+  function formatCNY2(x) {
+    return formatCNY(x).replace(/\.00$/, "");
+  }
   function esc3(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  function cleanSummary(s) {
+    return s.replace(/（[^）]*(?:截断|调试|开发备注)[^）]*）/g, "").trim();
+  }
+  function paintSlider(range) {
+    const min = Number(range.min);
+    const max = Number(range.max);
+    const pct = max > min ? (Number(range.value) - min) / (max - min) * 100 : 0;
+    range.style.setProperty("--sl-pct", `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
+  }
+  function clone5(x) {
+    return JSON.parse(JSON.stringify(x));
+  }
+  var ICON = 'width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  var ICON_DICE = `<svg ${ICON}><rect x="1.25" y="1.25" width="12.5" height="12.5" rx="2.5"/><circle cx="5" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="5" r="1" fill="currentColor" stroke="none"/><circle cx="7.5" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="5" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="10" cy="10" r="1" fill="currentColor" stroke="none"/></svg>`;
+  var ICON_POSTCARD = `<svg ${ICON}><rect x="1.25" y="1.25" width="12.5" height="12.5" rx="1.5"/><path d="M7.5 4v4.5"/><path d="M5.4 6.6l2.1 2.1 2.1-2.1"/><path d="M4.2 11h6.6"/></svg>`;
+  var ICON_SLIDERS = `<svg ${ICON}><path d="M2 4.5h11"/><path d="M2 10.5h11"/><circle cx="5.5" cy="4.5" r="1.7" fill="var(--od-paper)"/><circle cx="9.5" cy="10.5" r="1.7" fill="var(--od-paper)"/></svg>`;
+  var ICON_STORM = `<svg ${ICON}><path d="M8.6 1.5L3.6 8h3.1l-1.1 5.5L10.6 7H7.5l1.1-5.5z"/></svg>`;
   var SLIDERS = [
     { key: "initialSavings", label: "\u521D\u59CB\u5B58\u6B3E \xA5", min: 0, max: 5e5, step: 1e3 },
     { key: "monthlyIncome", label: "\u7A0E\u540E\u6708\u85AA \xA5", min: 0, max: 6e4, step: 500 },
     { key: "monthlyExpense", label: "\u6BCF\u6708\u652F\u51FA \xA5", min: 0, max: 4e4, step: 250 },
     { key: "incomeGrowthRate", label: "\u5E74\u85AA\u6DA8\u5E45 %", min: -20, max: 30, step: 0.5, percent: true }
   ];
-  var FLAGS = [
-    { id: "freeze", target: "A", label: "A \xB7 \u85AA\u8D44\u505C\u6DA8", sub: "\u6DA8\u5E45\u5F52\u96F6" },
-    { id: "raise25", target: "A", label: "A \xB7 \u610F\u5916\u9AD8\u85AA", sub: "+25% \xB7 \u7B2C15\u6708" },
-    { id: "cost25", target: "B", label: "B \xB7 \u652F\u51FA +25%", sub: "\u751F\u6D3B\u6210\u672C \xD71.25" },
-    { id: "gap3", target: "B", label: "B \xB7 \u7A7A\u7A97 3 \u6708", sub: "\u7B2C15\u201317\u6708" }
+  var CHIPS = [
+    {
+      id: "chip-raise12",
+      label: "+ \u7B2C12\u6708\u6DA8\u85AA15%",
+      make: (r) => ({
+        eventId: "chip-raise12",
+        eventType: "pay_raise",
+        month: 12,
+        title: "\u7B2C 12 \u6708\u6DA8\u85AA 15%",
+        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u6309\u5F53\u524D\u6708\u85AA\u4E0A\u8C03 15%\u3002",
+        financialImpact: { kind: "income_change", newMonthlyIncome: Math.round(r.monthlyIncome * 1.15) }
+      })
+    },
+    {
+      id: "chip-gap2",
+      label: "+ \u906D\u90472\u6708\u7A7A\u7A97",
+      make: () => ({
+        eventId: "chip-gap2",
+        eventType: "unemployment",
+        month: 10,
+        title: "\u906D\u9047 2 \u4E2A\u6708\u7A7A\u7A97",
+        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u7B2C 10\u201311 \u6708\u6536\u5165\u5F52\u96F6\u3002",
+        financialImpact: { kind: "income_pause", durationMonths: 2 }
+      })
+    },
+    {
+      id: "chip-spend30k",
+      label: "+ \u5927\u989D\u652F\u51FA\xA53\u4E07",
+      make: () => ({
+        eventId: "chip-spend30k",
+        eventType: "major_purchase",
+        month: 20,
+        title: "\u5927\u989D\u652F\u51FA \xA530,000",
+        description: "\u5FEB\u6377\u53D8\u91CF\uFF1A\u7B2C 20 \u6708\u4E00\u6B21\u6027\u652F\u51FA\u3002",
+        financialImpact: { kind: "one_time_expense", amount: 3e4 }
+      })
+    }
   ];
-  function year1(res) {
-    return res.yearlySnapshots.find((s) => s.atMonth === 12);
+  var FLAGS = [
+    { id: "freeze", label: "\u85AA\u8D44\u505C\u6DA8", sub: "\u6DA8\u5E45\u5F52\u96F6", color: "var(--od-b)" },
+    { id: "cost25", label: "\u5F00\u652F +25%", sub: "\xD71.25 \u6BCF\u6708", color: "var(--od-risk)" },
+    { id: "hit30k", label: "\u7A81\u53D1\u533B\u7597", sub: "\u22123\u4E07\xB7\u7B2C16\u6708", color: "var(--od-risk)" },
+    { id: "gap3", label: "\u6C42\u804C\u7A7A\u7A97", sub: "3\u6708\xB7\u7B2C15\u201317\u6708", color: "var(--od-secondary)" }
+  ];
+  var CHAPTER_MONTH = [1, 1, 12, 24, 36, 36];
+  function seriesOf(res, months, color) {
+    return {
+      points: res.months.slice(0, months).map((m) => m.closingSavings),
+      color,
+      events: [...new Set(res.eventTimeline.filter((e) => e.month <= months).map((e) => e.month))]
+    };
   }
-  function minOf12(res) {
+  function minOfRange(res, from, to) {
     let amount = Infinity;
-    let atMonth = 1;
-    for (const m of res.months.slice(0, 12)) {
+    let atMonth = from;
+    for (const m of res.months.slice(from - 1, to)) {
       if (m.closingSavings < amount) {
         amount = m.closingSavings;
         atMonth = m.month;
@@ -2389,22 +3124,40 @@
     }
     return { amount, atMonth };
   }
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
   var Acts = class {
     constructor(mid, store, presets, opts) {
       this.actEls = [];
       this.activePreset = "campus";
-      this.buoyNote = null;
+      this.chapter = 0;
+      this.act2Pinned = 12;
+      this.act2Hover = null;
+      this.act3Target = "A";
+      this.prevY2 = null;
+      this.dispA = [];
+      this.dispB = [];
+      this.morph = null;
+      this.playing = false;
+      this.speed = 1;
+      this.playMonth = 36;
+      this.act4Raf = 0;
+      this.act4LastT = 0;
+      this.crossMonth = null;
       this.mid = mid;
       this.store = store;
       this.presets = presets;
       this.opts = opts;
       mid.innerHTML = `<div class="sea-host"></div>
+      ${this.act0HTML()}
       ${this.act1HTML()}
       ${this.act2HTML()}
       ${this.act3HTML()}
       ${this.act4HTML()}
       ${this.act5HTML()}`;
       this.actEls = Array.from(mid.querySelectorAll(".act"));
+      this.wireAct0();
       this.wireAct1();
       this.wireAct2();
       this.wireAct3();
@@ -2413,9 +3166,62 @@
       store.subscribe((snap, source) => {
         this.syncCards(snap);
         if (source === "preset" || source === "reset") this.markPreset(source === "reset" ? "campus" : this.activePreset);
-        this.renderDynamic(snap);
+        this.renderDynamic(snap, source);
       });
-      this.renderDynamic(store.snapshot);
+      this.renderDynamic(store.snapshot, "init");
+    }
+    /* ================= 第 0 幕 · 纯净启航序幕 ================= */
+    act0HTML() {
+      const motifs = [
+        ["M4 36C28 8 48 44 76 18S126 10 152 28S196 38 236 10", "M4 40C34 42 52 18 82 28S130 44 158 22S202 12 236 26"],
+        ["M4 14C34 40 58 10 88 28S132 42 160 18S202 36 236 20", "M4 34C30 18 54 42 82 24S128 12 156 34S202 42 236 16"],
+        ["M4 30C26 12 54 44 82 22S126 38 154 14S202 28 236 12", "M4 18C32 38 58 14 86 34S130 18 158 36S204 20 236 30"],
+        ["M4 34C42 34 42 12 82 12S122 36 162 36S202 12 236 12", "M4 20C42 20 42 38 82 38S122 14 162 14S202 38 236 38"]
+      ];
+      return `<section class="act act-0" data-act="0">
+      <div class="act-inner">
+        <h1 class="act-title">\u5982\u679C\u4EBA\u751F\u53EF\u4EE5\u5E76\u6392\u822A\u884C</h1>
+        <p class="act-lede">\u9009\u4E00\u4E2A\u4E0E\u4F60\u76F8\u8FD1\u7684\u8D77\u70B9\uFF0C\u6216\u4ECE\u7A7A\u767D\u5F00\u59CB\u3002\u63A5\u4E0B\u6765\u7684 36 \u4E2A\u6708\uFF0C\u8BA9\u771F\u5B9E\u8D26\u672C\u66FF\u4F60\u63A8\u6F14\u3002</p>
+        <div class="launch-grid" role="group" aria-label="\u9009\u62E9\u8D77\u822A\u573A\u666F">
+          ${this.presets.map((p, i) => {
+        const title = p.id === "custom" ? "\u81EA\u5B9A\u4E49\u6211\u7684\u4EBA\u751F" : p.label;
+        const sub = p.id === "custom" ? "\u4ECE\u4E24\u6761\u7A7A\u767D\u822A\u7EBF\u5F00\u59CB" : p.tagline;
+        return `<button class="launch-card" data-launch-preset="${p.id}" type="button" aria-pressed="false">
+              <svg class="launch-card-route" viewBox="0 0 240 50" fill="none" aria-hidden="true">
+                <path d="${motifs[i][0]}" stroke="var(--od-now)" stroke-width="1.15" stroke-linecap="round"/>
+                <path d="${motifs[i][1]}" stroke="var(--od-b)" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="4 4"/>
+                <circle cx="4" cy="${i % 2 === 0 ? 36 : 14}" r="2.4" fill="var(--od-now)"/>
+                <circle cx="236" cy="${i % 2 === 0 ? 10 : 20}" r="2.4" fill="var(--od-b)"/>
+              </svg>
+              <span class="launch-card-title">${esc3(title)}</span>
+              <span class="launch-card-sub">${esc3(sub)}</span>
+              <span class="launch-card-routes"><span><i class="route-a-dot"></i>A \xB7 ${esc3(p.routes[0].routeName)}</span><span><i class="route-b-dot"></i>B \xB7 ${esc3(p.routes[1].routeName)}</span></span>
+            </button>`;
+      }).join("")}
+        </div>
+        <div class="launch-actions"><button class="primary launch-start" data-launch type="button">\u9009\u597D\u4E86\uFF0C\u5411\u53F3\u542F\u822A \u2192</button></div>
+        <div class="launch-hint" data-launch-hint>
+          <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v16M4 13l5 5 5-5"/></svg>
+          <span>\u5411\u4E0B\u6ED1\u52A8\u6EDA\u8F6E \xB7 \u5411\u53F3\u5C55\u5F00\u822A\u7A0B \u2192</span>
+        </div>
+      </div>
+    </section>`;
+    }
+    wireAct0() {
+      const act = this.actEls[0];
+      act.querySelectorAll("[data-launch-preset]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const p = this.presets.find((x) => x.id === b.dataset.launchPreset);
+          if (!p) return;
+          this.activePreset = p.id;
+          this.store.applyPreset(p.routes, "launch");
+          this.markPreset(p.id);
+        });
+      });
+      act.querySelector("[data-launch]")?.addEventListener("click", () => this.opts.onStart());
+      const hint = act.querySelector("[data-launch-hint]");
+      window.addEventListener("scroll", () => hint.classList.toggle("is-gone", window.scrollY > 36), { passive: true });
+      this.markPreset(this.activePreset);
     }
     /* ================= 第 1 幕 · 设定起点 ================= */
     cardHTML(side) {
@@ -2439,15 +3245,19 @@
           </div>`;
       }).join("")}
       </div>
+      <div class="chip-row" role="group" aria-label="\u5FEB\u6377\u53D8\u91CF">
+        ${CHIPS.map((c) => `<button class="chip" data-chip="${c.id}" type="button" aria-pressed="false">${c.label}</button>`).join("")}
+      </div>
     </div>`;
     }
     act1HTML() {
-      return `<section class="act act-1" data-act="0">
+      return `<section class="act act-1" data-act="1">
       <div class="art-host" data-art="coast"></div>
       <div class="act-inner">
         <p class="act-kicker">\u7B2C 1 \u5E55 \xB7 \u8BBE\u5B9A\u8D77\u70B9</p>
         <h1 class="act-title">\u4E24\u6761\u822A\u7EBF\uFF0C\u4E00\u573A 36 \u4E2A\u6708\u7684\u5E73\u884C\u4EBA\u751F</h1>
         <p class="act-lede">\u586B\u5165\u4F60\u7684\u771F\u5B9E\u6570\u5B57\uFF0C\u771F\u5B9E\u5F15\u64CE\u9010\u6708\u63A8\u6F14\u6536\u5165\u3001\u652F\u51FA\u3001\u4EBA\u751F\u4E8B\u4EF6\u4E0E\u8D44\u91D1\u7F3A\u53E3\u2014\u2014\u4E0D\u4F30\u6982\u7387\uFF0C\u53EA\u7B97\u8D26\u3002</p>
+        <p class="act-subguide">\u5148\u9009\u5267\u672C\u6216\u76F4\u63A5\u6539\u6570\u5B57\uFF1B\u4E0B\u65B9\u5B9E\u65F6\u9884\u6F14\u4F1A\u7ACB\u5373\u56DE\u5E94\uFF0C\u4E0D\u5FC5\u4E00\u6B21\u586B\u5B8C\u3002</p>
         <div class="trust-badges">
           <span>\u25C8 100% \u7EAF\u524D\u7AEF\u672C\u5730\u8BA1\u7B97</span><span>\u25C8 \u514D\u767B\u5F55 \xB7 \u514D API \xB7 \u65E0\u540E\u7AEF</span><span>\u25C8 \u5237\u65B0\u5373\u6E05\u7A7A \xB7 \u6570\u636E\u4E0D\u51FA\u6D4F\u89C8\u5668</span>
         </div>
@@ -2457,14 +3267,14 @@
         <div class="journal-duo">${this.cardHTML(0)}${this.cardHTML(1)}</div>
         <div class="preview-strip">
           <span class="preview-text" data-preview>\u2026</span>
-          <button class="primary" data-start type="button">\u5F00\u59CB 36 \u4E2A\u6708\u822A\u884C\u63A8\u6F14 \u2192</button>
+          <button class="primary" data-start type="button">\u5F00\u59CB 36 \u4E2A\u6708\u5B9E\u666F\u822A\u884C \u2192</button>
         </div>
-        <div class="sail-hint" data-hint>\u5411\u4E0B\u6EDA\u52A8\uFF0C\u542F\u822A \u2304</div>
+        <div class="sail-guide" data-hint>\u6EDA\u52A8\u6EDA\u8F6E \xB7 \u6216\u6309 \u2192 \u952E\u5411\u53F3\u626C\u5E06 <span class="guide-arrow" aria-hidden="true">\u2192</span></div>
       </div>
     </section>`;
     }
     wireAct1() {
-      const act = this.actEls[0];
+      const act = this.actEls[1];
       act.querySelectorAll("[data-preset]").forEach((b) => {
         b.addEventListener("click", () => {
           const p = this.presets.find((x) => x.id === b.dataset.preset);
@@ -2488,32 +3298,46 @@
             if (!Number.isFinite(n)) return;
             if (from === "range") num.value = rawStr;
             else range.value = String(Math.min(s.max, Math.max(s.min, n)));
+            paintSlider(range);
             this.commitField(side, { [s.key]: s.percent ? n / 100 : n });
           };
           range.addEventListener("input", () => push(range.value, "range"));
           num.addEventListener("input", () => push(num.value, "num"));
         }
+        card.querySelectorAll("[data-chip]").forEach((chip) => {
+          chip.addEventListener("click", () => this.toggleChip(side, chip.dataset.chip));
+        });
       });
-      act.querySelector("[data-start]")?.addEventListener("click", () => this.opts.onStart());
+      act.querySelector("[data-start]")?.addEventListener("click", () => this.opts.onNext());
+      act.querySelectorAll('.slider-line input[type="range"]').forEach(paintSlider);
       const hint = act.querySelector("[data-hint]");
-      const onScroll = () => {
-        hint.classList.toggle("is-gone", window.scrollY > 60);
-      };
-      window.addEventListener("scroll", onScroll, { passive: true });
+      window.addEventListener("scroll", () => hint.classList.toggle("is-gone", window.scrollY > 60), { passive: true });
+    }
+    toggleChip(side, id) {
+      const def = CHIPS.find((c) => c.id === id);
+      if (!def) return;
+      const route = clone5(this.store.snapshot.base[side]);
+      const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== id);
+      if (events.length === (route.lifeEvents ?? []).length) events.push(def.make(route));
+      route.lifeEvents = events;
+      this.store.setBase(side, route, "chip");
     }
     commitField(side, draft) {
       const res = adaptRouteInput(this.store.snapshot.base[side], draft);
       if (res.input) this.store.setBase(side, res.input, "act1");
     }
     markPreset(id) {
-      this.actEls[0].querySelectorAll("[data-preset]").forEach((b) => {
-        b.classList.toggle("is-active", b.dataset.preset === id);
-        b.setAttribute("aria-pressed", String(b.dataset.preset === id));
-      });
+      for (const [actIndex, selector] of [[0, "[data-launch-preset]"], [1, "[data-preset]"]]) {
+        this.actEls[actIndex].querySelectorAll(selector).forEach((b) => {
+          const selected = (b.dataset.launchPreset ?? b.dataset.preset) === id;
+          b.classList.toggle("is-active", selected);
+          b.setAttribute("aria-pressed", String(selected));
+        });
+      }
     }
     syncCards(snap) {
       for (const side of [0, 1]) {
-        const card = this.actEls[0].querySelector(`[data-card="${side}"]`);
+        const card = this.actEls[1].querySelector(`[data-card="${side}"]`);
         const r = snap.base[side];
         card.querySelectorAll("input[data-f]").forEach((input) => {
           if (input === document.activeElement) return;
@@ -2526,183 +3350,210 @@
           const num = card.querySelector(`[data-n="${s.key}"]`);
           if (num !== document.activeElement) num.value = String(raw);
           if (range !== document.activeElement) range.value = String(Math.min(s.max, Math.max(s.min, raw)));
+          paintSlider(range);
         }
+        card.querySelectorAll("[data-chip]").forEach((chip) => {
+          const on = (r.lifeEvents ?? []).some((e) => e.eventId === chip.dataset.chip);
+          chip.classList.toggle("is-on", on);
+          chip.setAttribute("aria-pressed", String(on));
+        });
       }
     }
     /* ================= 第 2 幕 · 第一年 ================= */
     act2HTML() {
-      return `<section class="act act-2" data-act="1">
+      return `<section class="act act-2" data-act="2">
       <div class="art-host" data-art="islands"></div>
       <div class="act-inner act2-grid">
         <div class="act2-left">
           <p class="act-kicker">\u7B2C 2 \u5E55 \xB7 \u7B2C\u4E00\u5E74</p>
           <h2 class="act-title">\u51FA\u6E2F\u5341\u4E8C\u4E2A\u6708\uFF0C\u8D26\u672C\u5148\u8BF4\u8BDD</h2>
-          <div class="branch-host" data-branch></div>
-          <div class="buoy-note" data-buoy-note hidden></div>
-          <div class="tide-row" data-tides></div>
+          <p class="act-lede">\u60AC\u505C\u8BFB\u53D6\u4EFB\u610F\u6708\u4EFD\uFF0C\u70B9\u51FB\u9489\u4F4F\uFF1B\u53F3\u4FA7\u8D26\u672C\u968F\u6D6E\u6807\u8DF3\u8F6C\u3002</p>
+          <div class="chart-host" data-chart2></div>
         </div>
         <div class="act2-right">
           <div class="kpi-grid" data-kpis2></div>
-          <p class="act-summary" data-summary2></p>
-          <p class="meta">\u70B9\u51FB\u7B2C 6 / 12 \u6708\u6D6E\u6807\uFF0C\u67E5\u770B\u5F53\u6708\u4E24\u6761\u822A\u7EBF\u7684\u8D26\u76EE\u4E0E\u4E8B\u4EF6\u3002</p>
+          <div class="ledger-card">
+            <div class="ledger-head">
+              <h3 data-ledger-title>\u7B2C 12 \u6708\u822A\u6D77\u8D26\u672C\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</h3>
+              <div class="ledger-switch" role="group" aria-label="\u8D26\u672C\u6708\u4EFD\u5FEB\u6377\u5207\u6362">
+                <button data-ledger="6" type="button">\u7B2C 6 \u6708</button>
+                <button data-ledger="12" type="button" class="is-on">\u7B2C 12 \u6708</button>
+                <button data-ledger="min" type="button">\u9996\u5E74\u6700\u9669\u6708</button>
+              </div>
+            </div>
+            <div data-ledger-body></div>
+          </div>
         </div>
       </div>
     </section>`;
     }
     wireAct2() {
-      const act = this.actEls[1];
-      act.addEventListener("click", (e) => {
-        const buoy = e.target.closest("[data-buoy]");
-        if (buoy) this.showBuoyNote(Number(buoy.dataset.buoy), buoy);
-        else if (!e.target.closest("[data-buoy-note]")) this.hideBuoyNote();
+      const act = this.actEls[2];
+      const host = act.querySelector("[data-chart2]");
+      const monthAt = (clientX) => {
+        const svg = host.querySelector("svg");
+        if (!svg) return null;
+        const rect = svg.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const iw = rect.width - CHART_PAD.l - CHART_PAD.r;
+        if (x < CHART_PAD.l - 8 || x > rect.width - CHART_PAD.r + 8) return null;
+        return Math.min(12, Math.max(1, Math.round((x - CHART_PAD.l) / iw * 11) + 1));
+      };
+      host.addEventListener("pointermove", (e) => {
+        const m = monthAt(e.clientX);
+        if (m !== this.act2Hover) {
+          this.act2Hover = m;
+          this.renderChart2(this.store.snapshot);
+          this.renderKpis2(this.store.snapshot);
+        }
+      });
+      host.addEventListener("pointerleave", () => {
+        this.act2Hover = null;
+        this.renderChart2(this.store.snapshot);
+        this.renderKpis2(this.store.snapshot);
+      });
+      host.addEventListener("click", (e) => {
+        const m = monthAt(e.clientX);
+        if (m !== null) {
+          this.act2Pinned = m;
+          this.renderLedger(this.store.snapshot);
+          this.renderChart2(this.store.snapshot);
+          this.renderKpis2(this.store.snapshot);
+        }
+      });
+      act.querySelectorAll("[data-ledger]").forEach((b) => {
+        b.addEventListener("click", () => {
+          const snap = this.store.snapshot;
+          if (b.dataset.ledger === "min") {
+            if (!snap.results[0] || !snap.results[1]) return;
+            const ma = minOfRange(snap.results[0], 1, 12);
+            const mb = minOfRange(snap.results[1], 1, 12);
+            this.act2Pinned = ma.amount <= mb.amount ? ma.atMonth : mb.atMonth;
+          } else {
+            this.act2Pinned = Number(b.dataset.ledger);
+          }
+          this.act2Hover = null;
+          this.renderLedger(snap);
+          this.renderChart2(snap);
+          this.renderKpis2(snap);
+        });
       });
     }
-    branchChartSVG(a, b, w, h) {
-      const l = 52;
-      const r = 18;
-      const t = 16;
-      const pb = 26;
-      const iw = w - l - r;
-      const ih = h - t - pb;
-      const vals = [...a.months.slice(0, 12).map((m) => m.closingSavings), ...b.months.slice(0, 12).map((m) => m.closingSavings), 0];
-      let lo = Math.min(...vals);
-      let hi = Math.max(...vals);
-      const span = Math.max(1, hi - lo);
-      lo -= span * 0.1;
-      hi += span * 0.1;
-      const x = (m) => l + (m - 1) / 11 * iw;
-      const y = (v) => t + (1 - (v - lo) / (hi - lo)) * ih;
-      let grid = "";
-      for (let i = 0; i <= 3; i++) {
-        const v = lo + (hi - lo) * i / 3;
-        const gy = y(v);
-        const av = Math.abs(v);
-        const label = `${v < 0 ? "\u2212" : ""}\xA5${av >= 1e4 ? `${(av / 1e4).toFixed(1)}\u4E07` : Math.round(av).toLocaleString("zh-CN")}`;
-        grid += `<line x1="${l}" y1="${gy}" x2="${w - r}" y2="${gy}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.08"/><text x="${l - 6}" y="${gy + 4}" text-anchor="end" font-size="12" fill="var(--od-secondary)" style="font-family:var(--od-mono)">${label}</text>`;
-      }
-      for (const m of [1, 6, 12]) {
-        grid += `<text x="${x(m)}" y="${h - 6}" text-anchor="middle" font-size="12" fill="var(--od-secondary)" style="font-family:var(--od-mono)">${m}\u6708</text>`;
-      }
-      const line = (res, color) => {
-        const d = res.months.slice(0, 12).map((m, i) => `${i === 0 ? "M" : "L"} ${x(m.month).toFixed(1)} ${y(m.closingSavings).toFixed(1)}`).join(" ");
-        return `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>`;
-      };
-      let buoys = "";
-      for (const m of [6, 12]) {
-        const bx = x(m);
-        const by = Math.min(y(a.months[m - 1].closingSavings), y(b.months[m - 1].closingSavings)) - 14;
-        buoys += `<g class="buoy" data-buoy="${m}" role="button" tabindex="0" aria-label="\u7B2C${m}\u6708\u6D6E\u6807" style="cursor:pointer">
-        <circle cx="${bx}" cy="${by}" r="9" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1"/>
-        <text x="${bx}" y="${by + 4}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--od-ink)" style="font-family:var(--od-mono)">${m}</text>
-        <line x1="${bx}" y1="${by + 9}" x2="${bx}" y2="${by + 16}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.6"/>
-      </g>`;
-      }
-      return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="\u7B2C\u4E00\u5E74\u5B58\u6B3E\u5206\u5C94\u56FE">
-      ${grid}${line(b, "var(--od-b)")}${line(a, "var(--od-now)")}${buoys}
-      <g font-size="12" style="font-family:var(--od-sans)">
-        <line x1="${l + 6}" y1="${h - pb - 8}" x2="${l + 28}" y2="${h - pb - 8}" stroke="var(--od-now)" stroke-width="1.25"/>
-        <text x="${l + 34}" y="${h - pb - 4}" fill="var(--od-secondary)">\u822A\u7EBF A</text>
-        <line x1="${l + 86}" y1="${h - pb - 8}" x2="${l + 108}" y2="${h - pb - 8}" stroke="var(--od-b)" stroke-width="1.25"/>
-        <text x="${l + 114}" y="${h - pb - 4}" fill="var(--od-secondary)">\u822A\u7EBF B</text>
-      </g>
-    </svg>`;
+    displayMonth2() {
+      return this.act2Hover ?? this.act2Pinned;
     }
-    showBuoyNote(month, buoy) {
-      const snap = this.store.snapshot;
-      const note = this.actEls[1].querySelector("[data-buoy-note]");
-      if (!snap.results[0] || !snap.results[1]) return;
-      const rows = [0, 1].map((i) => {
-        const res = snap.results[i];
-        const m = res.months[month - 1];
-        const evs = res.eventTimeline.filter((e) => e.month === month).map((e) => e.title);
-        return `<p><strong class="side-${i === 0 ? "a" : "b"}-text">\u822A\u7EBF ${i === 0 ? "A" : "B"}</strong> \u6708\u672B <span class="num">${formatCNY(m.closingSavings)}</span> \xB7 \u5165\u8D26 ${formatCNY(m.effectiveIncome)} / \u652F\u51FA ${formatCNY(m.livingExpense + m.extraExpense)}${evs.length ? `<br><span class="meta">\u4E8B\u4EF6\uFF1A${esc3(evs.join("\u3001"))}</span>` : ""}</p>`;
-      }).join("");
-      note.innerHTML = `<button class="buoy-close" type="button" aria-label="\u5173\u95ED">\xD7</button><h4>\u7B2C ${month} \u6708 \xB7 \u6D6E\u6807\u8BFB\u6570</h4>${rows}`;
-      note.hidden = false;
-      const host = this.actEls[1].querySelector("[data-branch]");
-      const hr = host.getBoundingClientRect();
-      const br = buoy.getBoundingClientRect();
-      note.style.left = `${Math.min(hr.width - 280, Math.max(0, br.left - hr.left - 120))}px`;
-      note.style.top = `${br.top - hr.top + 26}px`;
-      buoy.classList.add("is-rippling");
-      window.setTimeout(() => buoy.classList.remove("is-rippling"), 700);
-      this.buoyNote = note;
-      note.querySelector(".buoy-close")?.addEventListener("click", () => this.hideBuoyNote());
-    }
-    hideBuoyNote() {
-      const note = this.actEls[1].querySelector("[data-buoy-note]");
-      note.hidden = true;
-      this.buoyNote = null;
-    }
-    renderAct2(snap) {
-      const act = this.actEls[1];
-      const host = act.querySelector("[data-branch]");
-      const tides = act.querySelector("[data-tides]");
-      const kpis = act.querySelector("[data-kpis2]");
-      const summary = act.querySelector("[data-summary2]");
+    renderChart2(snap) {
+      const host = this.actEls[2].querySelector("[data-chart2]");
       if (!snap.results[0] || !snap.results[1]) {
         host.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
-        tides.innerHTML = "";
-        kpis.innerHTML = "";
-        summary.textContent = "";
         return;
       }
+      const W2 = window.innerWidth;
+      const H2 = window.innerHeight;
+      const cw = Math.max(320, Math.min(620, W2 * 0.42));
+      const ch = Math.max(180, Math.min(300, H2 * 0.34));
+      host.innerHTML = voyageChartSVG({
+        w: cw,
+        h: ch,
+        months: 12,
+        series: [seriesOf(snap.results[0], 12, "var(--od-now)"), seriesOf(snap.results[1], 12, "var(--od-b)")],
+        xLabels: [1, 3, 6, 9, 12],
+        highlight: this.displayMonth2(),
+        aria: "\u7B2C\u4E00\u5E74 12 \u4E2A\u6708\u5B58\u6B3E\u66F2\u7EBF"
+      });
+    }
+    renderKpis2(snap) {
+      const kpis = this.actEls[2].querySelector("[data-kpis2]");
+      if (!snap.results[0] || !snap.results[1]) {
+        kpis.innerHTML = "";
+        return;
+      }
+      const m = this.displayMonth2();
       const a = snap.results[0];
       const b = snap.results[1];
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const cw = Math.max(320, Math.min(560, W * 0.4));
-      const ch = Math.max(160, Math.min(240, H * 0.28));
-      host.innerHTML = this.branchChartSVG(a, b, cw, ch);
-      const ya = year1(a);
-      const yb = year1(b);
-      const max = Math.max(1, Math.abs(ya.savings), Math.abs(yb.savings));
-      tides.innerHTML = [ya, yb].map((s, i) => {
-        const pct = Math.max(4, Math.min(100, Math.abs(s.savings) / max * 100));
-        const name = snap.base[i].routeName;
-        const neg = s.savings < 0;
-        return `<div class="tide side-${i === 0 ? "a" : "b"}">
-        <div class="tide-col"><div class="tide-fill${neg ? " is-negative" : ""}" style="height:${pct.toFixed(1)}%"><span class="tide-hatch"></span></div></div>
-        <div class="tide-meta"><span class="tide-name">${esc3(name)}</span><span class="num tide-val${neg ? " risk-text" : ""}">${formatCNY(s.savings)}</span><span class="meta">\u7B2C 12 \u6708\u672B\u5B58\u6B3E${neg ? " \xB7 \u5DF2\u7A7F\u5E95" : ""}</span></div>
+      const ma = a.months[m - 1];
+      const mb = b.months[m - 1];
+      const cumA = a.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
+      const cumB = b.months.slice(0, m).reduce((s, x) => s + x.effectiveIncome, 0);
+      const d = ma.closingSavings - mb.closingSavings;
+      const mina = minOfRange(a, 1, 12);
+      const minb = minOfRange(b, 1, 12);
+      const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
+      kpis.innerHTML = `
+      <div class="kpi side-a"><span class="kpi-label">\u822A\u7EBF A \xB7 \u7B2C ${m} \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${ma.closingSavings < 0 ? "risk-text" : "side-a-text"}">${formatCNY2(ma.closingSavings)}</span></div>
+      <div class="kpi side-b"><span class="kpi-label">\u822A\u7EBF B \xB7 \u7B2C ${m} \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${mb.closingSavings < 0 ? "risk-text" : "side-b-text"}">${formatCNY2(mb.closingSavings)}</span></div>
+      <div class="kpi"><span class="kpi-label">\u7D2F\u8BA1\u6536\u5165 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatCNY2(cumA)}</span><span class="side-b-text">B ${formatCNY2(cumB)}</span></span></div>
+      <div class="kpi ${d >= 0 ? "side-a" : "side-b"}"><span class="kpi-label">\u5B9E\u65F6\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatCNY2(Math.abs(d))}</span></div>
+      <div class="kpi risk"><span class="kpi-label">\u9996\u5E74\u66F4\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${lower.amount < 0 ? "risk-text" : ""}">${formatCNY2(lower.amount)}</span><span class="meta">${esc3(lower.name)} \xB7 \u7B2C&nbsp;${lower.atMonth}&nbsp;\u6708</span></div>
+      <div class="kpi good"><span class="kpi-label">\u5F53\u6708\u51C0\u73B0\u91D1\u6D41 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatCNY2(ma.effectiveIncome - ma.livingExpense - ma.extraExpense)}</span><span class="side-b-text">B ${formatCNY2(mb.effectiveIncome - mb.livingExpense - mb.extraExpense)}</span></span></div>`;
+    }
+    renderLedger(snap) {
+      const act = this.actEls[2];
+      const title = act.querySelector("[data-ledger-title]");
+      const body = act.querySelector("[data-ledger-body]");
+      act.querySelectorAll("[data-ledger]").forEach((b) => {
+        const isMin = b.dataset.ledger === "min";
+        let on = false;
+        if (isMin && snap.results[0] && snap.results[1]) {
+          const ma = minOfRange(snap.results[0], 1, 12);
+          const mb = minOfRange(snap.results[1], 1, 12);
+          on = this.act2Pinned === (ma.amount <= mb.amount ? ma.atMonth : mb.atMonth);
+        } else if (!isMin) on = Number(b.dataset.ledger) === this.act2Pinned;
+        b.classList.toggle("is-on", on);
+      });
+      if (!snap.results[0] || !snap.results[1]) {
+        title.textContent = "\u822A\u6D77\u8D26\u672C";
+        body.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
+        return;
+      }
+      const m = this.act2Pinned;
+      title.textContent = `\u7B2C ${m} \u6708\u822A\u6D77\u8D26\u672C\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0`;
+      body.innerHTML = [0, 1].map((i) => {
+        const res = snap.results[i];
+        const rec = res.months[m - 1];
+        const evs = res.eventTimeline.filter((e) => e.month === m);
+        const neg = rec.closingSavings < 0;
+        return `<div class="ledger-row">
+        <span class="ledger-side side-${i === 0 ? "a" : "b"}-text">\u822A\u7EBF ${i === 0 ? "A" : "B"}</span>
+        <div>
+          <div class="ledger-nums">
+            <span>\u5165\u8D26 <span class="num">${formatCNY2(rec.effectiveIncome)}</span></span>
+            <span>\u751F\u6D3B\u652F\u51FA <span class="num">${formatCNY2(rec.livingExpense)}</span></span>
+            <span>\u5927\u989D <span class="num">${formatCNY2(rec.extraExpense)}</span></span>
+            <span>\u6708\u672B <span class="num ${neg ? "risk-text" : ""}">${formatCNY2(rec.closingSavings)}</span></span>
+          </div>
+          <p class="ledger-events">${evs.length ? `\u25C8 ${evs.map((e) => esc3(e.title)).join("\u3001")}` : "\u5F53\u6708\u65E0\u4E8B\u4EF6 \xB7 \u98CE\u5E73\u6D6A\u9759"}</p>
+        </div>
       </div>`;
       }).join("");
-      const d = ya.savings - yb.savings;
-      const ma = minOf12(a);
-      const mb = minOf12(b);
-      const lower = ma.amount <= mb.amount ? { ...ma, name: snap.base[0].routeName, side: "A" } : { ...mb, name: snap.base[1].routeName, side: "B" };
-      kpis.innerHTML = `
-      <div class="kpi"><span class="kpi-label">\u822A\u7EBF A \xB7 \u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num side-a-text">${formatCNY(ya.savings)}</span></div>
-      <div class="kpi"><span class="kpi-label">\u822A\u7EBF B \xB7 \u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num side-b-text">${formatCNY(yb.savings)}</span></div>
-      <div class="kpi"><span class="kpi-label">\u7B2C\u4E00\u5E74\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatCNY(Math.abs(d))}</span></div>
-      <div class="kpi"><span class="kpi-label">\u66F4\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${lower.amount < 0 ? "risk-text" : ""}">${formatCNY(lower.amount)}</span><span class="meta">${esc3(lower.name)} \xB7 \u7B2C ${lower.atMonth} \u6708</span></div>`;
-      const evCount = a.eventTimeline.filter((e) => e.month <= 12).length + b.eventTimeline.filter((e) => e.month <= 12).length;
-      summary.textContent = `\u7B2C\u4E00\u5E74\uFF0C\u300C${snap.base[0].routeName}\u300D\u5165\u8D26 ${formatCNY(ya.cumulativeIncome)}\u3001\u82B1\u6389 ${formatCNY(ya.cumulativeExpense)}\uFF1B\u300C${snap.base[1].routeName}\u300D\u5165\u8D26 ${formatCNY(yb.cumulativeIncome)}\u3001\u82B1\u6389 ${formatCNY(yb.cumulativeExpense)}\u3002\u4E24\u6761\u822A\u7EBF\u5171\u89E6\u53D1 ${evCount} \u4EF6\u4EBA\u751F\u4E8B\u4EF6\uFF0C\u8D26\u672C\u5DF2\u9010\u6708\u8BB0\u5165\u822A\u6D77\u65E5\u5FD7\u3002`;
     }
     /* ================= 第 3 幕 · 季风变数 ================= */
     act3HTML() {
-      return `<section class="act act-3" data-act="2">
-      <div class="art-host" data-art="mast"></div>
+      return `<section class="act act-3" data-act="3">
       <div class="act-inner act3-grid">
         <div class="act3-left">
           <p class="act-kicker">\u7B2C 3 \u5E55 \xB7 \u5B63\u98CE\u53D8\u6570</p>
           <h2 class="act-title">\u5347\u8D77\u7684\u6BCF\u4E00\u9762\u65D7\uFF0C\u90FD\u4F1A\u6539\u5199\u8D26\u672C</h2>
-          <p class="act-lede">\u538B\u529B\u6D4B\u8BD5\u4E0D\u662F\u5047\u8BBE\u6E38\u620F\uFF1A\u6BCF\u9762\u65D7\u90FD\u4F5C\u4E3A\u771F\u5B9E\u4E8B\u4EF6\u8FDB\u5165\u5F15\u64CE\uFF0C\u843D\u5728\u7B2C 15\u201318 \u6708\u3002</p>
-          <div class="flag-rack">
-            ${FLAGS.map((f) => `<button class="flag" data-flag="${f.id}" data-target="${f.target}" type="button" aria-pressed="false">${flagClothSVG(f.label, f.sub)}</button>`).join("")}
+          <div class="target-switch" role="group" aria-label="\u538B\u529B\u6D4B\u8BD5\u5BF9\u8C61">
+            <span class="meta" style="align-self:center;padding-left:10px">\u6D4B\u8BD5\u5BF9\u8C61</span>
+            <button data-target-switch="A" type="button" class="is-on">\u822A\u7EBF A</button>
+            <button data-target-switch="B" type="button">\u822A\u7EBF B</button>
+            <button data-target-switch="both" type="button">\u53CC\u822A\u7EBF</button>
+          </div>
+          <div class="mast-stage">
+            <div class="flag-rack">
+              ${FLAGS.map((f) => `<button class="flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:${f.color}" title="${esc3(SHOCKS.find((s) => s.id === f.id)?.hint ?? "")}">${flagClothSVG(f.label, f.sub)}</button>`).join("")}
+            </div>
           </div>
           <div class="swan-row">
-            <label for="swan-target">\u9ED1\u5929\u9E45\u843D\u70B9</label>
-            <select id="swan-target" data-swan-target>
-              <option value="A">\u822A\u7EBF A</option>
-              <option value="B">\u822A\u7EBF B</option>
-              <option value="both">\u4E24\u6761\u822A\u7EBF</option>
-            </select>
-            <button data-swan-roll type="button">\u{1F3B2} \u63B7\u4E00\u679A\u9ED1\u5929\u9E45</button>
-            <button data-swan-undo type="button" disabled>\u64A4\u9500</button>
+            <button class="primary swan-roll" data-swan-roll type="button">${ICON_DICE} \u968F\u673A\u63B7\u4E00\u679A\u9ED1\u5929\u9E45</button>
+            <button data-clear type="button">\u21BA \u6062\u590D\u98CE\u5E73\u6D6A\u9759</button>
           </div>
           <p class="swan-announce" data-swan-announce>\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002</p>
         </div>
         <div class="act3-right">
+          <div class="kpi-grid" data-kpis3></div>
+          <div class="shock-tags" data-tags></div>
           <h3 class="stream-title">\u7B2C\u4E8C\u5E74\u4E8B\u4EF6\u6D41 <span class="meta">\u7B2C 13\u201324 \u6708 \xB7 \u5B9E\u65F6</span></h3>
           <div class="event-stream" data-stream></div>
         </div>
@@ -2710,78 +3561,172 @@
     </section>`;
     }
     wireAct3() {
-      const act = this.actEls[2];
-      act.querySelectorAll("[data-flag]").forEach((b) => {
+      const act = this.actEls[3];
+      act.querySelectorAll("[data-target-switch]").forEach((b) => {
         b.addEventListener("click", () => {
-          this.store.toggleShock(b.dataset.flag, b.dataset.target, "flag");
+          this.act3Target = b.dataset.targetSwitch;
+          act.querySelectorAll("[data-target-switch]").forEach((x) => x.classList.toggle("is-on", x === b));
+          this.renderAct3(this.store.snapshot, "target");
         });
       });
-      act.querySelector("[data-swan-roll]")?.addEventListener("click", () => {
-        const target = act.querySelector("[data-swan-target]").value;
-        this.store.rollSwan(target, "swan");
-      });
-      act.querySelector("[data-swan-undo]")?.addEventListener("click", () => this.store.undoSwan("swan-undo"));
-    }
-    renderAct3(snap) {
-      const act = this.actEls[2];
       act.querySelectorAll("[data-flag]").forEach((b) => {
-        const on = this.store.isShockActive(b.dataset.flag, b.dataset.target);
-        b.classList.toggle("is-active", on);
-        b.setAttribute("aria-pressed", String(on));
+        b.addEventListener("click", () => this.store.toggleShock(b.dataset.flag, this.act3Target, "flag"));
       });
-      const undo = act.querySelector("[data-swan-undo]");
-      undo.disabled = !snap.swan;
+      const roll = act.querySelector("[data-swan-roll]");
+      roll.addEventListener("click", () => {
+        roll.classList.remove("is-rolling");
+        void roll.offsetWidth;
+        roll.classList.add("is-rolling");
+        window.setTimeout(() => roll.classList.remove("is-rolling"), 520);
+        this.store.rollSwan(this.act3Target, "swan");
+      });
+      act.querySelector("[data-clear]")?.addEventListener("click", () => this.store.clearShocks("clear"));
+    }
+    spawnBubble(kpiSel, delta) {
+      const parent = this.actEls[3].querySelector(".act3-right");
+      const kpi = parent.querySelector(kpiSel);
+      if (!kpi) return;
+      const pr = parent.getBoundingClientRect();
+      const kr = kpi.getBoundingClientRect();
+      const vr = kpi.querySelector(".kpi-value")?.getBoundingClientRect() ?? kr;
+      const b = document.createElement("span");
+      b.className = `kpi-bubble ${delta >= 0 ? "up" : "down"}`;
+      b.dataset.for = kpiSel;
+      parent.querySelectorAll(`.kpi-bubble[data-for="${kpiSel}"]`).forEach((old) => old.remove());
+      b.textContent = `${delta >= 0 ? "+" : "\u2212"}${formatCNY2(Math.abs(delta))}`;
+      b.style.left = `${vr.right - pr.left + 6}px`;
+      b.style.top = `${vr.top - pr.top - 4}px`;
+      b.style.translate = "-100% 0";
+      parent.appendChild(b);
+      window.setTimeout(() => b.remove(), 1200);
+    }
+    renderAct3(snap, source) {
+      const act = this.actEls[3];
+      act.querySelectorAll("[data-flag]").forEach((b2) => {
+        const on = this.store.isShockActive(b2.dataset.flag, this.act3Target);
+        b2.classList.toggle("is-active", on);
+        b2.setAttribute("aria-pressed", String(on));
+      });
       const announce = act.querySelector("[data-swan-announce]");
-      announce.textContent = snap.swan ? `${snap.swan.outcome.announce}\uFF08\u843D\u70B9\uFF1A${snap.swan.target === "both" ? "\u4E24\u6761\u822A\u7EBF" : `\u822A\u7EBF ${snap.swan.target}`}\uFF09` : "\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002";
+      announce.innerHTML = snap.swan ? `${ICON_STORM}${esc3(`${snap.swan.outcome.announce}\uFF08\u843D\u70B9\uFF1A${snap.swan.target === "both" ? "\u4E24\u6761\u822A\u7EBF" : `\u822A\u7EBF ${snap.swan.target}`}\uFF09`)}` : esc3("\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002");
       announce.classList.toggle("is-hit", Boolean(snap.swan));
+      const kpis = act.querySelector("[data-kpis3]");
+      const tags = act.querySelector("[data-tags]");
       const stream = act.querySelector("[data-stream]");
       if (!snap.results[0] || !snap.results[1]) {
+        kpis.innerHTML = "";
+        tags.innerHTML = "";
         stream.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
+        this.prevY2 = null;
         return;
       }
+      const a = snap.results[0];
+      const b = snap.results[1];
+      const ya = a.yearlySnapshots.find((s) => s.atMonth === 24);
+      const yb = b.yearlySnapshots.find((s) => s.atMonth === 24);
+      const d = ya.savings - yb.savings;
+      const mina = minOfRange(a, 13, 24);
+      const minb = minOfRange(b, 13, 24);
+      const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
+      kpis.innerHTML = `
+      <div class="kpi side-a" data-kpi-a24><span class="kpi-label">\u822A\u7EBF A \xB7 \u7B2C 24 \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${ya.savings < 0 ? "risk-text" : "side-a-text"}">${formatCNY2(ya.savings)}</span></div>
+      <div class="kpi side-b" data-kpi-b24><span class="kpi-label">\u822A\u7EBF B \xB7 \u7B2C 24 \u6708\u672B\u5B58\u6B3E</span><span class="kpi-value num ${yb.savings < 0 ? "risk-text" : "side-b-text"}">${formatCNY2(yb.savings)}</span></div>
+      <div class="kpi ${d >= 0 ? "side-a" : "side-b"}"><span class="kpi-label">\u4E24\u5E74\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatCNY2(Math.abs(d))}</span></div>
+      <div class="kpi risk"><span class="kpi-label">\u7B2C\u4E8C\u5E74\u66F4\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${lower.amount < 0 ? "risk-text" : ""}">${formatCNY2(lower.amount)}</span><span class="meta">${esc3(lower.name)} \xB7 \u7B2C&nbsp;${lower.atMonth}&nbsp;\u6708</span></div>`;
+      if (this.prevY2 && ["flag", "swan", "swan-undo", "clear"].includes(source)) {
+        const da = ya.savings - this.prevY2[0];
+        const db = yb.savings - this.prevY2[1];
+        if (Math.abs(da) >= 1) this.spawnBubble("[data-kpi-a24]", da);
+        if (Math.abs(db) >= 1) this.spawnBubble("[data-kpi-b24]", db);
+      }
+      this.prevY2 = [ya.savings, yb.savings];
+      tags.innerHTML = snap.shocks.length === 0 && !snap.swan ? '<span class="tag">\u5F53\u524D\u6D77\u51B5\uFF1A\u98CE\u5E73\u6D6A\u9759</span>' : snap.shocks.map((s) => {
+        const def = SHOCKS.find((x) => x.id === s.id);
+        const t = s.target === "both" ? "A+B" : s.target;
+        return `<span class="tag risk">${esc3(def?.label ?? s.id)} \xB7 ${t}</span>`;
+      }).join("") + (snap.swan ? `<span class="tag risk">${ICON_STORM} \u9ED1\u5929\u9E45 \xB7 ${snap.swan.target === "both" ? "A+B" : snap.swan.target}</span>` : "");
       const items = [0, 1].flatMap(
         (i) => snap.results[i].eventTimeline.filter((e) => e.month >= 13 && e.month <= 24).map((e) => ({ ...e, side: i }))
       ).sort((x, y) => x.month - y.month || x.side - y.side);
       stream.innerHTML = items.length === 0 ? '<p class="panel-note">\u7B2C\u4E8C\u5E74\u98CE\u5E73\u6D6A\u9759\uFF1A\u6CA1\u6709\u4E8B\u4EF6\u89E6\u53D1\u3002\u5347\u8D77\u4E00\u9762\u65D7\u6216\u63B7\u4E00\u679A\u9ED1\u5929\u9E45\u8BD5\u8BD5\u3002</p>' : items.map((e) => `<div class="stream-item">
           <span class="stream-month num">\u7B2C${e.month}\u6708</span>
           <span class="stream-side side-${e.side === 0 ? "a" : "b"}-text">${e.side === 0 ? "A" : "B"}</span>
-          <div class="stream-body"><strong>${esc3(e.title)}</strong><span class="meta">${esc3(e.summary)}</span></div>
+          <div class="stream-body"><strong>${esc3(e.title)}</strong><span class="meta">${esc3(cleanSummary(e.summary))}</span></div>
         </div>`).join("");
     }
     /* ================= 第 4 幕 · 三年曲线 ================= */
     act4HTML() {
-      return `<section class="act act-4" data-act="3">
+      return `<section class="act act-4" data-act="4">
       <div class="act-inner">
         <p class="act-kicker">\u7B2C 4 \u5E55 \xB7 \u4E09\u5E74\u66F2\u7EBF</p>
         <h2 class="act-title">36 \u4E2A\u6708\uFF0C\u4E24\u6761\u5B58\u6B3E\u66F2\u7EBF\u7684\u5168\u7A0B\u6D77\u56FE</h2>
         <div class="act4-grid">
-          <div class="chart-wrap">
-            <div class="chart-host" data-chart></div>
-            <div class="chart-ruler" data-ruler hidden></div>
-            <div class="chart-note" data-chart-note hidden></div>
-          </div>
-          <div class="act4-side">
-            <div class="kpi-grid kpi-col" data-kpis4></div>
+          <div class="act4-left">
+            <div class="kpi-grid" data-kpis4></div>
             <details class="reef-details">
-              <summary>\u6697\u7901\u6E05\u5355 \xB7 \u8D44\u91D1\u8F6C\u8D1F\u6708\u4EFD</summary>
+              <summary>\u98CE\u9669\u6697\u7901\u8BCA\u65AD</summary>
               <div data-reefs></div>
             </details>
-            <p class="meta">\u5728\u56FE\u4E0A\u79FB\u52A8\u6307\u9488\uFF0C\u8BFB\u53D6\u4EFB\u610F\u6708\u4EFD\u7684\u53CC\u65B9\u4F59\u989D\u4E0E\u5DEE\u989D\u3002</p>
+          </div>
+          <div class="act4-right">
+            <div class="theater-bar">
+              <button data-play type="button">\u25B6 \u64AD\u653E 36 \u4E2A\u6708\u7ADE\u901F</button>
+              <button data-speed="1" type="button" class="is-on">1x</button>
+              <button data-speed="2" type="button">2x</button>
+              <input type="range" class="race-cursor" data-cursor min="1" max="36" step="0.1" value="36" aria-label="\u64AD\u653E\u8FDB\u5EA6\uFF081\u201336 \u6708\uFF09">
+              <span class="meta" data-play-label>\u7B2C 36 \u6708</span>
+            </div>
+            <div class="odo-duo">
+              <div class="odo"><span class="odo-label side-a-text">\u822A\u7EBF A</span><span class="odo-value side-a-text" data-odo-a>\xA50</span></div>
+              <div class="odo"><span class="odo-label side-b-text">\u822A\u7EBF B</span><span class="odo-value side-b-text" data-odo-b>\xA50</span></div>
+            </div>
+            <div class="chart-wrap">
+              <div class="chart-host" data-chart4></div>
+              <div class="chart-ruler" data-ruler hidden></div>
+              <div class="chart-note" data-chart-note hidden></div>
+            </div>
           </div>
         </div>
       </div>
     </section>`;
     }
     wireAct4() {
-      const wrap = this.actEls[3].querySelector(".chart-wrap");
+      const act = this.actEls[4];
+      const play = act.querySelector("[data-play]");
+      play.addEventListener("click", () => {
+        if (this.playing) {
+          this.playing = false;
+        } else {
+          if (this.playMonth >= 36) this.playMonth = 1;
+          this.playing = true;
+          this.ensureAct4Loop();
+        }
+        this.updatePlayUI();
+      });
+      act.querySelectorAll("[data-speed]").forEach((b) => {
+        b.addEventListener("click", () => {
+          this.speed = Number(b.dataset.speed) === 2 ? 2 : 1;
+          act.querySelectorAll("[data-speed]").forEach((x) => x.classList.toggle("is-on", x === b));
+        });
+      });
+      const cursor = act.querySelector("[data-cursor]");
+      cursor.addEventListener("input", () => {
+        this.playing = false;
+        this.playMonth = Number(cursor.value);
+        this.updatePlayUI();
+        this.renderChart4();
+        this.updateOdo();
+        this.emitRace();
+      });
+      const wrap = act.querySelector(".chart-wrap");
       const ruler = wrap.querySelector("[data-ruler]");
       const note = wrap.querySelector("[data-chart-note]");
       wrap.addEventListener("pointermove", (e) => {
         const snap = this.store.snapshot;
-        const host = wrap.querySelector("[data-chart]");
+        const host = wrap.querySelector("[data-chart4]");
         const svg = host.querySelector("svg");
         if (!svg || !snap.results[0] || !snap.results[1]) return;
-        const rect = host.getBoundingClientRect();
+        const rect = svg.getBoundingClientRect();
         const w = rect.width;
         const x = e.clientX - rect.left;
         const { l, r, t, b } = CHART_PAD;
@@ -2789,6 +3734,8 @@
         if (x < l - 6 || x > w - r + 6) {
           ruler.hidden = true;
           note.hidden = true;
+          this.crossMonth = null;
+          this.renderChart4();
           return;
         }
         const month = Math.min(36, Math.max(1, Math.round((x - l) / iw * 35) + 1));
@@ -2800,73 +3747,201 @@
         const ma = snap.results[0].months[month - 1];
         const mb = snap.results[1].months[month - 1];
         const d = ma.closingSavings - mb.closingSavings;
+        const netA = ma.effectiveIncome - ma.livingExpense - ma.extraExpense;
+        const netB = mb.effectiveIncome - mb.livingExpense - mb.extraExpense;
+        const evs = [0, 1].flatMap((i) => snap.results[i].eventTimeline.filter((ev) => ev.month === month).map((ev) => `${i === 0 ? "A" : "B"}\xB7${ev.title}`));
         note.hidden = false;
         note.innerHTML = `<h4>\u7B2C ${month} \u6708</h4>
-        <p><span class="side-a-text">A</span> <span class="num">${formatCNY(ma.closingSavings)}</span></p>
-        <p><span class="side-b-text">B</span> <span class="num">${formatCNY(mb.closingSavings)}</span></p>
-        <p class="meta">\u5DEE ${d >= 0 ? "+" : "\u2212"}${formatCNY(Math.abs(d))}</p>`;
+        <p><span class="side-a-text">A \u5B58\u6B3E</span> <span class="num">${formatCNY2(ma.closingSavings)}</span></p>
+        <p><span class="side-b-text">B \u5B58\u6B3E</span> <span class="num">${formatCNY2(mb.closingSavings)}</span></p>
+        <p><span>\u51C0\u73B0\u91D1\u6D41 A/B</span> <span class="num">${formatCNY2(netA)} / ${formatCNY2(netB)}</span></p>
+        <p><span>\u5DEE\u989D A\u2212B</span> <span class="num">${d >= 0 ? "+" : "\u2212"}${formatCNY2(Math.abs(d))}</span></p>
+        ${evs.length ? `<p class="meta" style="display:block">\u25C8 ${esc3(evs.join("\uFF1B"))}</p>` : ""}`;
         note.style.left = `${px}px`;
         note.style.top = `${t + 8}px`;
         note.classList.toggle("flip", px > w * 0.62);
+        if (this.crossMonth !== month) {
+          this.crossMonth = month;
+          this.renderChart4();
+        }
       });
       wrap.addEventListener("pointerleave", () => {
         ruler.hidden = true;
         note.hidden = true;
+        this.crossMonth = null;
+        this.renderChart4();
+      });
+    }
+    updatePlayUI() {
+      const act = this.actEls[4];
+      const play = act.querySelector("[data-play]");
+      play.textContent = this.playing ? "\u23F8 \u6682\u505C" : this.playMonth >= 36 ? "\u25B6 \u91CD\u64AD 36 \u4E2A\u6708\u7ADE\u901F" : "\u25B6 \u64AD\u653E 36 \u4E2A\u6708\u7ADE\u901F";
+      play.classList.toggle("is-on", this.playing);
+      act.querySelector("[data-cursor]").value = String(this.playMonth);
+      act.querySelector("[data-play-label]").textContent = `\u7B2C ${Math.floor(this.playMonth)} \u6708`;
+    }
+    interpAt(arr, month) {
+      if (arr.length === 0) return 0;
+      const i = Math.min(arr.length - 1, Math.floor(month) - 1);
+      const f = Math.min(1, Math.max(0, month - Math.floor(month)));
+      const a = arr[Math.max(0, i)];
+      const b = arr[Math.min(arr.length - 1, i + 1)];
+      return month >= arr.length ? arr[arr.length - 1] : a + (b - a) * f;
+    }
+    updateOdo() {
+      const act = this.actEls[4];
+      const va = this.interpAt(this.dispA, this.playMonth);
+      const vb = this.interpAt(this.dispB, this.playMonth);
+      act.querySelector("[data-odo-a]").textContent = formatCNY2(Math.round(va));
+      act.querySelector("[data-odo-b]").textContent = formatCNY2(Math.round(vb));
+      act.querySelector("[data-odo-a]").classList.toggle("risk-text", va < 0);
+      act.querySelector("[data-odo-b]").classList.toggle("risk-text", vb < 0);
+    }
+    emitRace() {
+      if (this.playMonth >= 36) {
+        this.opts.onRace(null, 0, 0);
+        return;
+      }
+      this.opts.onRace(this.playMonth, this.interpAt(this.dispA, this.playMonth), this.interpAt(this.dispB, this.playMonth));
+    }
+    ensureAct4Loop() {
+      if (this.act4Raf) return;
+      this.act4LastT = performance.now();
+      const loop = (t) => {
+        const dt = Math.min(0.05, Math.max(1e-3, (t - this.act4LastT) / 1e3));
+        this.act4LastT = t;
+        let busy = false;
+        if (this.morph) {
+          const k = Math.min(1, (t - this.morph.start) / 360);
+          const e = easeOutCubic(k);
+          this.dispA = this.morph.toA.map((v, i) => (this.morph.fromA[i] ?? v) + (v - (this.morph.fromA[i] ?? v)) * e);
+          this.dispB = this.morph.toB.map((v, i) => (this.morph.fromB[i] ?? v) + (v - (this.morph.fromB[i] ?? v)) * e);
+          if (k >= 1) {
+            this.dispA = this.morph.toA;
+            this.dispB = this.morph.toB;
+            this.morph = null;
+          } else busy = true;
+        }
+        if (this.playing) {
+          this.playMonth = Math.min(36, this.playMonth + dt * 6 * this.speed);
+          if (this.playMonth >= 36) this.playing = false;
+          this.updatePlayUI();
+          this.emitRace();
+          busy = true;
+        }
+        this.renderChart4();
+        this.updateOdo();
+        if (busy || this.playing) this.act4Raf = requestAnimationFrame(loop);
+        else {
+          this.act4Raf = 0;
+          this.emitRace();
+        }
+      };
+      this.act4Raf = requestAnimationFrame(loop);
+    }
+    startMorph(toA, toB) {
+      if (this.dispA.length !== toA.length) {
+        this.dispA = toA;
+        this.dispB = toB;
+        this.renderChart4();
+        this.updateOdo();
+        return;
+      }
+      this.morph = { fromA: [...this.dispA], fromB: [...this.dispB], toA, toB, start: performance.now() };
+      this.ensureAct4Loop();
+    }
+    renderChart4() {
+      const host = this.actEls[4].querySelector("[data-chart4]");
+      if (this.dispA.length === 0) {
+        const snap2 = this.store.snapshot;
+        host.innerHTML = `<p class="panel-note">${esc3(snap2.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
+        return;
+      }
+      const snap = this.store.snapshot;
+      const W2 = window.innerWidth;
+      const H2 = window.innerHeight;
+      const cw = Math.max(360, Math.min(720, W2 * 0.46));
+      const ch = Math.max(220, Math.min(340, H2 * 0.36));
+      const evA = snap.results[0] ? seriesOf(snap.results[0], 36, "var(--od-now)").events : [];
+      const evB = snap.results[1] ? seriesOf(snap.results[1], 36, "var(--od-b)").events : [];
+      host.innerHTML = voyageChartSVG({
+        w: cw,
+        h: ch,
+        months: 36,
+        series: [
+          { points: this.dispA, color: "var(--od-now)", events: evA },
+          { points: this.dispB, color: "var(--od-b)", events: evB }
+        ],
+        xLabels: [1, 6, 12, 18, 24, 30, 36],
+        progress: this.playMonth,
+        highlight: this.crossMonth,
+        aria: "36 \u4E2A\u6708\u5B58\u6B3E\u5168\u7A0B\u66F2\u7EBF"
       });
     }
     renderAct4(snap) {
-      const act = this.actEls[3];
-      const host = act.querySelector("[data-chart]");
+      const act = this.actEls[4];
       const kpis = act.querySelector("[data-kpis4]");
       const reefs = act.querySelector("[data-reefs]");
       if (!snap.results[0] || !snap.results[1] || !snap.comparison) {
-        host.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
         kpis.innerHTML = "";
         reefs.innerHTML = "";
+        this.dispA = [];
+        this.dispB = [];
+        this.renderChart4();
         return;
       }
       const a = snap.results[0];
       const b = snap.results[1];
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      const cw = Math.max(360, Math.min(780, W * 0.55));
-      const ch = Math.max(200, Math.min(320, H * 0.38));
-      host.innerHTML = savingsChartSVG(a, b, cw, ch);
-      const d = snap.comparison.differences.finalSavings;
       const buf = (r) => r.safetyBufferMonths === null ? "\u2014" : `${round1(r.safetyBufferMonths)} \u4E2A\u6708`;
+      const negCount = (r) => r.months.filter((m) => m.closingSavings < 0).length;
       kpis.innerHTML = `
-      <div class="kpi"><span class="kpi-label">\u822A\u7EBF A \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num side-a-text">${formatCNY(a.totals.finalSavings)}</span><span class="meta">\u5B89\u5168\u7F13\u51B2 ${buf(a)}</span></div>
-      <div class="kpi"><span class="kpi-label">\u822A\u7EBF B \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num side-b-text">${formatCNY(b.totals.finalSavings)}</span><span class="meta">\u5B89\u5168\u7F13\u51B2 ${buf(b)}</span></div>
-      <div class="kpi"><span class="kpi-label">\u7EC8\u5C40\u5DEE\u989D\uFF08A\u2212B\uFF09</span><span class="kpi-value num ${d >= 0 ? "side-a-text" : "side-b-text"}">${d >= 0 ? "+" : "\u2212"}${formatCNY(Math.abs(d))}</span></div>`;
-      const reefList = (res, side) => {
-        const negs = res.months.filter((m) => m.closingSavings < 0);
-        if (negs.length === 0) return `<p class="meta">\u822A\u7EBF ${side}\uFF1A\u5168\u7A0B\u672A\u89E6\u7901\u3002</p>`;
-        return `<p class="meta">\u822A\u7EBF ${side}\uFF1A${negs.map((m) => `\u7B2C${m.month}\u6708(${formatCNY(m.closingSavings)})`).join("\u3001")}</p>`;
+      <div class="kpi side-a"><span class="kpi-label">A \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num ${a.totals.finalSavings < 0 ? "risk-text" : "side-a-text"}">${formatCNY2(a.totals.finalSavings)}</span></div>
+      <div class="kpi side-b"><span class="kpi-label">B \xB7 \u4E09\u5E74\u672B\u5B58\u6B3E</span><span class="kpi-value num ${b.totals.finalSavings < 0 ? "risk-text" : "side-b-text"}">${formatCNY2(b.totals.finalSavings)}</span></div>
+      <div class="kpi risk"><span class="kpi-label">A \xB7 \u6700\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${a.totals.minBalance.amount < 0 ? "risk-text" : ""}">${formatCNY2(a.totals.minBalance.amount)}</span><span class="meta">\u7B2C ${a.totals.minBalance.atMonth} \u6708</span></div>
+      <div class="kpi risk"><span class="kpi-label">B \xB7 \u6700\u4F4E\u73B0\u91D1\u5E95\u7EBF</span><span class="kpi-value num ${b.totals.minBalance.amount < 0 ? "risk-text" : ""}">${formatCNY2(b.totals.minBalance.amount)}</span><span class="meta">\u7B2C ${b.totals.minBalance.atMonth} \u6708</span></div>
+      <div class="kpi good"><span class="kpi-label">A \xB7 \u5B89\u5168\u7F13\u51B2</span><span class="kpi-value num">${buf(a)}</span></div>
+      <div class="kpi good"><span class="kpi-label">B \xB7 \u5B89\u5168\u7F13\u51B2</span><span class="kpi-value num">${buf(b)}</span></div>
+      <div class="kpi ${negCount(a) > 0 ? "risk" : "good"}"><span class="kpi-label">A \xB7 \u73B0\u91D1\u7F3A\u53E3\u6708\u6570</span><span class="kpi-value num ${negCount(a) > 0 ? "risk-text" : "good-text"}">${negCount(a)}</span></div>
+      <div class="kpi ${negCount(b) > 0 ? "risk" : "good"}"><span class="kpi-label">B \xB7 \u73B0\u91D1\u7F3A\u53E3\u6708\u6570</span><span class="kpi-value num ${negCount(b) > 0 ? "risk-text" : "good-text"}">${negCount(b)}</span></div>`;
+      const rc = snap.comparison.riskComparison;
+      const { verdict } = fullDiagnosis(snap.comparison, snap.effective);
+      const side = (i) => {
+        const res = snap.results[i];
+        const prof = i === 0 ? rc.routeA : rc.routeB;
+        const cls = i === 0 ? "side-a-text" : "side-b-text";
+        return `<p><strong class="${cls}">\u822A\u7EBF ${i === 0 ? "A" : "B"} \xB7 ${esc3(res.routeName)}</strong></p>
+        <p class="meta">\u5931\u4E1A/\u7A7A\u7A97 ${prof.unemploymentMonths} \u4E2A\u6708 \xB7 \u8D44\u91D1\u8F6C\u8D1F ${prof.negativeBalanceMonths} \u4E2A\u6708 \xB7 \u5927\u989D\u652F\u51FA ${prof.majorExpenseCount} \u7B14\u5408\u8BA1 ${formatCNY2(prof.majorExpenseTotal)}</p>
+        <p class="danger-item ${verdict.danger[i].broke ? "is-broke" : ""}">${verdict.danger[i].broke ? "\u25B2" : "\u25C8"} ${esc3(verdict.danger[i].message)}</p>`;
       };
-      reefs.innerHTML = reefList(a, "A") + reefList(b, "B");
+      reefs.innerHTML = side(0) + side(1);
+      this.startMorph(a.months.map((m) => m.closingSavings), b.months.map((m) => m.closingSavings));
     }
     /* ================= 第 5 幕 · 终局判决 ================= */
     act5HTML() {
-      return `<section class="act act-5" data-act="4">
+      return `<section class="act act-5" data-act="5">
       <div class="art-host" data-art="dest"></div>
       <div class="act-inner">
         <p class="act-kicker">\u7B2C 5 \u5E55 \xB7 \u7EC8\u5C40\u5224\u51B3</p>
         <h2 class="act-title">\u822A\u6D77\u65E5\u5FD7\u7684\u6700\u540E\u4E00\u9875</h2>
         <div class="log-duo">
           <div class="log-page">
-            <div class="stamp" data-stamp><span data-stamp-text>\u7A33\u5065\u8FDC\u822A</span></div>
+            <h3>\u822A\u6D77\u5224\u51B3\u4E66</h3>
             <p class="verdict-headline" data-headline></p>
-            <h3>\u5371\u9669\u8BCA\u65AD</h3>
-            <div class="danger-list" data-danger></div>
-          </div>
-          <div class="log-page">
-            <h3>\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u5230\u4E0E\u653E\u5F03</h3>
+            <div data-danger></div>
+            <h3>\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931</h3>
             <div class="opp-duo" data-opp></div>
-            <h3>\u53CD\u8F6C\u4E34\u754C\u70B9</h3>
-            <div class="catchup" data-catchup></div>
+            <div class="stamp" data-stamp><span data-stamp-text>\u7A33\u5065\u8FDC\u822A</span><small data-stamp-name></small></div>
+          </div>
+          <div class="act5-right">
+            <div class="catchup-card">
+              <h3>\u53CD\u8F6C\u4E34\u754C\u70B9\u53CD\u63A8\u5668</h3>
+              <p class="meta" data-cu-gap></p>
+              <div data-cu-sides></div>
+            </div>
             <div class="log-actions">
-              <button data-restart type="button">\u21BA \u56DE\u5230\u542F\u822A\u6E2F</button>
-              <button data-open-drawer type="button">\u2699 \u6253\u5F00\u5168\u90E8\u53C2\u6570</button>
+              <button class="primary" data-postcard type="button">${ICON_POSTCARD} \u4FDD\u5B58\u822A\u6D77\u5224\u51B3\u660E\u4FE1\u7247\uFF08PNG\uFF09</button>
+              <button data-restart type="button">\u2190 \u56DE\u5230\u8D77\u70B9\u4FEE\u6539</button>
+              <button data-open-drawer type="button">${ICON_SLIDERS} \u8BE6\u7EC6\u53C2\u6570\u4E0E\u4E8B\u4EF6</button>
             </div>
           </div>
         </div>
@@ -2874,28 +3949,67 @@
     </section>`;
     }
     wireAct5() {
-      const act = this.actEls[4];
+      const act = this.actEls[5];
       act.querySelector("[data-restart]")?.addEventListener("click", () => this.opts.onRestart());
       act.querySelector("[data-open-drawer]")?.addEventListener("click", () => this.opts.onOpenDrawer());
+      const pc = act.querySelector("[data-postcard]");
+      pc.addEventListener("click", () => {
+        void exportPostcard(this.store.snapshot);
+      });
+    }
+    cuSideHTML(label, s, kind, sideCls) {
+      if (s.status === "even") return "";
+      const ok = s.status === "ok";
+      const delta = ok && s.required !== null ? kind === "income" ? s.required - s.current : s.current - s.required : 0;
+      const scaleMax = Math.max(s.current, s.required ?? 0, 1) * 1.12;
+      const fillPct = Math.min(100, s.current / scaleMax * 100);
+      const markPct = s.required !== null ? Math.min(100, s.required / scaleMax * 100) : null;
+      const value = ok && s.required !== null ? `${formatCNY2(s.required)}<small class="good-text">${kind === "income" ? "+" : "\u2212"}${formatCNY2(Math.abs(delta))}</small>` : s.status === "below_floor" ? `${formatCNY2(s.required ?? 0)}<small class="risk-text">\u4F4E\u4E8E\u751F\u5B58\u5E95\u7EBF</small>` : '<span class="risk-text">\u4E0D\u53EF\u8FBE</span>';
+      return `<div class="cu-side ${sideCls}">
+      <span class="cu-label">${label}</span>
+      <div class="cu-value num">${value}</div>
+      ${s.required !== null ? `<div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><div class="cu-mark" style="left:${markPct.toFixed(1)}%"></div></div>
+      <div class="cu-scale"><span>\xA50</span><span>\u5F53\u524D ${formatCNY2(s.current)}</span><span>${formatCNY2(Math.round(scaleMax))}</span></div>` : ""}
+      <p class="cu-msg">${esc3(s.message)}</p>
+    </div>`;
+    }
+    cuReverseHTML(r, sideCls) {
+      const scaleMax = Math.max(r.current, r.guard, 1) * 1.12;
+      const fillPct = Math.min(100, r.current / scaleMax * 100);
+      const markPct = Math.min(100, r.guard / scaleMax * 100);
+      return `<div class="cu-side is-reverse ${sideCls}">
+      <span class="cu-label">\u53CD\u5411\u5B88\u64C2 \xB7 \u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF</span>
+      <div class="cu-value num">${formatCNY2(r.guard)}<small class="risk-text">\u964D\u81F3\u6B64\u7EBF\u4EE5\u4E0B\u5C06\u88AB\u53CD\u8D85</small></div>
+      <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><div class="cu-mark is-risk" style="left:${markPct.toFixed(1)}%"></div></div>
+      <div class="cu-scale"><span>\xA50</span><span>\u5F53\u524D ${formatCNY2(r.current)}</span><span>${formatCNY2(Math.round(scaleMax))}</span></div>
+      <p class="cu-msg">${esc3(r.message)}</p>
+    </div>`;
     }
     renderAct5(snap) {
-      const act = this.actEls[4];
+      const act = this.actEls[5];
       const headline = act.querySelector("[data-headline]");
       const danger = act.querySelector("[data-danger]");
       const opp = act.querySelector("[data-opp]");
-      const catchup = act.querySelector("[data-catchup]");
+      const cuGap = act.querySelector("[data-cu-gap]");
+      const cuSides = act.querySelector("[data-cu-sides]");
       const stampText = act.querySelector("[data-stamp-text]");
+      const stampName = act.querySelector("[data-stamp-name]");
+      const pc = act.querySelector("[data-postcard]");
       if (!snap.comparison) {
         headline.textContent = snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584\u2026";
         danger.innerHTML = "";
         opp.innerHTML = "";
-        catchup.innerHTML = "";
+        cuGap.textContent = "";
+        cuSides.innerHTML = "";
+        pc.disabled = true;
         return;
       }
+      pc.disabled = false;
       const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
       headline.textContent = verdict.headline;
       stampText.textContent = verdict.stamp;
-      danger.innerHTML = verdict.danger.map((d) => `<p class="danger-item ${d.broke ? "is-broke" : ""}">${d.broke ? "\u26A0" : "\u25C8"} ${esc3(d.message)}</p>`).join("");
+      stampName.textContent = verdict.winnerName;
+      danger.innerHTML = verdict.danger.map((d) => `<p class="danger-item ${d.broke ? "is-broke" : ""}">${d.broke ? "\u25B2" : "\u25C8"} ${esc3(d.message)}</p>`).join("");
       const page = (name, list, cls) => `
       <div class="opp-col">
         <h4 class="${cls}">${esc3(name)}</h4>
@@ -2904,38 +4018,105 @@
         <p class="opp-label">\u653E\u5F03</p>
         <ul>${list.gaveUp.map((g) => `<li>${esc3(g)}</li>`).join("")}</ul>
       </div>`;
-      opp.innerHTML = page(`\u822A\u7EBF A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a, "side-a-text") + page(`\u822A\u7EBF B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b, "side-b-text");
-      catchup.innerHTML = catchUp ? `<p class="meta">\u843D\u540E\u65B9\u89C6\u89D2 \xB7 \u5DEE\u989D ${formatCNY(Math.abs(catchUp.gap))}</p><p>${esc3(catchUp.income.message)}</p><p>${esc3(catchUp.expense.message)}</p>` : "";
+      opp.innerHTML = page(`\u9009 A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a, "side-a-text") + page(`\u9009 B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b, "side-b-text");
+      if (!catchUp) {
+        cuGap.textContent = "";
+        cuSides.innerHTML = "";
+        return;
+      }
+      cuGap.textContent = `\u843D\u540E\u65B9\u89C6\u89D2 \xB7 \u4E09\u5E74\u672B\u5DEE\u989D ${formatCNY2(Math.abs(catchUp.gap))} \xB7 \u4E8C\u5206\u6CD5\u5B9E\u65F6\u53CD\u63A8`;
+      const loserCls = snap.comparison.differences.finalSavings > 0 ? "side-b" : "side-a";
+      const winnerCls = loserCls === "side-b" ? "side-a" : "side-b";
+      const secondLever = catchUp.reverse ? this.cuReverseHTML(catchUp.reverse, winnerCls) + '<p class="cu-switch-note">\u6CE8\uFF1A\u5355\u7EAF\u538B\u7F29\u843D\u540E\u65B9\u6708\u652F\u51FA\u65E0\u6CD5\u8FFD\u5E73\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u4E3A\u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF\u3002</p>' : this.cuSideHTML("\u652F\u51FA\u6760\u6746 \xB7 \u6BCF\u6708\u652F\u51FA\u9700\u538B\u5230", catchUp.expense, "expense", loserCls);
+      cuSides.innerHTML = catchUp.status === "even" ? `<p class="cu-msg good-text">${esc3(catchUp.income.message)}</p>` : this.cuSideHTML("\u6708\u85AA\u6760\u6746 \xB7 \u8D77\u59CB\u6708\u85AA\u9700\u63D0\u5230", catchUp.income, "income", loserCls) + secondLever;
     }
-    /* ================= 动态渲染 / 美术锚定 ================= */
-    renderDynamic(snap) {
-      const preview = this.actEls[0].querySelector("[data-preview]");
+    /* ================= 动态渲染 / 场景同步 / 美术锚定 ================= */
+    renderDynamic(snap, source) {
+      const preview = this.actEls[1].querySelector("[data-preview]");
       preview.textContent = this.store.previewLine();
-      this.renderAct2(snap);
-      this.renderAct3(snap);
+      if (["chip", "preset", "reset"].includes(source)) {
+        preview.classList.remove("is-bump");
+        void preview.offsetWidth;
+        preview.classList.add("is-bump");
+      }
+      this.renderChart2(snap);
+      this.renderKpis2(snap);
+      this.renderLedger(snap);
+      this.renderAct3(snap, source);
       this.renderAct4(snap);
       this.renderAct5(snap);
-      if (this.buoyNote) this.hideBuoyNote();
+      this.syncScene(snap);
+    }
+    buildSeaData(snap) {
+      const waiting = "\u5B8C\u5584\u53C2\u6570\u540E\uFF0C\u8FD9\u91CC\u4F1A\u51FA\u73B0\u771F\u5B9E\u8D26\u672C\u3002";
+      const a = snap.results[0];
+      const b = snap.results[1];
+      if (!a || !b) {
+        return {
+          bottles: [waiting, waiting, waiting, waiting],
+          buoys: [12, 24, 36].map((month) => ({ month, text: `\u7B2C ${month} \u6708 \xB7 \u7B49\u5F85\u6709\u6548\u53C2\u6570` }))
+        };
+      }
+      const lower = a.totals.minBalance.amount <= b.totals.minBalance.amount ? { ...a.totals.minBalance, name: snap.base[0].routeName } : { ...b.totals.minBalance, name: snap.base[1].routeName };
+      const diff = a.totals.finalSavings - b.totals.finalSavings;
+      return {
+        bottles: [
+          `\u7B2C 12 \u6708 \xB7 ${snap.base[0].routeName} \u5B58\u6B3E ${formatCNY2(a.months[11].closingSavings)}`,
+          `\u7B2C 24 \u6708 \xB7 ${snap.base[1].routeName} \u5B58\u6B3E ${formatCNY2(b.months[23].closingSavings)}`,
+          `\u5168\u7A0B\u6700\u4F4E \xB7 ${lower.name} \u7B2C ${lower.atMonth} \u6708 ${formatCNY2(lower.amount)}`,
+          `\u4E09\u5E74\u672B\u5DEE\u989D \xB7 A\u2212B ${diff >= 0 ? "+" : "\u2212"}${formatCNY2(Math.abs(diff))}`
+        ],
+        buoys: [12, 24, 36].map((month) => ({
+          month,
+          text: `\u7B2C ${month} \u6708 \xB7 A ${formatCNY2(a.months[month - 1].closingSavings)} / B ${formatCNY2(b.months[month - 1].closingSavings)}`
+        }))
+      };
+    }
+    /** 数据天气 + 小船探查数据 + 连续月份资产序列 + 海面生态。 */
+    syncScene(snap) {
+      const deficit = snap.results.some((r) => r !== null && r.months.some((m) => m.closingSavings < 0));
+      this.opts.onStorm(deficit);
+      const month = CHAPTER_MONTH[this.chapter] ?? 36;
+      const savings = [
+        snap.results[0]?.months[month - 1]?.closingSavings ?? 0,
+        snap.results[1]?.months[month - 1]?.closingSavings ?? 0
+      ];
+      const series = [
+        snap.results[0]?.months.map((m) => m.closingSavings) ?? Array(36).fill(0),
+        snap.results[1]?.months.map((m) => m.closingSavings) ?? Array(36).fill(0)
+      ];
+      this.opts.onBoatData([snap.base[0].routeName, snap.base[1].routeName], savings, series);
+      this.opts.onSeaData(this.buildSeaData(snap));
     }
     onChapter(i) {
-      if (i === 4) {
-        const stamp = this.actEls[4].querySelector("[data-stamp]");
+      this.chapter = i;
+      if (i === 5) {
+        const stamp = this.actEls[5].querySelector("[data-stamp]");
         stamp.classList.remove("is-stamped");
         void stamp.offsetWidth;
         stamp.classList.add("is-stamped");
       }
+      if (i !== 4 && (this.playing || this.playMonth < 36)) {
+        this.playing = false;
+        this.playMonth = 36;
+        this.updatePlayUI();
+        this.renderChart4();
+        this.updateOdo();
+        this.opts.onRace(null, 0, 0);
+      }
+      this.syncScene(this.store.snapshot);
     }
-    /** 美术插画按真实视口锚定水线（resize 后由 main 调用） */
+    /** 美术插画按真实视口锚定水线；灯塔高度受上方内容留白约束（resize 后由 main 调用） */
     renderArt() {
-      const W = window.innerWidth;
-      const H = window.innerHeight;
-      if (W <= 900) {
+      const W2 = window.innerWidth;
+      const H2 = window.innerHeight;
+      if (W2 <= 900) {
         this.mid.querySelectorAll(".art-host").forEach((h) => {
           h.innerHTML = "";
         });
         return;
       }
-      const horizon = H * SEA_RATIO;
+      const horizon = H2 * SEA_RATIO;
       const place = (key, w, h, el, align) => {
         el.style.top = `${horizon - (h - ART_WATER[key])}px`;
         el.style.width = `${w}px`;
@@ -2948,19 +4129,45 @@
           el.style.left = "";
         }
       };
+      const act1Bottom = Math.max(
+        this.actEls[1].querySelector(".preview-strip").getBoundingClientRect().bottom,
+        this.actEls[1].querySelector(".sail-guide").getBoundingClientRect().bottom
+      );
+      const coastW = Math.min(W2 * 0.3, 440);
+      const coastH = H2 * 0.32;
+      const coastTower = Math.max(64, Math.min(coastH * 0.62, horizon - act1Bottom - 42));
       const coast = this.mid.querySelector('[data-art="coast"]');
-      place("coast", Math.min(W * 0.3, 440), H * 0.5, coast, "left");
-      coast.innerHTML = coastSVG(Math.min(W * 0.3, 440), H * 0.5);
+      place("coast", coastW, coastH, coast, "left");
+      coast.innerHTML = coastSVG(coastW, coastH, coastTower);
       const islands = this.mid.querySelector('[data-art="islands"]');
-      place("islands", W, H * 0.2, islands, "left");
-      islands.innerHTML = islandsSVG(W, H * 0.2);
-      const mast = this.mid.querySelector('[data-art="mast"]');
-      place("mast", 340, H * 0.6, mast, "left");
-      mast.innerHTML = mastSVG(340, H * 0.6);
+      place("islands", W2, H2 * 0.2, islands, "left");
+      islands.innerHTML = islandsSVG(W2, H2 * 0.2);
+      const stage = this.actEls[3].querySelector(".mast-stage");
+      const mw = stage.clientWidth;
+      const mh = stage.clientHeight;
+      if (mw > 0 && mh > 0) {
+        stage.querySelector("svg.mast-bg")?.remove();
+        stage.insertAdjacentHTML("afterbegin", mastSVG(mw, mh));
+        stage.querySelector("svg").classList.add("mast-bg");
+        const flags = Array.from(stage.querySelectorAll("[data-flag]"));
+        flags.forEach((f, i) => {
+          const hx = mw * FLAG_HANGS[i];
+          const hy = mh * 0.1 + (hx - mw * 0.07) * (-6 / (mw * 0.9)) + 12;
+          const left = i === 0 ? Math.max(hx - 3, mw * 0.07 + 15) : hx - 3;
+          f.style.left = `${Math.max(0, Math.min(left, mw - 120))}px`;
+          f.style.top = `${hy}px`;
+        });
+      }
+      const act5Right = this.actEls[5].querySelector(".act5-right");
+      const rightBottom = act5Right.getBoundingClientRect().bottom;
+      const dw = Math.min(W2 * 0.34, 500);
+      const dh = H2 * 0.22;
+      const destTower = Math.max(56, Math.min(dh * 0.8, horizon - rightBottom - 40));
       const dest = this.mid.querySelector('[data-art="dest"]');
-      const dw = Math.min(W * 0.34, 500);
-      place("dest", dw, H * 0.52, dest, "right");
-      dest.innerHTML = destSVG(dw, H * 0.52);
+      place("dest", dw, dh, dest, "right");
+      dest.innerHTML = destSVG(dw, dh, destTower);
+      this.renderChart2(this.store.snapshot);
+      this.renderChart4();
     }
   };
 
@@ -2981,24 +4188,30 @@
     const container = document.getElementById("voyage");
     const mid = container.querySelector(".layer-mid");
     let night = false;
+    let voyageRef = null;
     const drawer = new Drawer(store);
     const acts = new Acts(mid, store, presets, {
-      onStart: () => voyage.goTo(1),
+      onStart: () => voyageRef?.goTo(1),
+      onNext: () => voyageRef?.goTo(2),
       onOpenDrawer: () => drawer.open(),
-      onRestart: () => voyage.goTo(0)
+      onRestart: () => voyageRef?.goTo(0),
+      onStorm: (on) => voyageRef?.setStorm(on),
+      onBoatData: (names, savings, series) => voyageRef?.setBoatData(names, savings, series),
+      onSeaData: (data) => voyageRef?.setSeaData(data),
+      onRace: (m, a, b) => voyageRef?.setRace(m, a, b)
     });
     const nav = new Nav({
       onToggleTheme: () => {
         night = !night;
         document.documentElement.dataset.theme = night ? "night" : "day";
         nav.setTheme(night);
-        voyage.setTheme(night);
+        voyageRef?.setTheme(night);
       },
       onOpenDrawer: () => drawer.toggle(),
-      onJump: (i) => voyage.goTo(i),
+      onJump: (i) => voyageRef?.goTo(i),
       onReset: () => {
         store.reset("reset");
-        voyage.goTo(0);
+        voyageRef?.goTo(0);
       }
     });
     const voyage = new Voyage(container, {
@@ -3008,10 +4221,13 @@
       },
       onProgress: () => {
       },
+      onJump: (i) => voyage.goTo(i),
       isDrawerOpen: () => drawer.isOpen
     });
+    voyageRef = voyage;
     nav.setTheme(false);
     nav.setChapter(0);
+    acts.syncScene(store.snapshot);
     window.addEventListener("resize", () => acts.renderArt());
     requestAnimationFrame(() => acts.renderArt());
     window.addEventListener("keydown", (e) => {

@@ -29,6 +29,12 @@ const route = (o = {}) => ({
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
+test('金额：全局展示四舍五入至整元并保留负号与千分位', () => {
+  assert.equal(AN.formatIntCNY(279_438.4), '¥279,438');
+  assert.equal(AN.formatIntCNY(279_438.6), '¥279,439');
+  assert.equal(AN.formatIntCNY(-25_000), '-¥25,000');
+});
+
 /* ============ A · adaptRouteInput ============ */
 
 test('adapt：解析 ¥/千分位/元/% 字符串', () => {
@@ -158,6 +164,8 @@ test('临界点：正常追赶——月薪/支出临界点真实可追平', () =
   const r = AN.findCatchUp(loser, winner);
   assert.equal(r.status, 'ok');
   assert.equal(r.income.status, 'ok');
+  assert.equal(r.income.required % 100, 0);
+  assert.equal(r.expense.required % 100, 0);
   assert.ok(r.income.required > 8_000);
   assert.ok(OD.simulateRoute({ ...loser, monthlyIncome: r.income.required }).totals.finalSavings >= target);
   assert.equal(r.expense.status, 'ok');
@@ -174,6 +182,8 @@ test('临界点：后期事件锁定月薪 → 等比联动后仍可追平（不
   const target = OD.simulateRoute(winner).totals.finalSavings;
   const r = AN.findCatchUp(loser, winner);
   assert.equal(r.income.status, 'ok');
+  assert.equal(r.income.required % 100, 0);
+  assert.equal(r.expense.required % 100, 0);
   assert.ok(r.income.required > 8_000);
   assert.ok(r.income.message.includes('考公成功入职'));
   assert.ok(r.income.message.includes('联动'));
@@ -215,9 +225,12 @@ test('临界点：压到生存底线仍不足 → below_floor + 保持落后方�
   assert.ok(!r.reverse.message.includes('反向底线'));
   const loserFinal = OD.simulateRoute(loser).totals.finalSavings;
   const atGuard = OD.simulateRoute(AN.linkedIncomeRoute(winner, r.reverse.guard)).totals.finalSavings;
-  const belowGuard = OD.simulateRoute(AN.linkedIncomeRoute(winner, r.reverse.guard - 1)).totals.finalSavings;
+  const belowGuard = OD.simulateRoute(AN.linkedIncomeRoute(winner, r.reverse.guard - 100)).totals.finalSavings;
+  assert.equal(r.reverse.guard % 100, 0);
+  assert.equal(r.income.required % 100, 0);
+  assert.equal(r.expense.required % 100, 0);
   assert.ok(atGuard >= loserFinal, `guard ${r.reverse.guard} 不应被真实落后方反超`);
-  assert.ok(belowGuard < loserFinal, `guard-1 应被真实落后方反超`);
+  assert.ok(belowGuard < loserFinal, `guard-100 应被真实落后方反超`);
   assert.deepEqual(loser, loserBefore);
 });
 

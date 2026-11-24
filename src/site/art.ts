@@ -6,14 +6,15 @@
 import type { RouteResult } from '../types';
 import { formatCNY } from './engine-api';
 
-export const SEA_RATIO = 0.855;
+export const SEA_RATIO = 0.825;
+export const PROLOGUE_SEA_RATIO = 0.74;
 export const CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
 
 /** 各场景水线距 SVG 底边的偏移（acts 锚定用） */
 export const ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 } as const;
 
 /** 第 3 幕横桁上 4 面信号旗的悬挂位置（宽度比例） */
-export const FLAG_HANGS = [0.12, 0.335, 0.55, 0.765] as const;
+const FLAG_HANGS = [0.12, 0.335, 0.55, 0.765] as const;
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -48,6 +49,13 @@ export function sharedDefs(): string {
       <stop offset="0%" style="stop-color:var(--od-sea)"/>
       <stop offset="100%" style="stop-color:var(--od-sea-deep)"/>
     </linearGradient>
+    <linearGradient id="od-mast-fade-paint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="70%" stop-color="white"/>
+      <stop offset="100%" stop-color="black"/>
+    </linearGradient>
+    <mask id="od-mast-fade-mask" maskUnits="userSpaceOnUse" x="0" y1="0" width="10000" height="10000">
+      <rect width="10000" height="10000" fill="url(#od-mast-fade-paint)"/>
+    </mask>
     <filter id="od-wobble" x="-8%" y="-8%" width="116%" height="116%">
       <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="7" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="1.2"/>
@@ -231,7 +239,7 @@ export function islandsSVG(w: number, h: number): string {
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/></svg>`;
 }
 
-/** 第 3 幕信号桅：左立细桅 + 横桁拉索 + 4 个旗挂点 */
+/** 第 3 幕信号桅：左立细桅 + 横桁拉索，桅脚渐隐进海雾 */
 export function mastSVG(w: number, h: number): string {
   const waterY = h - ART_WATER.mast;
   const x = w * 0.07;
@@ -243,27 +251,14 @@ export function mastSVG(w: number, h: number): string {
     const hy = yardY + (hx - x) * (-6 / (w * 0.9));
     hangers += `<line x1="${hx}" y1="${hy}" x2="${hx}" y2="${hy + 12}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.7"/>`;
   }
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round"/>
-    <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4"/>
+  return `<svg class="mast-bg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round" mask="url(#od-mast-fade-mask)"/>
+    <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4" mask="url(#od-mast-fade-mask)"/>
     <path d="M ${x - 2} ${yardY + 4} L ${w * 0.97} ${yardY - 6} L ${w * 0.97} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
     <path d="M ${x} ${topY} L ${x - w * 0.05} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
     ${hangers}
     <circle cx="${x}" cy="${topY - 3}" r="2.2" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1"/>
     <path d="M ${x - 16} ${waterY} Q ${x} ${waterY - 6} ${x + 16} ${waterY}" fill="var(--od-sand)" fill-opacity="0.6" stroke="var(--od-ink)" stroke-width="1"/>
-    <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/>
-  </svg>`;
-}
-
-/** 微弧布面信号旗：不透明融纸底 + 有机墨线 + 主标 14px 粗 / 副标 12px */
-export function flagClothSVG(label: string, sub: string): string {
-  return `<svg width="120" height="70" viewBox="0 0 120 70" aria-hidden="true">
-    <line x1="3" y1="2" x2="3" y2="68" stroke="var(--od-ink)" stroke-width="1.1"/>
-    <g filter="url(#od-wobble)">
-      <path class="od-flag-face" d="M4 4 Q60 0 116 5 Q110 27 116 51 Q60 57 4 52 Z" fill="var(--od-paper)" stroke-width="1.1" stroke-linejoin="round"/>
-    </g>
-    <text class="od-flag-label" x="14" y="27" font-size="14" font-weight="700" fill="var(--od-ink)" style="font-family:var(--od-sans)">${esc(label)}</text>
-    <text class="od-flag-sub" x="14" y="49" font-size="12" fill="var(--od-label)" style="font-family:var(--od-mono)">${esc(sub)}</text>
   </svg>`;
 }
 
@@ -387,6 +382,110 @@ export function destSVG(w: number, h: number, towerH?: number): string {
     ${lighthouse(x, baseY, towerH ?? h * 0.56)}
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/>
   </svg>`;
+}
+
+/** 原创双帆交汇标记：品红与海蓝两面帆，下方两道圆头潮汐。 */
+export function logoSVG(): string {
+  return `<svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+    <path d="M14 3.5V20.5" stroke="#1F5C7A" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="rgba(196,62,107,.13)" stroke="#C43E6B" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="rgba(31,92,122,.1)" stroke="#1F5C7A" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="#C43E6B" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="#1F5C7A" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="#C43E6B" stroke-width="1.4" stroke-linecap="round"/>
+  </svg>`;
+}
+
+export interface SeaEcologyData {
+  bottles: [string, string, string, string];
+  buoys: Array<{ month: number; text: string }>;
+}
+
+function bottleSVG(tone: 'magenta' | 'blue'): string {
+  const color = tone === 'magenta' ? 'var(--od-now)' : 'var(--od-b)';
+  return `<svg width="24" height="54" viewBox="0 0 24 54" fill="none" aria-hidden="true">
+    <path d="M9.5 3h5v5.5c0 1.8 4.5 4.2 4.5 9.2v24.6c0 3.6-2.4 6.2-6 6.2h-2.5c-3.6 0-6-2.6-6-6.2V17.7c0-5 4.5-7.4 4.5-9.2V3Z" fill="var(--od-panel)" stroke="${color}" stroke-width="1.1" stroke-linejoin="round"/>
+    <path d="M9 3h6v4H9z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width=".9"/>
+    <path d="M10.5 18.5h3v13h-3z" fill="var(--od-paper)" stroke="${color}" stroke-width=".9" transform="rotate(8 12 25)"/>
+    <path d="M8 35.5c2.5-1.6 5.2 1.6 8 0" stroke="${color}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
+    <path d="M7.5 18c-1.2 3-1.2 6.5-.6 9.5" stroke="var(--od-paper)" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+  </svg>`;
+}
+
+function buoySVG(): string {
+  return `<svg width="54" height="78" viewBox="0 0 54 78" fill="none" aria-hidden="true">
+    <path d="M27 4v43" stroke="var(--od-ink)" stroke-width="1.05" stroke-linecap="round"/>
+    <path d="M27 7l17 5-17 6Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1" stroke-linejoin="round"/>
+    <path d="M14 43c0-7 5.8-12 13-12s13 5 13 12-5.8 13-13 13-13-6-13-13Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1"/>
+    <path d="M14 43h26M18 50h18" stroke="var(--od-now)" stroke-width="1.1"/>
+    <path d="M7 61q6-3.5 12 0t12 0 12 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M12 67q5-2.8 10 0t10 0 10 0" stroke="var(--od-tick)" stroke-width=".8" stroke-linecap="round" opacity=".65"/>
+    <circle cx="27" cy="4" r="1.8" fill="var(--od-now)"/>
+  </svg>`;
+}
+
+function dockSVG(): string {
+  return `<svg width="220" height="126" viewBox="0 0 220 126" fill="none" aria-hidden="true">
+    <path d="M10 104L176 56l34 12-166 49Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.05" stroke-linejoin="round"/>
+    <path d="M28 100l145-42M43 110l145-42M59 117l145-42" stroke="var(--od-ink)" stroke-width=".75" opacity=".55"/>
+    <path d="M24 92v29M72 79v32M122 65v32M174 54v31" stroke="var(--od-ink)" stroke-width="1.1" stroke-linecap="round"/>
+    <path d="M20 94q4-7 8 0M68 81q4-7 8 0M118 67q4-7 8 0M170 56q4-7 8 0" stroke="var(--od-ink)" stroke-width=".9" stroke-linecap="round"/>
+    <path d="M42 91q28-19 70-29" stroke="var(--od-secondary)" stroke-width=".85" stroke-dasharray="3 3" opacity=".7"/>
+    <circle cx="181" cy="92" r="7" stroke="var(--od-now)" stroke-width="1"/>
+    <path d="M181 85q-9 7 0 14 9-7 0-14Z" stroke="var(--od-now)" stroke-width=".9"/>
+    <path d="M0 117q28-4 55 0t55 0 55 0 55 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function gullSVG(): string {
+  return `<svg width="34" height="16" viewBox="0 0 34 16" fill="none" aria-hidden="true">
+    <path d="M2 10q7-7 14 0 7-7 14 0" stroke="var(--od-secondary)" stroke-width="1" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function rainSVG(_w: number, h: number): string {
+  const r = rng(907);
+  let lines = '';
+  for (let i = 0; i < Math.max(34, Math.floor(_w / 34)); i++) {
+    const x = r() * 1440;
+    const y = r() * h;
+    const len = 8 + r() * 14;
+    lines += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l-3.5 ${len.toFixed(1)}" stroke="var(--od-tick)" stroke-width=".7" stroke-linecap="round" opacity="${(0.12 + r() * 0.24).toFixed(2)}"/>`;
+  }
+  return `<svg class="weather-rain" width="100%" height="${h}" viewBox="0 0 1440 ${h}" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>`;
+}
+
+function glintSVG(_w: number, h: number): string {
+  const r = rng(311);
+  const horizon = h * SEA_RATIO;
+  let glints = '';
+  for (let i = 0; i < 30; i++) {
+    const x = r() * 1440;
+    const y = horizon + 7 + r() * (h - horizon - 14);
+    const len = 2 + r() * 7;
+    glints += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}M${x.toFixed(1)} ${(y - 1.5).toFixed(1)}v3" stroke="var(--od-beam)" stroke-width=".75" stroke-linecap="round" opacity="${(0.2 + r() * 0.45).toFixed(2)}"/>`;
+  }
+  return `<svg class="water-glints" width="100%" height="${h}" viewBox="0 0 1440 ${h}" preserveAspectRatio="none" aria-hidden="true">${glints}</svg>`;
+}
+
+/** 海面生态：四个可探查漂流瓶、三座年度浮标、码头、海鸥与天气层。 */
+export function seaEcologyHTML(data: SeaEcologyData, w: number, h: number): string {
+  return `<div class="sky-gulls" aria-hidden="true">
+      <span style="left:12%;top:21%;animation-delay:-1.2s">${gullSVG()}</span>
+      <span style="left:18%;top:25%;animation-delay:-3.8s">${gullSVG()}</span>
+      <span style="left:71%;top:17%;animation-delay:-2.4s">${gullSVG()}</span>
+    </div>
+    <div class="sea-ecology-band">
+      <div class="sea-dock" aria-hidden="true">${dockSVG()}</div>
+      ${data.buoys.map((b, i) => `<button class="year-buoy year-buoy-${i}" type="button" data-buoy="${i}" aria-expanded="false" aria-label="查看第 ${b.month} 月年度浮标">
+        ${buoySVG()}<span class="buoy-year">${b.month}月</span><span class="buoy-note">${esc(b.text)}</span>
+      </button>`).join('')}
+      ${data.bottles.map((text, i) => `<button class="drift-bottle drift-bottle-${i}" type="button" data-bottle="${i}" aria-expanded="false" aria-label="查看第 ${i + 1} 只漂流瓶">
+        ${bottleSVG(i % 2 === 0 ? 'magenta' : 'blue')}<span class="bottle-note">${esc(text)}</span>
+      </button>`).join('')}
+      <div class="sea-fog" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    ${rainSVG(w, h)}${glintSVG(w, h)}`;
 }
 
 /** 导航昼夜罗盘小图标 */

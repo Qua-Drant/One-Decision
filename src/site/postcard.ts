@@ -3,10 +3,10 @@
  * 纯本地 toBlob → objectURL → a.download，零网络。
  */
 import type { VoyageSnapshot } from './store';
-import { fullDiagnosis } from './analysis';
-import { formatCNY as engineCNY, round1 } from './engine-api';
+import { fullDiagnosis, formatIntCNY } from './analysis';
+import { round1 } from './engine-api';
 
-const fmt = (n: number) => engineCNY(n).replace(/\.00$/, '');
+const fmt = formatIntCNY;
 
 const W = 1440;
 const H = 960;
@@ -24,18 +24,14 @@ function rng(seed: number): () => number {
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lineH: number): number {
+  const tokens = text.match(/[¥￥+-]?[\d,]+(?:\.\d+)?%?|[A-Za-z0-9._-]+|[。，：；）】」、]|./g) || [];
   let line = '';
   let cy = y;
-  for (const ch of text) {
-    const test = line + ch;
+  for (const token of tokens) {
+    const test = line + token;
     if (ctx.measureText(test).width > maxW && line.length > 0) {
-      if ('。，、；）】」'.includes(ch)) {
-        ctx.fillText(line.slice(0, -1), x, cy);
-        line = line.slice(-1) + ch;
-      } else {
-        ctx.fillText(line, x, cy);
-        line = ch;
-      }
+      ctx.fillText(line, x, cy);
+      line = token;
       cy += lineH;
     } else line = test;
   }
@@ -77,6 +73,13 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
     ctx.fillRect(r() * W, r() * H, 1, 1);
   }
   ctx.globalAlpha = 1;
+
+  ctx.strokeStyle = tick;
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(22.5, 22.5, W - 45, H - 45);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(28.5, 28.5, W - 57, H - 57);
 
   ctx.fillStyle = ink;
   ctx.font = `700 34px ${serif}`;
@@ -208,6 +211,16 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<void> {
   ctx.textAlign = 'right';
   ctx.fillText('36月', chartX + chartW, chartY + chartH + 20);
   ctx.textAlign = 'left';
+
+  const diff = snap.comparison.differences;
+  const opportunity: string[] = [];
+  if (Math.abs(diff.finalSavings) >= 1) opportunity.push(`选 ${diff.finalSavings >= 0 ? 'A' : 'B'} 多存 ${fmt(Math.abs(diff.finalSavings))}`);
+  if (Math.abs(diff.totalExpense) >= 1) opportunity.push(`选 ${diff.totalExpense <= 0 ? 'A' : 'B'} 少花 ${fmt(Math.abs(diff.totalExpense))}`);
+  if (opportunity.length) {
+    ctx.fillStyle = label;
+    ctx.font = `13px ${mono}`;
+    ctx.fillText(opportunity.join(' · '), chartX, chartY + chartH + 48);
+  }
 
   const tipX = 940;
   ctx.fillStyle = ink;

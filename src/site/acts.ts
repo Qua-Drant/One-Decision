@@ -1,19 +1,14 @@
 /**
- * 五幕航海内容：全部数字来自真实引擎实时重算。
- * 第 1 幕快捷变量 / 第 2 幕交互账本 / 第 3 幕信号旗甲板 / 第 4 幕播放竞速与曲线形变 / 第 5 幕判决书与临界点。
+ * 六幕航海内容：全部数字来自真实引擎实时重算。
+ * 第 0 幕选择起点 / 第 1 幕快捷变量 / 第 2 幕交互账本 / 第 3 幕信号旗甲板 / 第 4 幕播放竞速与曲线形变 / 第 5 幕判决书与临界点。
  */
 import type { VoyageStore, Side, VoyageSnapshot } from './store';
 import type { Preset } from './presets';
-import { fullDiagnosis, adaptRouteInput, SHOCKS, type ShockTarget, type CatchUpSide, type ReverseGuard } from './analysis';
-import { formatCNY as engineCNY, round1 } from './engine-api';
-
-/** 大额 KPI 去掉恒为 .00 的小数尾，避免窄卡片里负号单独换行 */
-function formatCNY(x: number): string {
-  return engineCNY(x).replace(/\.00$/, '');
-}
+import { fullDiagnosis, adaptRouteInput, formatIntCNY, SHOCKS, type ShockTarget, type CatchUpSide, type ReverseGuard } from './analysis';
+import { round1 } from './engine-api';
 import {
-  coastSVG, islandsSVG, mastSVG, flagClothSVG, voyageChartSVG, destSVG,
-  ART_WATER, CHART_PAD, SEA_RATIO, FLAG_HANGS, type ChartSeries,
+  coastSVG, islandsSVG, mastSVG, voyageChartSVG, destSVG,
+  ART_WATER, CHART_PAD, SEA_RATIO, PROLOGUE_SEA_RATIO, type ChartSeries, type SeaEcologyData,
 } from './art';
 import { exportPostcard } from './postcard';
 import type { RouteInput, RouteResult, LifeEvent } from '../types';
@@ -48,10 +43,12 @@ const ICON_STORM = `<svg ${ICON}><path d="M8.6 1.5L3.6 8h3.1l-1.1 5.5L10.6 7H7.5
 
 export interface ActsOpts {
   onStart(): void;
+  onNext(): void;
   onOpenDrawer(): void;
   onRestart(): void;
   onStorm(on: boolean): void;
-  onBoatData(names: [string, string], savings: [number, number]): void;
+  onBoatData(names: [string, string], savings: [number, number], series: [number[], number[]]): void;
+  onSeaData(data: SeaEcologyData): void;
   onRace(month: number | null, a: number, b: number): void;
 }
 
@@ -108,7 +105,7 @@ const FLAGS: Array<{ id: string; label: string; sub: string; color: string }> = 
   { id: 'gap3', label: '求职空窗', sub: '3月·第15–17月', color: 'var(--od-secondary)' },
 ];
 
-const CHAPTER_MONTH = [1, 12, 24, 36, 36];
+const CHAPTER_MONTH = [1, 1, 12, 24, 36, 36];
 
 function seriesOf(res: RouteResult, months: number, color: string): ChartSeries {
   return {
@@ -165,12 +162,14 @@ export class Acts {
     this.presets = presets;
     this.opts = opts;
     mid.innerHTML = `<div class="sea-host"></div>
+      ${this.act0HTML()}
       ${this.act1HTML()}
       ${this.act2HTML()}
       ${this.act3HTML()}
       ${this.act4HTML()}
       ${this.act5HTML()}`;
     this.actEls = Array.from(mid.querySelectorAll('.act')) as HTMLElement[];
+    this.wireAct0();
     this.wireAct1();
     this.wireAct2();
     this.wireAct3();
@@ -182,6 +181,63 @@ export class Acts {
       this.renderDynamic(snap, source);
     });
     this.renderDynamic(store.snapshot, 'init');
+  }
+
+  /* ================= 第 0 幕 · 纯净启航序幕 ================= */
+
+  private act0HTML(): string {
+    const motifs = [
+      ['M4 36C28 8 48 44 76 18S126 10 152 28S196 38 236 10', 'M4 40C34 42 52 18 82 28S130 44 158 22S202 12 236 26'],
+      ['M4 14C34 40 58 10 88 28S132 42 160 18S202 36 236 20', 'M4 34C30 18 54 42 82 24S128 12 156 34S202 42 236 16'],
+      ['M4 30C26 12 54 44 82 22S126 38 154 14S202 28 236 12', 'M4 18C32 38 58 14 86 34S130 18 158 36S204 20 236 30'],
+      ['M4 34C42 34 42 12 82 12S122 36 162 36S202 12 236 12', 'M4 20C42 20 42 38 82 38S122 14 162 14S202 38 236 38'],
+    ];
+    return `<section class="act act-0" data-act="0">
+      <div class="art-host" data-art="coast"></div>
+      <div class="act-inner">
+        <h1 class="act-title">如果人生可以并排航行</h1>
+        <p class="act-lede">选一个与你相近的起点，或从空白开始。接下来的 36 个月，让真实账本替你推演。</p>
+        <div class="launch-grid" role="group" aria-label="选择起航场景">
+          ${this.presets.map((p, i) => {
+            const title = p.id === 'custom' ? '自定义我的人生' : p.label;
+            const sub = p.id === 'custom' ? '从两条空白航线开始' : p.tagline;
+            return `<button class="launch-card" data-launch-preset="${p.id}" type="button" aria-pressed="false">
+              <svg class="launch-card-route" viewBox="0 0 240 50" fill="none" aria-hidden="true">
+                <path d="${motifs[i]![0]}" stroke="var(--od-now)" stroke-width="1.15" stroke-linecap="round"/>
+                <path d="${motifs[i]![1]}" stroke="var(--od-b)" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="4 4"/>
+                <circle cx="4" cy="${i % 2 === 0 ? 36 : 14}" r="2.4" fill="var(--od-now)"/>
+                <circle cx="236" cy="${i % 2 === 0 ? 10 : 20}" r="2.4" fill="var(--od-b)"/>
+              </svg>
+              <span class="launch-card-title">${esc(title)}</span>
+              <span class="launch-card-sub">${esc(sub)}</span>
+              <span class="launch-card-routes"><span><i class="route-a-dot"></i>A · ${esc(p.routes[0].routeName)}</span><span><i class="route-b-dot"></i>B · ${esc(p.routes[1].routeName)}</span></span>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="launch-actions"><button class="primary launch-start" data-launch type="button">选好了，向右启航 →</button></div>
+        <div class="launch-hint" data-launch-hint>
+          <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v16M4 13l5 5 5-5"/></svg>
+          <span>向下滑动滚轮 · 向右展开航程 →</span>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  private wireAct0(): void {
+    const act = this.actEls[0]!;
+    act.querySelectorAll<HTMLElement>('[data-launch-preset]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const p = this.presets.find((x) => x.id === b.dataset.launchPreset);
+        if (!p) return;
+        this.activePreset = p.id;
+        this.store.applyPreset(p.routes, 'launch');
+        this.markPreset(p.id);
+      });
+    });
+    act.querySelector('[data-launch]')?.addEventListener('click', () => this.opts.onStart());
+    const hint = act.querySelector('[data-launch-hint]') as HTMLElement;
+    window.addEventListener('scroll', () => hint.classList.toggle('is-gone', window.scrollY > 36), { passive: true });
+    this.markPreset(this.activePreset);
   }
 
   /* ================= 第 1 幕 · 设定起点 ================= */
@@ -214,12 +270,12 @@ export class Acts {
   }
 
   private act1HTML(): string {
-    return `<section class="act act-1" data-act="0">
-      <div class="art-host" data-art="coast"></div>
+    return `<section class="act act-1" data-act="1">
       <div class="act-inner">
         <p class="act-kicker">第 1 幕 · 设定起点</p>
         <h1 class="act-title">两条航线，一场 36 个月的平行人生</h1>
         <p class="act-lede">填入你的真实数字，真实引擎逐月推演收入、支出、人生事件与资金缺口——不估概率，只算账。</p>
+        <p class="act-subguide">先选剧本或直接改数字；下方实时预演会立即回应，不必一次填完。</p>
         <div class="trust-badges">
           <span>◈ 100% 纯前端本地计算</span><span>◈ 免登录 · 免 API · 无后端</span><span>◈ 刷新即清空 · 数据不出浏览器</span>
         </div>
@@ -229,7 +285,7 @@ export class Acts {
         <div class="journal-duo">${this.cardHTML(0)}${this.cardHTML(1)}</div>
         <div class="preview-strip">
           <span class="preview-text" data-preview>…</span>
-          <button class="primary" data-start type="button">开始 36 个月航行推演 →</button>
+          <button class="primary" data-start type="button">开始 36 个月实景航行 →</button>
         </div>
         <div class="sail-guide" data-hint>滚动滚轮 · 或按 → 键向右扬帆 <span class="guide-arrow" aria-hidden="true">→</span></div>
       </div>
@@ -237,7 +293,7 @@ export class Acts {
   }
 
   private wireAct1(): void {
-    const act = this.actEls[0]!;
+    const act = this.actEls[1]!;
     act.querySelectorAll<HTMLElement>('[data-preset]').forEach((b) => {
       b.addEventListener('click', () => {
         const p = this.presets.find((x) => x.id === b.dataset.preset);
@@ -273,7 +329,7 @@ export class Acts {
       });
     });
 
-    act.querySelector('[data-start]')?.addEventListener('click', () => this.opts.onStart());
+    act.querySelector('[data-start]')?.addEventListener('click', () => this.opts.onNext());
     act.querySelectorAll<HTMLInputElement>('.slider-line input[type="range"]').forEach(paintSlider);
     const hint = act.querySelector('[data-hint]') as HTMLElement;
     window.addEventListener('scroll', () => hint.classList.toggle('is-gone', window.scrollY > 60), { passive: true });
@@ -295,15 +351,18 @@ export class Acts {
   }
 
   private markPreset(id: string): void {
-    this.actEls[0]!.querySelectorAll<HTMLElement>('[data-preset]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.preset === id);
-      b.setAttribute('aria-pressed', String(b.dataset.preset === id));
-    });
+    for (const [actIndex, selector] of [[0, '[data-launch-preset]'], [1, '[data-preset]']] as const) {
+      this.actEls[actIndex]!.querySelectorAll<HTMLElement>(selector).forEach((b) => {
+        const selected = (b.dataset.launchPreset ?? b.dataset.preset) === id;
+        b.classList.toggle('is-active', selected);
+        b.setAttribute('aria-pressed', String(selected));
+      });
+    }
   }
 
   private syncCards(snap: VoyageSnapshot): void {
     for (const side of [0, 1] as const) {
-      const card = this.actEls[0]!.querySelector(`[data-card="${side}"]`)!;
+      const card = this.actEls[1]!.querySelector(`[data-card="${side}"]`)!;
       const r = snap.base[side];
       card.querySelectorAll<HTMLInputElement>('input[data-f]').forEach((input) => {
         if (input === document.activeElement) return;
@@ -329,7 +388,7 @@ export class Acts {
   /* ================= 第 2 幕 · 第一年 ================= */
 
   private act2HTML(): string {
-    return `<section class="act act-2" data-act="1">
+    return `<section class="act act-2" data-act="2">
       <div class="art-host" data-art="islands"></div>
       <div class="act-inner act2-grid">
         <div class="act2-left">
@@ -357,7 +416,7 @@ export class Acts {
   }
 
   private wireAct2(): void {
-    const act = this.actEls[1]!;
+    const act = this.actEls[2]!;
     const host = act.querySelector('[data-chart2]') as HTMLElement;
     const monthAt = (clientX: number): number | null => {
       const svg = host.querySelector('svg');
@@ -414,7 +473,7 @@ export class Acts {
   }
 
   private renderChart2(snap: VoyageSnapshot): void {
-    const host = this.actEls[1]!.querySelector('[data-chart2]') as HTMLElement;
+    const host = this.actEls[2]!.querySelector('[data-chart2]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1]) {
       host.innerHTML = `<p class="panel-note">${esc(snap.error ?? '输入待完善')}</p>`;
       return;
@@ -433,7 +492,7 @@ export class Acts {
   }
 
   private renderKpis2(snap: VoyageSnapshot): void {
-    const kpis = this.actEls[1]!.querySelector('[data-kpis2]') as HTMLElement;
+    const kpis = this.actEls[2]!.querySelector('[data-kpis2]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1]) {
       kpis.innerHTML = '';
       return;
@@ -450,16 +509,16 @@ export class Acts {
     const minb = minOfRange(b, 1, 12);
     const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
     kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">航线 A · 第 ${m} 月末存款</span><span class="kpi-value num ${ma.closingSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatCNY(ma.closingSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">航线 B · 第 ${m} 月末存款</span><span class="kpi-value num ${mb.closingSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatCNY(mb.closingSavings)}</span></div>
-      <div class="kpi"><span class="kpi-label">累计收入 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatCNY(cumA)}</span><span class="side-b-text">B ${formatCNY(cumB)}</span></span></div>
-      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">实时差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">首年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>
-      <div class="kpi good"><span class="kpi-label">当月净现金流 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatCNY(ma.effectiveIncome - ma.livingExpense - ma.extraExpense)}</span><span class="side-b-text">B ${formatCNY(mb.effectiveIncome - mb.livingExpense - mb.extraExpense)}</span></span></div>`;
+      <div class="kpi side-a"><span class="kpi-label">航线 A · 第 ${m} 月末存款</span><span class="kpi-value num ${ma.closingSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(ma.closingSavings)}</span></div>
+      <div class="kpi side-b"><span class="kpi-label">航线 B · 第 ${m} 月末存款</span><span class="kpi-value num ${mb.closingSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(mb.closingSavings)}</span></div>
+      <div class="kpi"><span class="kpi-label">累计收入 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(cumA)}</span><span class="side-b-text">B ${formatIntCNY(cumB)}</span></span></div>
+      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">实时差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></div>
+      <div class="kpi risk"><span class="kpi-label">首年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>
+      <div class="kpi good"><span class="kpi-label">当月净现金流 A / B</span><span class="kpi-duo num"><span class="side-a-text">A ${formatIntCNY(ma.effectiveIncome - ma.livingExpense - ma.extraExpense)}</span><span class="side-b-text">B ${formatIntCNY(mb.effectiveIncome - mb.livingExpense - mb.extraExpense)}</span></span></div>`;
   }
 
   private renderLedger(snap: VoyageSnapshot): void {
-    const act = this.actEls[1]!;
+    const act = this.actEls[2]!;
     const title = act.querySelector('[data-ledger-title]') as HTMLElement;
     const body = act.querySelector('[data-ledger-body]') as HTMLElement;
     act.querySelectorAll<HTMLElement>('[data-ledger]').forEach((b) => {
@@ -488,10 +547,10 @@ export class Acts {
         <span class="ledger-side side-${i === 0 ? 'a' : 'b'}-text">航线 ${i === 0 ? 'A' : 'B'}</span>
         <div>
           <div class="ledger-nums">
-            <span>入账 <span class="num">${formatCNY(rec.effectiveIncome)}</span></span>
-            <span>生活支出 <span class="num">${formatCNY(rec.livingExpense)}</span></span>
-            <span>大额 <span class="num">${formatCNY(rec.extraExpense)}</span></span>
-            <span>月末 <span class="num ${neg ? 'risk-text' : ''}">${formatCNY(rec.closingSavings)}</span></span>
+            <span>入账 <span class="num">${formatIntCNY(rec.effectiveIncome)}</span></span>
+            <span>生活支出 <span class="num">${formatIntCNY(rec.livingExpense)}</span></span>
+            <span>大额 <span class="num">${formatIntCNY(rec.extraExpense)}</span></span>
+            <span>月末 <span class="num ${neg ? 'risk-text' : ''}">${formatIntCNY(rec.closingSavings)}</span></span>
           </div>
           <p class="ledger-events">${evs.length ? `◈ ${evs.map((e) => esc(e.title)).join('、')}` : '当月无事件 · 风平浪静'}</p>
         </div>
@@ -502,7 +561,7 @@ export class Acts {
   /* ================= 第 3 幕 · 季风变数 ================= */
 
   private act3HTML(): string {
-    return `<section class="act act-3" data-act="2">
+    return `<section class="act act-3" data-act="3">
       <div class="act-inner act3-grid">
         <div class="act3-left">
           <p class="act-kicker">第 3 幕 · 季风变数</p>
@@ -514,8 +573,9 @@ export class Acts {
             <button data-target-switch="both" type="button">双航线</button>
           </div>
           <div class="mast-stage">
+            <div class="mast-rope" aria-hidden="true"></div>
             <div class="flag-rack">
-              ${FLAGS.map((f) => `<button class="flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:${f.color}" title="${esc(SHOCKS.find((s) => s.id === f.id)?.hint ?? '')}">${flagClothSVG(f.label, f.sub)}</button>`).join('')}
+              ${FLAGS.map((f) => `<button class="signal-flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:${f.color}" title="${esc(SHOCKS.find((s) => s.id === f.id)?.hint ?? '')}"><strong>${f.label}</strong><span>${f.sub}</span></button>`).join('')}
             </div>
           </div>
           <div class="swan-row">
@@ -535,7 +595,7 @@ export class Acts {
   }
 
   private wireAct3(): void {
-    const act = this.actEls[2]!;
+    const act = this.actEls[3]!;
     act.querySelectorAll<HTMLElement>('[data-target-switch]').forEach((b) => {
       b.addEventListener('click', () => {
         this.act3Target = b.dataset.targetSwitch as ShockTarget;
@@ -558,7 +618,7 @@ export class Acts {
   }
 
   private spawnBubble(kpiSel: string, delta: number): void {
-    const parent = this.actEls[2]!.querySelector('.act3-right') as HTMLElement;
+    const parent = this.actEls[3]!.querySelector('.act3-right') as HTMLElement;
     const kpi = parent.querySelector(kpiSel) as HTMLElement | null;
     if (!kpi) return;
     const pr = parent.getBoundingClientRect();
@@ -568,7 +628,7 @@ export class Acts {
     b.className = `kpi-bubble ${delta >= 0 ? 'up' : 'down'}`;
     b.dataset.for = kpiSel;
     parent.querySelectorAll(`.kpi-bubble[data-for="${kpiSel}"]`).forEach((old) => old.remove());
-    b.textContent = `${delta >= 0 ? '+' : '−'}${formatCNY(Math.abs(delta))}`;
+    b.textContent = `${delta >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(delta))}`;
     b.style.left = `${vr.right - pr.left + 6}px`;
     b.style.top = `${vr.top - pr.top - 4}px`;
     b.style.translate = '-100% 0';
@@ -577,7 +637,7 @@ export class Acts {
   }
 
   private renderAct3(snap: VoyageSnapshot, source: string): void {
-    const act = this.actEls[2]!;
+    const act = this.actEls[3]!;
     act.querySelectorAll<HTMLElement>('[data-flag]').forEach((b) => {
       const on = this.store.isShockActive(b.dataset.flag!, this.act3Target);
       b.classList.toggle('is-active', on);
@@ -608,10 +668,10 @@ export class Acts {
     const minb = minOfRange(b, 13, 24);
     const lower = mina.amount <= minb.amount ? { ...mina, name: snap.base[0].routeName } : { ...minb, name: snap.base[1].routeName };
     kpis.innerHTML = `
-      <div class="kpi side-a" data-kpi-a24><span class="kpi-label">航线 A · 第 24 月末存款</span><span class="kpi-value num ${ya.savings < 0 ? 'risk-text' : 'side-a-text'}">${formatCNY(ya.savings)}</span></div>
-      <div class="kpi side-b" data-kpi-b24><span class="kpi-label">航线 B · 第 24 月末存款</span><span class="kpi-value num ${yb.savings < 0 ? 'risk-text' : 'side-b-text'}">${formatCNY(yb.savings)}</span></div>
-      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">两年差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatCNY(Math.abs(d))}</span></div>
-      <div class="kpi risk"><span class="kpi-label">第二年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>`;
+      <div class="kpi side-a" data-kpi-a24><span class="kpi-label">航线 A · 第 24 月末存款</span><span class="kpi-value num ${ya.savings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(ya.savings)}</span></div>
+      <div class="kpi side-b" data-kpi-b24><span class="kpi-label">航线 B · 第 24 月末存款</span><span class="kpi-value num ${yb.savings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(yb.savings)}</span></div>
+      <div class="kpi ${d >= 0 ? 'side-a' : 'side-b'}"><span class="kpi-label">两年差额（A−B）</span><span class="kpi-value num ${d >= 0 ? 'side-a-text' : 'side-b-text'}">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></div>
+      <div class="kpi risk"><span class="kpi-label">第二年更低现金底线</span><span class="kpi-value num ${lower.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(lower.amount)}</span><span class="meta">${esc(lower.name)} · 第&nbsp;${lower.atMonth}&nbsp;月</span></div>`;
 
     if (this.prevY2 && ['flag', 'swan', 'swan-undo', 'clear'].includes(source)) {
       const da = ya.savings - this.prevY2[0];
@@ -646,7 +706,7 @@ export class Acts {
   /* ================= 第 4 幕 · 三年曲线 ================= */
 
   private act4HTML(): string {
-    return `<section class="act act-4" data-act="3">
+    return `<section class="act act-4" data-act="4">
       <div class="act-inner">
         <p class="act-kicker">第 4 幕 · 三年曲线</p>
         <h2 class="act-title">36 个月，两条存款曲线的全程海图</h2>
@@ -682,7 +742,7 @@ export class Acts {
   }
 
   private wireAct4(): void {
-    const act = this.actEls[3]!;
+    const act = this.actEls[4]!;
     const play = act.querySelector('[data-play]') as HTMLButtonElement;
     play.addEventListener('click', () => {
       if (this.playing) {
@@ -744,10 +804,10 @@ export class Acts {
       const evs = [0, 1].flatMap((i) => snap.results[i]!.eventTimeline.filter((ev) => ev.month === month).map((ev) => `${i === 0 ? 'A' : 'B'}·${ev.title}`));
       note.hidden = false;
       note.innerHTML = `<h4>第 ${month} 月</h4>
-        <p><span class="side-a-text">A 存款</span> <span class="num">${formatCNY(ma.closingSavings)}</span></p>
-        <p><span class="side-b-text">B 存款</span> <span class="num">${formatCNY(mb.closingSavings)}</span></p>
-        <p><span>净现金流 A/B</span> <span class="num">${formatCNY(netA)} / ${formatCNY(netB)}</span></p>
-        <p><span>差额 A−B</span> <span class="num">${d >= 0 ? '+' : '−'}${formatCNY(Math.abs(d))}</span></p>
+        <p><span class="side-a-text">A 存款</span> <span class="num">${formatIntCNY(ma.closingSavings)}</span></p>
+        <p><span class="side-b-text">B 存款</span> <span class="num">${formatIntCNY(mb.closingSavings)}</span></p>
+        <p><span>净现金流 A/B</span> <span class="num">${formatIntCNY(netA)} / ${formatIntCNY(netB)}</span></p>
+        <p><span>差额 A−B</span> <span class="num">${d >= 0 ? '+' : '−'}${formatIntCNY(Math.abs(d))}</span></p>
         ${evs.length ? `<p class="meta" style="display:block">◈ ${esc(evs.join('；'))}</p>` : ''}`;
       note.style.left = `${px}px`;
       note.style.top = `${t + 8}px`;
@@ -766,7 +826,7 @@ export class Acts {
   }
 
   private updatePlayUI(): void {
-    const act = this.actEls[3]!;
+    const act = this.actEls[4]!;
     const play = act.querySelector('[data-play]') as HTMLButtonElement;
     play.textContent = this.playing ? '⏸ 暂停' : this.playMonth >= 36 ? '▶ 重播 36 个月竞速' : '▶ 播放 36 个月竞速';
     play.classList.toggle('is-on', this.playing);
@@ -784,11 +844,11 @@ export class Acts {
   }
 
   private updateOdo(): void {
-    const act = this.actEls[3]!;
+    const act = this.actEls[4]!;
     const va = this.interpAt(this.dispA, this.playMonth);
     const vb = this.interpAt(this.dispB, this.playMonth);
-    (act.querySelector('[data-odo-a]') as HTMLElement).textContent = formatCNY(Math.round(va));
-    (act.querySelector('[data-odo-b]') as HTMLElement).textContent = formatCNY(Math.round(vb));
+    (act.querySelector('[data-odo-a]') as HTMLElement).textContent = formatIntCNY(Math.round(va));
+    (act.querySelector('[data-odo-b]') as HTMLElement).textContent = formatIntCNY(Math.round(vb));
     (act.querySelector('[data-odo-a]') as HTMLElement).classList.toggle('risk-text', va < 0);
     (act.querySelector('[data-odo-b]') as HTMLElement).classList.toggle('risk-text', vb < 0);
   }
@@ -850,7 +910,7 @@ export class Acts {
   }
 
   private renderChart4(): void {
-    const host = this.actEls[3]!.querySelector('[data-chart4]') as HTMLElement;
+    const host = this.actEls[4]!.querySelector('[data-chart4]') as HTMLElement;
     if (this.dispA.length === 0) {
       const snap = this.store.snapshot;
       host.innerHTML = `<p class="panel-note">${esc(snap.error ?? '输入待完善')}</p>`;
@@ -877,7 +937,7 @@ export class Acts {
   }
 
   private renderAct4(snap: VoyageSnapshot): void {
-    const act = this.actEls[3]!;
+    const act = this.actEls[4]!;
     const kpis = act.querySelector('[data-kpis4]') as HTMLElement;
     const reefs = act.querySelector('[data-reefs]') as HTMLElement;
     if (!snap.results[0] || !snap.results[1] || !snap.comparison) {
@@ -893,10 +953,10 @@ export class Acts {
     const buf = (r: RouteResult) => (r.safetyBufferMonths === null ? '—' : `${round1(r.safetyBufferMonths)} 个月`);
     const negCount = (r: RouteResult) => r.months.filter((m) => m.closingSavings < 0).length;
     kpis.innerHTML = `
-      <div class="kpi side-a"><span class="kpi-label">A · 三年末存款</span><span class="kpi-value num ${a.totals.finalSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatCNY(a.totals.finalSavings)}</span></div>
-      <div class="kpi side-b"><span class="kpi-label">B · 三年末存款</span><span class="kpi-value num ${b.totals.finalSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatCNY(b.totals.finalSavings)}</span></div>
-      <div class="kpi risk"><span class="kpi-label">A · 最低现金底线</span><span class="kpi-value num ${a.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatCNY(a.totals.minBalance.amount)}</span><span class="meta">第 ${a.totals.minBalance.atMonth} 月</span></div>
-      <div class="kpi risk"><span class="kpi-label">B · 最低现金底线</span><span class="kpi-value num ${b.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatCNY(b.totals.minBalance.amount)}</span><span class="meta">第 ${b.totals.minBalance.atMonth} 月</span></div>
+      <div class="kpi side-a"><span class="kpi-label">A · 三年末存款</span><span class="kpi-value num ${a.totals.finalSavings < 0 ? 'risk-text' : 'side-a-text'}">${formatIntCNY(a.totals.finalSavings)}</span></div>
+      <div class="kpi side-b"><span class="kpi-label">B · 三年末存款</span><span class="kpi-value num ${b.totals.finalSavings < 0 ? 'risk-text' : 'side-b-text'}">${formatIntCNY(b.totals.finalSavings)}</span></div>
+      <div class="kpi risk"><span class="kpi-label">A · 最低现金底线</span><span class="kpi-value num ${a.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(a.totals.minBalance.amount)}</span><span class="meta">第 ${a.totals.minBalance.atMonth} 月</span></div>
+      <div class="kpi risk"><span class="kpi-label">B · 最低现金底线</span><span class="kpi-value num ${b.totals.minBalance.amount < 0 ? 'risk-text' : ''}">${formatIntCNY(b.totals.minBalance.amount)}</span><span class="meta">第 ${b.totals.minBalance.atMonth} 月</span></div>
       <div class="kpi good"><span class="kpi-label">A · 安全缓冲</span><span class="kpi-value num">${buf(a)}</span></div>
       <div class="kpi good"><span class="kpi-label">B · 安全缓冲</span><span class="kpi-value num">${buf(b)}</span></div>
       <div class="kpi ${negCount(a) > 0 ? 'risk' : 'good'}"><span class="kpi-label">A · 现金缺口月数</span><span class="kpi-value num ${negCount(a) > 0 ? 'risk-text' : 'good-text'}">${negCount(a)}</span></div>
@@ -909,7 +969,7 @@ export class Acts {
       const prof = i === 0 ? rc.routeA : rc.routeB;
       const cls = i === 0 ? 'side-a-text' : 'side-b-text';
       return `<p><strong class="${cls}">航线 ${i === 0 ? 'A' : 'B'} · ${esc(res.routeName)}</strong></p>
-        <p class="meta">失业/空窗 ${prof.unemploymentMonths} 个月 · 资金转负 ${prof.negativeBalanceMonths} 个月 · 大额支出 ${prof.majorExpenseCount} 笔合计 ${formatCNY(prof.majorExpenseTotal)}</p>
+        <p class="meta">失业/空窗 ${prof.unemploymentMonths} 个月 · 资金转负 ${prof.negativeBalanceMonths} 个月 · 大额支出 ${prof.majorExpenseCount} 笔合计 ${formatIntCNY(prof.majorExpenseTotal)}</p>
         <p class="danger-item ${verdict.danger[i].broke ? 'is-broke' : ''}">${verdict.danger[i].broke ? '▲' : '◈'} ${esc(verdict.danger[i].message)}</p>`;
     };
     reefs.innerHTML = side(0) + side(1);
@@ -920,7 +980,7 @@ export class Acts {
   /* ================= 第 5 幕 · 终局判决 ================= */
 
   private act5HTML(): string {
-    return `<section class="act act-5" data-act="4">
+    return `<section class="act act-5" data-act="5">
       <div class="art-host" data-art="dest"></div>
       <div class="act-inner">
         <p class="act-kicker">第 5 幕 · 终局判决</p>
@@ -952,7 +1012,7 @@ export class Acts {
   }
 
   private wireAct5(): void {
-    const act = this.actEls[4]!;
+    const act = this.actEls[5]!;
     act.querySelector('[data-restart]')?.addEventListener('click', () => this.opts.onRestart());
     act.querySelector('[data-open-drawer]')?.addEventListener('click', () => this.opts.onOpenDrawer());
     const pc = act.querySelector('[data-postcard]') as HTMLButtonElement;
@@ -965,36 +1025,40 @@ export class Acts {
     if (s.status === 'even') return '';
     const ok = s.status === 'ok';
     const delta = ok && s.required !== null ? (kind === 'income' ? s.required - s.current : s.current - s.required) : 0;
-    const scaleMax = Math.max(s.current, s.required ?? 0, 1) * 1.12;
+    const rawMax = Math.max(s.current, s.required ?? 0, 1) * 1.12;
+    const scaleMax = Math.max(5000, Math.ceil(rawMax / 5000) * 5000);
     const fillPct = Math.min(100, (s.current / scaleMax) * 100);
     const markPct = s.required !== null ? Math.min(100, (s.required / scaleMax) * 100) : null;
     const value = ok && s.required !== null
-      ? `${formatCNY(s.required)}<small class="good-text">${kind === 'income' ? '+' : '−'}${formatCNY(Math.abs(delta))}</small>`
-      : s.status === 'below_floor' ? `${formatCNY(s.required ?? 0)}<small class="risk-text">低于生存底线</small>` : '<span class="risk-text">不可达</span>';
+      ? `${formatIntCNY(s.required)}<small class="good-text">${kind === 'income' ? '+' : '−'}${formatIntCNY(Math.abs(delta))}</small>`
+      : s.status === 'below_floor' ? `${formatIntCNY(s.required ?? 0)}<small class="risk-text">低于生存底线</small>` : '<span class="risk-text">不可达</span>';
     return `<div class="cu-side ${sideCls}">
       <span class="cu-label">${label}</span>
       <div class="cu-value num">${value}</div>
-      ${s.required !== null ? `<div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><div class="cu-mark" style="left:${markPct!.toFixed(1)}%"></div></div>
-      <div class="cu-scale"><span>¥0</span><span>当前 ${formatCNY(s.current)}</span><span>${formatCNY(Math.round(scaleMax))}</span></div>` : ''}
+      ${s.required !== null ? `<div class="cu-legend"><span><i class="legend-current"></i>当前 ${formatIntCNY(s.current)}</span><span><i class="legend-critical"></i>临界 ${formatIntCNY(s.required)}</span></div>
+      <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark" style="left:${markPct!.toFixed(1)}%"></i></div>
+      <div class="cu-scale"><span>¥0</span><span>${formatIntCNY(scaleMax)}</span></div>` : ''}
       <p class="cu-msg">${esc(s.message)}</p>
     </div>`;
   }
 
   private cuReverseHTML(r: ReverseGuard, sideCls: string): string {
-    const scaleMax = Math.max(r.current, r.guard, 1) * 1.12;
+    const rawMax = Math.max(r.current, r.guard, 1) * 1.12;
+    const scaleMax = Math.max(5000, Math.ceil(rawMax / 5000) * 5000);
     const fillPct = Math.min(100, (r.current / scaleMax) * 100);
     const markPct = Math.min(100, (r.guard / scaleMax) * 100);
     return `<div class="cu-side is-reverse ${sideCls}">
       <span class="cu-label">反向守擂 · 领先方降薪警戒线</span>
-      <div class="cu-value num">${formatCNY(r.guard)}<small class="risk-text">降至此线以下将被反超</small></div>
-      <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><div class="cu-mark is-risk" style="left:${markPct.toFixed(1)}%"></div></div>
-      <div class="cu-scale"><span>¥0</span><span>当前 ${formatCNY(r.current)}</span><span>${formatCNY(Math.round(scaleMax))}</span></div>
+      <div class="cu-value num">${formatIntCNY(r.guard)}<small class="risk-text">降至此线以下将被反超</small></div>
+      <div class="cu-legend"><span><i class="legend-current"></i>当前 ${formatIntCNY(r.current)}</span><span><i class="legend-critical"></i>临界 ${formatIntCNY(r.guard)}</span></div>
+      <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark is-risk" style="left:${markPct.toFixed(1)}%"></i></div>
+      <div class="cu-scale"><span>¥0</span><span>${formatIntCNY(scaleMax)}</span></div>
       <p class="cu-msg">${esc(r.message)}</p>
     </div>`;
   }
 
   private renderAct5(snap: VoyageSnapshot): void {
-    const act = this.actEls[4]!;
+    const act = this.actEls[5]!;
     const headline = act.querySelector('[data-headline]') as HTMLElement;
     const danger = act.querySelector('[data-danger]') as HTMLElement;
     const opp = act.querySelector('[data-opp]') as HTMLElement;
@@ -1032,7 +1096,7 @@ export class Acts {
       cuSides.innerHTML = '';
       return;
     }
-    cuGap.textContent = `落后方视角 · 三年末差额 ${formatCNY(Math.abs(catchUp.gap))} · 二分法实时反推`;
+    cuGap.textContent = `落后方视角 · 三年末差额 ${formatIntCNY(Math.abs(catchUp.gap))} · 二分法实时反推`;
     const loserCls = snap.comparison.differences.finalSavings > 0 ? 'side-b' : 'side-a';
     const winnerCls = loserCls === 'side-b' ? 'side-a' : 'side-b';
     const secondLever = catchUp.reverse
@@ -1048,8 +1112,11 @@ export class Acts {
   /* ================= 动态渲染 / 场景同步 / 美术锚定 ================= */
 
   private renderDynamic(snap: VoyageSnapshot, source: string): void {
-    const preview = this.actEls[0]!.querySelector('[data-preview]') as HTMLElement;
-    preview.textContent = this.store.previewLine();
+    const preview = this.actEls[1]!.querySelector('[data-preview]') as HTMLElement;
+    const cmp = snap.comparison;
+    preview.textContent = cmp
+      ? `${Math.abs(cmp.differences.finalSavings) < 500 ? '两条航线旗鼓相当' : `「${cmp.differences.finalSavings > 0 ? snap.base[0].routeName : snap.base[1].routeName}」领先 ${formatIntCNY(Math.abs(cmp.differences.finalSavings))}`} · 现金底线 A ${formatIntCNY(cmp.resultA.totals.minBalance.amount)} / B ${formatIntCNY(cmp.resultB.totals.minBalance.amount)}`
+      : snap.error ?? '输入待完善…';
     if (['chip', 'preset', 'reset'].includes(source)) {
       preview.classList.remove('is-bump');
       void preview.offsetWidth;
@@ -1064,27 +1131,70 @@ export class Acts {
     this.syncScene(snap);
   }
 
-  /** 风暴天色 + 小船探查数据（按当前幕对应月份） */
+  private buildSeaData(snap: VoyageSnapshot): SeaEcologyData {
+    const waiting = '完善参数后，这里会出现真实账本。';
+    const a = snap.results[0];
+    const b = snap.results[1];
+    if (!a || !b) {
+      return {
+        bottles: [waiting, waiting, waiting, waiting],
+        buoys: [12, 24, 36].map((month) => ({ month, text: `第 ${month} 月 · 等待有效参数` })),
+      };
+    }
+    const lowerRes = a.totals.minBalance.amount <= b.totals.minBalance.amount ? a : b;
+    const lowerSide = lowerRes === a ? 0 : 1;
+    const lower = { ...lowerRes.totals.minBalance, name: snap.base[lowerSide]!.routeName };
+    const firstYear = [a, b].map((r) => r.months.slice(0, 12));
+    const income = firstYear.map((months) => months.reduce((sum, m) => sum + m.effectiveIncome, 0));
+    const expense = firstYear.map((months) => months.reduce((sum, m) => sum + m.livingExpense + m.extraExpense, 0));
+    let swing = { side: 0, month: 13, amount: 0 };
+    for (const side of [0, 1] as const) {
+      for (const m of snap.results[side]!.months.slice(12, 24)) {
+        const net = m.effectiveIncome - m.livingExpense - m.extraExpense;
+        if (Math.abs(net) > Math.abs(swing.amount)) swing = { side, month: m.month, amount: net };
+      }
+    }
+    const buffer = lowerRes.safetyBufferMonths === null ? '已出现资金缺口' : `${round1(lowerRes.safetyBufferMonths)} 个月`;
+    return {
+      bottles: [
+        `起跑线 · A 存款 ${formatIntCNY(a.months[0]!.closingSavings)} / B 存款 ${formatIntCNY(b.months[0]!.closingSavings)}`,
+        `首年账本 · 累计收入 ${formatIntCNY(income[0]!)} / ${formatIntCNY(income[1]!)} · 累计支出 ${formatIntCNY(expense[0]!)} / ${formatIntCNY(expense[1]!)}`,
+        `中期最大变数 · ${swing.side === 0 ? 'A' : 'B'} 第 ${swing.month} 月净现金流 ${formatIntCNY(swing.amount)}`,
+        `风险与缓冲 · ${lower.name} 最低 ${formatIntCNY(lower.amount)}（第 ${lower.atMonth} 月）· 安全缓冲 ${buffer}`,
+      ],
+      buoys: [12, 24, 36].map((month) => ({
+        month,
+        text: `第 ${month} 月 · A ${formatIntCNY(a.months[month - 1]!.closingSavings)} / B ${formatIntCNY(b.months[month - 1]!.closingSavings)}`,
+      })),
+    };
+  }
+
+  /** 数据天气 + 小船探查数据 + 连续月份资产序列 + 海面生态。 */
   syncScene(snap: VoyageSnapshot): void {
     const deficit = snap.results.some((r) => r !== null && r.months.some((m) => m.closingSavings < 0));
-    this.opts.onStorm(deficit && this.chapter === 2);
+    this.opts.onStorm(deficit);
     const month = CHAPTER_MONTH[this.chapter] ?? 36;
     const savings: [number, number] = [
       snap.results[0]?.months[month - 1]?.closingSavings ?? 0,
       snap.results[1]?.months[month - 1]?.closingSavings ?? 0,
     ];
-    this.opts.onBoatData([snap.base[0].routeName, snap.base[1].routeName], savings);
+    const series: [number[], number[]] = [
+      snap.results[0]?.months.map((m) => m.closingSavings) ?? Array<number>(36).fill(0),
+      snap.results[1]?.months.map((m) => m.closingSavings) ?? Array<number>(36).fill(0),
+    ];
+    this.opts.onBoatData([snap.base[0].routeName, snap.base[1].routeName], savings, series);
+    this.opts.onSeaData(this.buildSeaData(snap));
   }
 
   onChapter(i: number): void {
     this.chapter = i;
-    if (i === 4) {
-      const stamp = this.actEls[4]!.querySelector('[data-stamp]') as HTMLElement;
+    if (i === 5) {
+      const stamp = this.actEls[5]!.querySelector('[data-stamp]') as HTMLElement;
       stamp.classList.remove('is-stamped');
       void stamp.offsetWidth;
       stamp.classList.add('is-stamped');
     }
-    if (i !== 3 && (this.playing || this.playMonth < 36)) {
+    if (i !== 4 && (this.playing || this.playMonth < 36)) {
       this.playing = false;
       this.playMonth = 36;
       this.updatePlayUI();
@@ -1119,45 +1229,41 @@ export class Acts {
       }
     };
 
-    const act1Bottom = Math.max(
-      this.actEls[0]!.querySelector('.preview-strip')!.getBoundingClientRect().bottom,
-      this.actEls[0]!.querySelector('.sail-guide')!.getBoundingClientRect().bottom
-    );
+    const prologueHorizon = H * PROLOGUE_SEA_RATIO;
     const coastW = Math.min(W * 0.3, 440);
     const coastH = H * 0.32;
-    const coastTower = Math.max(64, Math.min(coastH * 0.62, horizon - act1Bottom - 42));
+    const coastTower = Math.max(64, Math.min(coastH * 0.62, prologueHorizon - 130));
     const coast = this.mid.querySelector('[data-art="coast"]') as HTMLElement;
-    place('coast', coastW, coastH, coast, 'left');
+    coast.style.top = `${prologueHorizon - (coastH - ART_WATER.coast)}px`;
+    coast.style.left = `${W * 0.06 - coastW * 0.26}px`;
+    coast.style.right = '';
+    coast.style.width = `${coastW}px`;
+    coast.style.height = `${coastH}px`;
     coast.innerHTML = coastSVG(coastW, coastH, coastTower);
 
     const islands = this.mid.querySelector('[data-art="islands"]') as HTMLElement;
     place('islands', W, H * 0.2, islands, 'left');
     islands.innerHTML = islandsSVG(W, H * 0.2);
 
-    const stage = this.actEls[2]!.querySelector('.mast-stage') as HTMLElement;
-    const mw = stage.clientWidth;
-    const mh = stage.clientHeight;
+    const rope = this.actEls[3]!.querySelector('.mast-rope') as HTMLElement;
+    const mw = rope.clientWidth;
+    const mh = rope.clientHeight;
     if (mw > 0 && mh > 0) {
-      stage.querySelector('svg.mast-bg')?.remove();
-      stage.insertAdjacentHTML('afterbegin', mastSVG(mw, mh));
-      (stage.querySelector('svg') as SVGElement).classList.add('mast-bg');
-      const flags = Array.from(stage.querySelectorAll<HTMLElement>('[data-flag]'));
-      flags.forEach((f, i) => {
-        const hx = mw * FLAG_HANGS[i]!;
-        const hy = mh * 0.1 + (hx - mw * 0.07) * (-6 / (mw * 0.9)) + 12;
-        const left = i === 0 ? Math.max(hx - 3, mw * 0.07 + 15) : hx - 3;
-        f.style.left = `${Math.max(0, Math.min(left, mw - 120))}px`;
-        f.style.top = `${hy}px`;
-      });
+      rope.querySelector('svg.mast-bg')?.remove();
+      rope.innerHTML = mastSVG(mw, mh);
     }
 
-    const act5Right = this.actEls[4]!.querySelector('.act5-right') as HTMLElement;
+    const act5Right = this.actEls[5]!.querySelector('.act5-right') as HTMLElement;
     const rightBottom = act5Right.getBoundingClientRect().bottom;
     const dw = Math.min(W * 0.34, 500);
-    const dh = H * 0.22;
-    const destTower = Math.max(56, Math.min(dh * 0.8, horizon - rightBottom - 40));
+    const dh = H * 0.187;
+    const destTower = Math.max(52, Math.min(dh * 0.72, horizon - rightBottom - 28));
     const dest = this.mid.querySelector('[data-art="dest"]') as HTMLElement;
-    place('dest', dw, dh, dest, 'right');
+    dest.style.top = `${horizon - (dh - ART_WATER.dest)}px`;
+    dest.style.left = `${W * 0.86 - dw * 0.68}px`;
+    dest.style.right = '';
+    dest.style.width = `${dw}px`;
+    dest.style.height = `${dh}px`;
     dest.innerHTML = destSVG(dw, dh, destTower);
 
     this.renderChart2(this.store.snapshot);

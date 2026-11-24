@@ -27,6 +27,7 @@ var OneDecisionAnalysis = (() => {
     applyShocks: () => applyShocks,
     compareRoutes: () => compareRoutes,
     findCatchUp: () => findCatchUp,
+    formatIntCNY: () => formatIntCNY,
     fullDiagnosis: () => fullDiagnosis,
     linkedIncomeRoute: () => linkedIncomeRoute,
     rollBlackSwan: () => rollBlackSwan,
@@ -819,6 +820,10 @@ var OneDecisionAnalysis = (() => {
   }
   var MAX_MONTHLY = 1e7;
   var MAX_AMOUNT = 1e9;
+  function formatIntCNY(n) {
+    const rounded = Math.round(n);
+    return `${rounded < 0 ? "-" : ""}\xA5${Math.abs(rounded).toLocaleString("zh-CN")}`;
+  }
   var FIELD_LABELS = {
     routeId: "\u8DEF\u7EBF ID",
     routeName: "\u8DEF\u7EBF\u540D\u79F0",
@@ -930,19 +935,19 @@ var OneDecisionAnalysis = (() => {
       },
       {
         event: { eventId: "swan-active", eventType: "medical_expense", month: 16, title: "\u9ED1\u5929\u9E45\xB7\u7A81\u53D1\u533B\u7597", description: "\u5BB6\u4EBA\u7A81\u53D1\u4F4F\u9662\uFF0C\u81EA\u8D39\u90E8\u5206\u4E00\u6B21\u6027\u652F\u51FA\u3002", financialImpact: { kind: "one_time_expense", amount: Math.min(MAX_AMOUNT, Math.max(15e3, round2(income * 1.5))) } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u7A81\u53D1\u533B\u7597\u652F\u51FA ${formatCNY(Math.max(15e3, round2(income * 1.5)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u7A81\u53D1\u533B\u7597\u652F\u51FA ${formatIntCNY(Math.max(15e3, round2(income * 1.5)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "pay_cut", month: 17, title: "\u9ED1\u5929\u9E45\xB7\u884C\u4E1A\u964D\u85AA", description: "\u884C\u4E1A\u666F\u6C14\u4E0B\u884C\uFF0C\u516C\u53F8\u5168\u5458\u964D\u85AA 20%\u3002", financialImpact: { kind: "income_change", newMonthlyIncome: round2(income * 0.8) } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8D77\u884C\u4E1A\u964D\u85AA 20%\uFF0C\u6708\u85AA\u964D\u81F3 ${formatCNY(round2(income * 0.8))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 17 \u6708\u8D77\u884C\u4E1A\u964D\u85AA 20%\uFF0C\u6708\u85AA\u964D\u81F3 ${formatIntCNY(round2(income * 0.8))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "rent_change", month: 18, title: "\u9ED1\u5929\u9E45\xB7\u623F\u79DF\u8DF3\u6DA8", description: "\u7EED\u7EA6\u65F6\u79DF\u91D1\u5927\u5E45\u4E0A\u8C03 30%\u3002", financialImpact: { kind: "expense_change", newMonthlyExpense: Math.min(MAX_MONTHLY, round2(expense * 1.3)) } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u8D77\u623F\u79DF\u8DF3\u6DA8\uFF0C\u6708\u652F\u51FA\u5347\u81F3 ${formatCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u8D77\u623F\u79DF\u8DF3\u6DA8\uFF0C\u6708\u652F\u51FA\u5347\u81F3 ${formatIntCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "job_change", month: 16, title: "\u9ED1\u5929\u9E45\xB7\u730E\u5934\u6316\u89D2", description: "\u730E\u5934\u5F00\u51FA\u66F4\u9AD8\u62A5\u4EF7\uFF0C\u4F46\u5165\u804C\u524D\u6709\u7A7A\u7A97\u3002", financialImpact: { kind: "job_change", newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.2)), gapMonths: 2 } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u88AB\u6316\u89D2\uFF0C\u7A7A\u7A97 2 \u4E2A\u6708\u540E\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 16 \u6708\u88AB\u6316\u89D2\uFF0C\u7A7A\u7A97 2 \u4E2A\u6708\u540E\u6708\u85AA ${formatIntCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "major_purchase", month: 17, title: "\u9ED1\u5929\u9E45\xB7\u8BBE\u5907\u62A5\u5E9F", description: "\u8C0B\u751F\u8BBE\u5907\u610F\u5916\u62A5\u5E9F\uFF0C\u88AB\u8FEB\u91CD\u7F6E\u3002", financialImpact: { kind: "one_time_expense", amount: 2e4 } },
@@ -950,11 +955,11 @@ var OneDecisionAnalysis = (() => {
       },
       {
         event: { eventId: "swan-active", eventType: "pay_raise", month: 15, title: "\u9ED1\u5929\u9E45\xB7\u610F\u5916\u5956\u91D1\u8F6C\u6B63", description: "\u4E34\u65F6\u9879\u76EE\u5927\u83B7\u6210\u529F\uFF0C\u83B7\u6C38\u4E45\u52A0\u85AA 15%\u3002", financialImpact: { kind: "income_change", newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.15)) } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF08\u597D\u8FD0\uFF09\uFF1A\u7B2C 15 \u6708\u8D77\u610F\u5916\u52A0\u85AA 15%\uFF0C\u6708\u85AA ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF08\u597D\u8FD0\uFF09\uFF1A\u7B2C 15 \u6708\u8D77\u610F\u5916\u52A0\u85AA 15%\uFF0C\u6708\u85AA ${formatIntCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}\u3002`
       },
       {
         event: { eventId: "swan-active", eventType: "relocation", month: 18, title: "\u9ED1\u5929\u9E45\xB7\u88AB\u8FEB\u642C\u5BB6", description: "\u623F\u4E1C\u6536\u623F\uFF0C\u7D27\u6025\u642C\u5BB6\u5E76\u652F\u4ED8\u62BC\u91D1\u4E2D\u4ECB\u8D39\u3002", financialImpact: { kind: "one_time_expense", amount: Math.max(8e3, round2(expense * 1.2)) } },
-        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u88AB\u8FEB\u642C\u5BB6\uFF0C\u4E00\u6B21\u6027\u652F\u51FA ${formatCNY(Math.max(8e3, round2(expense * 1.2)))}\u3002`
+        announce: `\u9ED1\u5929\u9E45\u6765\u88AD\uFF1A\u7B2C 18 \u6708\u88AB\u8FEB\u642C\u5BB6\uFF0C\u4E00\u6B21\u6027\u652F\u51FA ${formatIntCNY(Math.max(8e3, round2(expense * 1.2)))}\u3002`
       }
     ];
     const idx = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
@@ -963,7 +968,7 @@ var OneDecisionAnalysis = (() => {
   var SURVIVAL_FLOOR = 800;
   var EVEN_THRESHOLD = 500;
   var BISECT_ROUNDS = 20;
-  var yuan = (n) => formatCNY(Math.round(n)).replace(/\.00$/, "");
+  var yuan = (n) => formatIntCNY(Math.round(n)).replace(/\.00$/, "");
   function finalOf(route) {
     return simulateRoute(route).totals.finalSavings;
   }
@@ -1024,7 +1029,8 @@ var OneDecisionAnalysis = (() => {
         if (linkedFinal(mid) >= target) hi = mid;
         else lo = mid;
       }
-      const required = Math.ceil(hi / 100) * 100;
+      let required = Math.round(hi / 100) * 100;
+      if (linkedFinal(required) < target) required += 100;
       const late = lastIncomeEvent(loser);
       const linkNote = late ? `\uFF0C\u4E14\u300C${late.title}\u300D\u751F\u6548\u540E\u6708\u85AA\u8054\u52A8\u63D0\u81F3 ${yuan(linkedEventIncome(loser, late, required))}` : "";
       incomeSide = { status: "ok", current: incomeCur, required, message: `\u8D77\u59CB\u6708\u85AA\u81F3\u5C11\u63D0\u5230 ${yuan(required)}\uFF08\u5F53\u524D ${yuan(incomeCur)}\uFF0C+${yuan(required - incomeCur)}\uFF09${linkNote}\uFF0C36 \u4E2A\u6708\u672B\u65B9\u53EF\u8FFD\u5E73\u3002` };
@@ -1041,7 +1047,8 @@ var OneDecisionAnalysis = (() => {
         if (finalOf({ ...loser, monthlyExpense: mid }) >= target) lo = mid;
         else hi = mid;
       }
-      const required = Math.floor(lo / 100) * 100;
+      let required = Math.round(lo / 100) * 100;
+      if (required > 0 && finalOf({ ...loser, monthlyExpense: required }) < target) required -= 100;
       expenseSide = { status: "ok", current: expenseCur, required, message: `\u6BCF\u6708\u652F\u51FA\u81F3\u5C11\u538B\u5230 ${yuan(required)}\uFF08\u5F53\u524D ${yuan(expenseCur)}\uFF0C\u2212${yuan(expenseCur - required)}\uFF09\uFF0C36 \u4E2A\u6708\u672B\u5373\u53EF\u8FFD\u5E73\u3002` };
     } else {
       let lo = 0;
@@ -1051,7 +1058,8 @@ var OneDecisionAnalysis = (() => {
         if (finalOf({ ...loser, monthlyExpense: mid }) >= target) lo = mid;
         else hi = mid;
       }
-      const required = Math.floor(lo / 100) * 100;
+      let required = Math.round(lo / 100) * 100;
+      if (required > 0 && finalOf({ ...loser, monthlyExpense: required }) < target) required -= 100;
       expenseSide = { status: "below_floor", current: expenseCur, required, message: `\u9700\u628A\u6708\u652F\u51FA\u538B\u5230 ${yuan(required)} \u624D\u80FD\u8FFD\u5E73\uFF0C\u4F4E\u4E8E\u751F\u5B58\u5E95\u7EBF ${yuan(SURVIVAL_FLOOR)}/\u6708\uFF0C\u4E0D\u53EF\u884C\u3002` };
       const winnerCur = winner.monthlyIncome;
       let rlo = 0;
@@ -1063,7 +1071,8 @@ var OneDecisionAnalysis = (() => {
           else rhi = mid;
         }
       }
-      const guard = Math.ceil(rlo);
+      let guard = Math.round(rlo / 100) * 100;
+      if (finalOf(linkedIncomeRoute(winner, guard)) < loserFinal) guard += 100;
       reverse = {
         guard,
         current: winnerCur,
@@ -1080,7 +1089,7 @@ var OneDecisionAnalysis = (() => {
     const events = result.eventTimeline.filter((e) => e.month === atMonth).map((e) => e.title);
     const broke = amount < 0;
     const ample = amount >= 3 * monthlyExpense;
-    const message = broke ? `\u300C${result.routeName}\u300D\u7B2C ${atMonth} \u6708\u8D44\u91D1\u65AD\u88C2\uFF0C\u7F3A\u53E3 ${formatCNY(-amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : ample ? `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4FDD\u6301\u5728 ${formatCNY(amount)}\uFF08\u5168\u7A0B\u5145\u88D5\uFF09${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4EC5\u4F59 ${formatCNY(amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002`;
+    const message = broke ? `\u300C${result.routeName}\u300D\u7B2C ${atMonth} \u6708\u8D44\u91D1\u65AD\u88C2\uFF0C\u7F3A\u53E3 ${formatIntCNY(-amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : ample ? `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4FDD\u6301\u5728 ${formatIntCNY(amount)}\uFF08\u5168\u7A0B\u5145\u88D5\uFF09${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002` : `\u300C${result.routeName}\u300D\u8D44\u91D1\u6700\u4F4E\u70B9\u5728\u7B2C ${atMonth} \u6708\uFF0C\u4EC5\u4F59 ${formatIntCNY(amount)}${events.length ? `\uFF08\u5F53\u6708\u4E8B\u4EF6\uFF1A${events.join("\u3001")}\uFF09` : ""}\u3002`;
     return { routeName: result.routeName, month: atMonth, amount, broke, events: events.length ? events : rec?.majorExpenseLabels ?? [], message };
   }
   function verdictOf(cmp) {
@@ -1091,7 +1100,7 @@ var OneDecisionAnalysis = (() => {
     const loser = d >= 0 ? b : a;
     const abs = Math.abs(d);
     const scale = Math.max(Math.abs(a.totals.finalSavings), Math.abs(b.totals.finalSavings), 1);
-    const headline = abs < EVEN_THRESHOLD ? `\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5B58\u6B3E\u65D7\u9F13\u76F8\u5F53\uFF08\u5DEE\u989D ${formatCNY(abs)}\uFF09\uFF0C\u80DC\u8D1F\u624B\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8D28\u91CF\u3002` : `\u4E09\u5E74\u540E\u300C${winner.routeName}\u300D\u9886\u5148 ${formatCNY(abs)}\uFF1B\u73B0\u91D1\u5E95\u7EBF ${formatCNY(winner.totals.minBalance.amount)}\uFF08\u7B2C ${winner.totals.minBalance.atMonth} \u6708\uFF09\uFF0C\u5B89\u5168\u7F13\u51B2 ${winner.safetyBufferMonths === null ? "\u2014" : `${winner.safetyBufferMonths} \u4E2A\u6708`}\u3002`;
+    const headline = abs < EVEN_THRESHOLD ? `\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5B58\u6B3E\u65D7\u9F13\u76F8\u5F53\uFF08\u5DEE\u989D ${formatIntCNY(abs)}\uFF09\uFF0C\u80DC\u8D1F\u624B\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8D28\u91CF\u3002` : `\u4E09\u5E74\u540E\u300C${winner.routeName}\u300D\u9886\u5148 ${formatIntCNY(abs)}\uFF1B\u73B0\u91D1\u5E95\u7EBF ${formatIntCNY(winner.totals.minBalance.amount)}\uFF08\u7B2C ${winner.totals.minBalance.atMonth} \u6708\uFF09\uFF0C\u5B89\u5168\u7F13\u51B2 ${winner.safetyBufferMonths === null ? "\u2014" : `${winner.safetyBufferMonths} \u4E2A\u6708`}\u3002`;
     const winnerProfile = d >= 0 ? cmp.riskComparison.routeA : cmp.riskComparison.routeB;
     let stamp;
     if (abs < EVEN_THRESHOLD || abs / scale < 0.05) stamp = "\u65D7\u9F13\u76F8\u5F53";
@@ -1105,14 +1114,14 @@ var OneDecisionAnalysis = (() => {
       const id = cmp.differences.totalIncome * diffSign;
       const ed = cmp.differences.totalExpense * diffSign;
       const md = cmp.differences.minBalance * diffSign;
-      if (sd > 0) gained.push(`\u4E09\u5E74\u672B\u5B58\u6B3E\u591A ${formatCNY(sd)}`);
-      else if (sd < 0) gaveUp.push(`\u4E09\u5E74\u672B\u5B58\u6B3E\u5C11 ${formatCNY(-sd)}`);
-      if (id > 0) gained.push(`\u7D2F\u8BA1\u6536\u5165\u591A ${formatCNY(id)}`);
-      else if (id < 0) gaveUp.push(`\u7D2F\u8BA1\u6536\u5165\u5C11 ${formatCNY(-id)}`);
-      if (ed < 0) gained.push(`\u603B\u652F\u51FA\u5C11 ${formatCNY(-ed)}\uFF0C\u7701\u94B1\u80FD\u529B\u66F4\u5F3A`);
-      else if (ed > 0) gaveUp.push(`\u603B\u652F\u51FA\u591A ${formatCNY(ed)}`);
-      if (md > 0) gained.push(`\u73B0\u91D1\u5E95\u7EBF\u66F4\u9AD8\uFF08\u6700\u4F4E ${formatCNY(mine.totals.minBalance.amount)}\uFF09`);
-      else if (md < 0) gaveUp.push(`\u73B0\u91D1\u5E95\u7EBF\u66F4\u4F4E\uFF08\u6700\u4F4E ${formatCNY(mine.totals.minBalance.amount)}\uFF0C\u7B2C ${mine.totals.minBalance.atMonth} \u6708\uFF09`);
+      if (sd > 0) gained.push(`\u4E09\u5E74\u672B\u5B58\u6B3E\u591A ${formatIntCNY(sd)}`);
+      else if (sd < 0) gaveUp.push(`\u4E09\u5E74\u672B\u5B58\u6B3E\u5C11 ${formatIntCNY(-sd)}`);
+      if (id > 0) gained.push(`\u7D2F\u8BA1\u6536\u5165\u591A ${formatIntCNY(id)}`);
+      else if (id < 0) gaveUp.push(`\u7D2F\u8BA1\u6536\u5165\u5C11 ${formatIntCNY(-id)}`);
+      if (ed < 0) gained.push(`\u603B\u652F\u51FA\u5C11 ${formatIntCNY(-ed)}\uFF0C\u7701\u94B1\u80FD\u529B\u66F4\u5F3A`);
+      else if (ed > 0) gaveUp.push(`\u603B\u652F\u51FA\u591A ${formatIntCNY(ed)}`);
+      if (md > 0) gained.push(`\u73B0\u91D1\u5E95\u7EBF\u66F4\u9AD8\uFF08\u6700\u4F4E ${formatIntCNY(mine.totals.minBalance.amount)}\uFF09`);
+      else if (md < 0) gaveUp.push(`\u73B0\u91D1\u5E95\u7EBF\u66F4\u4F4E\uFF08${formatIntCNY(mine.totals.minBalance.amount)} \xB7 \u7B2C${mine.totals.minBalance.atMonth}\u6708\uFF09`);
       if (mine.safetyBufferMonths !== null && other.safetyBufferMonths !== null) {
         const bd = round2(mine.safetyBufferMonths - other.safetyBufferMonths);
         if (bd > 0) gained.push(`\u5B89\u5168\u7F13\u51B2\u957F ${bd} \u4E2A\u6708`);
@@ -1148,6 +1157,7 @@ var OneDecisionAnalysis = (() => {
       linkedIncomeRoute,
       verdictOf,
       fullDiagnosis,
+      formatIntCNY,
       SURVIVAL_FLOOR,
       compareRoutes
     };

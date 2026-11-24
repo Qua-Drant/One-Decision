@@ -33,10 +33,12 @@ function boot(): void {
   const drawer = new Drawer(store);
   const acts = new Acts(mid, store, presets, {
     onStart: () => voyageRef?.goTo(1),
+    onNext: () => voyageRef?.goTo(2),
     onOpenDrawer: () => drawer.open(),
     onRestart: () => voyageRef?.goTo(0),
     onStorm: (on) => voyageRef?.setStorm(on),
-    onBoatData: (names, savings) => voyageRef?.setBoatData(names, savings),
+    onBoatData: (names, savings, series) => voyageRef?.setBoatData(names, savings, series),
+    onSeaData: (data) => voyageRef?.setSeaData(data),
     onRace: (m, a, b) => voyageRef?.setRace(m, a, b),
   });
   const nav = new Nav({

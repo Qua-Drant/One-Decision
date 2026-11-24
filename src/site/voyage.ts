@@ -1,4 +1,7 @@
-import { bgLayer, seaLayer, fgLayer, boatSVG, miniBoatSVG, SEA_RATIO } from './art';
+import {
+  bgLayer, seaLayer, fgLayer, boatSVG, miniBoatSVG, seaEcologyHTML,
+  SEA_RATIO, PROLOGUE_SEA_RATIO, type SeaEcologyData,
+} from './art';
 
 export interface VoyageOpts {
   onChapter(index: number): void;
@@ -7,15 +10,16 @@ export interface VoyageOpts {
   isDrawerOpen?(): boolean;
 }
 
-const ACT_COUNT = 5;
+const ACT_COUNT = 6;
 const LAMBDA = 4.5;
 const MAGNET_IDLE_MS = 240;
 const MAGNET_GLIDE_MS = 420;
 const JUMP_GLIDE_MS = 640;
-const SCALE_LABELS = ['01 起点', '02 第一年', '03 季风', '04 深水', '05 彼岸'];
+const SCALE_LABELS = ['00 序幕', '01 设定', '02 第一年', '03 季风', '04 曲线', '05 判决'];
 
-/** 五幕天色关键帧：清晨暖雾 → 清朗白昼 → 季风青灰 → 暖金午后 → 灯塔微霞 */
+/** 六幕天色关键帧：静默黎明 → 清晨暖雾 → 清朗白昼 → 季风青灰 → 暖金午后 → 灯塔微霞 */
 const SKY_DAY: Array<[number[], number[]]> = [
+  [[227, 216, 204], [244, 238, 226]],
   [[232, 223, 210], [244, 239, 228]],
   [[220, 230, 232], [242, 241, 233]],
   [[201, 212, 214], [232, 234, 228]],
@@ -23,6 +27,7 @@ const SKY_DAY: Array<[number[], number[]]> = [
   [[227, 198, 192], [240, 226, 214]],
 ];
 const SKY_NIGHT: Array<[number[], number[]]> = [
+  [[13, 20, 31], [12, 18, 27]],
   [[19, 28, 42], [15, 22, 32]],
   [[16, 26, 40], [15, 22, 32]],
   [[18, 32, 44], [16, 24, 35]],
@@ -52,7 +57,7 @@ function rgb(c: number[]): string {
 /**
  * sticky 纵向驱动横向航海：单一 rAF + 帧率无关指数阻尼（dt≤50ms，λ=4.5）。
  * 停滚 240ms 渐进磁吸整幕；goTo 亦走同一 glide 通道。任何输入立即取消磁吸与 glide。
- * 场景微交互：海面涟漪 / 船身位随引擎领先 / 小船探查浮标 / 灯塔光束脉冲 / 5 站航程刻度 / 赤字风暴天色。
+ * 场景微交互：海面涟漪 / 连续月份帆船身位 / 漂流瓶与年度浮标 / 灯塔光束 / 六站刻度 / 数据天气。
  */
 export class Voyage {
   private container: HTMLElement;
@@ -67,6 +72,7 @@ export class Voyage {
   private wakeB: HTMLElement;
   private boatNote: HTMLElement;
   private seaFx: HTMLElement;
+  private seaLife: HTMLElement;
   private scaleBoat: HTMLElement;
   private scaleStops: HTMLElement[] = [];
   private opts: VoyageOpts;
@@ -92,8 +98,15 @@ export class Voyage {
   private acts: HTMLElement[] = [];
   private boatNames: [string, string] = ['航线 A', '航线 B'];
   private boatSavings: [number, number] = [0, 0];
+  private boatSeries: [number[], number[]] = [Array<number>(36).fill(0), Array<number>(36).fill(0)];
+  private seaData: SeaEcologyData = {
+    bottles: ['等待真实账本。', '等待真实账本。', '等待真实账本。', '等待真实账本。'],
+    buoys: [12, 24, 36].map((month) => ({ month, text: `第 ${month} 月 · 等待真实账本` })),
+  };
   private race: { month: number; a: number; b: number } | null = null;
   private noteSide: 0 | 1 | null = null;
+  private curLeadPx = 0;
+  private seaRatio = SEA_RATIO;
 
   constructor(container: HTMLElement, opts: VoyageOpts) {
     this.container = container;
@@ -122,9 +135,14 @@ export class Voyage {
     this.seaFx.className = 'sea-fx';
     this.stage.appendChild(this.seaFx);
 
+    this.seaLife = document.createElement('div');
+    this.seaLife.className = 'sea-life';
+    this.stage.appendChild(this.seaLife);
+    this.seaLife.addEventListener('click', this.onSeaLifeClick);
+
     const scale = document.createElement('div');
     scale.className = 'voyage-scale';
-    scale.setAttribute('aria-label', '五站航程刻度');
+    scale.setAttribute('aria-label', '六站航程刻度');
     scale.innerHTML = `<div class="scale-track">
       ${SCALE_LABELS.map((s, i) => `<button class="scale-stop" data-stop="${i}" type="button" style="left:${(i / (ACT_COUNT - 1)) * 100}%" title="${s}">${s.slice(0, 2)}</button>`).join('')}
       <span class="scale-boat">${miniBoatSVG()}</span>
@@ -192,14 +210,48 @@ export class Voyage {
     this.lastSky = '';
   }
 
-  /** 小船探查数据：航线名 + 当前幕存款 */
-  setBoatData(names: [string, string], savings: [number, number]): void {
+  /** 小船探查数据：航线名、当前幕存款与完整 36 月连续序列。 */
+  setBoatData(names: [string, string], savings: [number, number], series: [number[], number[]]): void {
     this.boatNames = names;
     this.boatSavings = savings;
+    this.boatSeries = series;
     if (this.noteSide !== null) this.fillBoatNote(this.noteSide);
   }
 
-  /** 第 4 幕播放期间：船身位跟随播放月份实时拉锯 */
+  setSeaData(data: SeaEcologyData): void {
+    this.seaData = data;
+    this.renderSeaLife();
+  }
+
+  private renderSeaLife(): void {
+    this.seaLife.innerHTML = this.mobile ? '' : seaEcologyHTML(this.seaData, this.W, this.H);
+  }
+
+  private onSeaLifeClick = (e: MouseEvent): void => {
+    const trigger = (e.target as HTMLElement).closest<HTMLElement>('[data-bottle], [data-buoy]');
+    if (!trigger) return;
+    const open = !trigger.classList.contains('is-open');
+    this.seaLife.querySelectorAll<HTMLElement>('[data-bottle], [data-buoy]').forEach((el) => {
+      el.classList.remove('is-open');
+      el.setAttribute('aria-expanded', 'false');
+    });
+    trigger.classList.toggle('is-open', open);
+    trigger.setAttribute('aria-expanded', String(open));
+    if (open) this.fitSeaNote(trigger);
+  };
+
+  private fitSeaNote(trigger: HTMLElement): void {
+    const note = trigger.querySelector<HTMLElement>('.buoy-note, .bottle-note');
+    if (!note) return;
+    trigger.style.setProperty('--note-shift', '0px');
+    const rect = note.getBoundingClientRect();
+    let shift = 0;
+    if (rect.left < 12) shift += 12 - rect.left;
+    if (rect.right > this.W - 12) shift -= rect.right - (this.W - 12);
+    trigger.style.setProperty('--note-shift', `${shift.toFixed(1)}px`);
+  }
+
+  /** 第 4 幕播放期间：船身位跟随播放月份实时拉锯，仍经过同一低通通道。 */
   setRace(month: number | null, a = 0, b = 0): void {
     this.race = month === null ? null : { month, a, b };
   }
@@ -212,10 +264,12 @@ export class Voyage {
   }
 
   private fillBoatNote(side: 0 | 1): void {
-    const s = this.race ? (side === 0 ? this.race.a : this.race.b) : this.boatSavings[side];
+    const current = this.savingsAtProgress(this.cur);
+    const s = this.race ? (side === 0 ? this.race.a : this.race.b) : (this.cur <= 0.2 ? this.boatSavings[side] : current[side]);
     const cls = side === 0 ? 'side-a-text' : 'side-b-text';
     const money = `${s < 0 ? '−' : ''}¥${Math.abs(Math.round(s)).toLocaleString('zh-CN')}`;
-    this.boatNote.innerHTML = `<strong class="${cls}">${this.boatNames[side]}</strong> · 当前存款 <span class="num ${s < 0 ? 'risk-text' : cls}">${money}</span>`;
+    const name = this.boatNames[side].replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+    this.boatNote.innerHTML = `<strong class="${cls}">${name}</strong> · 当前存款 <span class="num ${s < 0 ? 'risk-text' : cls}">${money}</span>`;
   }
 
   private positionBoatNote(): void {
@@ -236,7 +290,7 @@ export class Voyage {
 
   private onSeaClick = (e: PointerEvent): void => {
     if (this.mobile || this.reduced) return;
-    const seaY = this.H * SEA_RATIO;
+    const seaY = this.H * this.seaRatio;
     if (e.clientY < seaY + 2) return;
     if ((e.target as HTMLElement).closest('button, input, select, a, .boat')) return;
     const rip = document.createElement('div');
@@ -286,25 +340,30 @@ export class Voyage {
       this.bg.innerHTML = '';
       this.fg.innerHTML = '';
       this.seaHost.innerHTML = seaLayer(this.W, this.H);
+      this.seaLife.innerHTML = '';
       this.acts.forEach((a) => {
         a.style.left = '';
         a.style.width = '';
       });
       this.bg.style.transform = '';
       this.mid.style.transform = '';
+      this.seaLife.style.transform = '';
       this.fg.style.transform = '';
       return;
     }
 
     this.bg.style.width = `${this.W * 2.2}px`;
     this.mid.style.width = `${this.W * ACT_COUNT}px`;
-    this.fg.style.width = `${this.W * 6}px`;
+    this.seaLife.style.width = `${this.W * ACT_COUNT}px`;
+    this.seaLife.style.height = `${this.H}px`;
+    this.fg.style.width = `${this.W * (ACT_COUNT + 1)}px`;
     this.bg.style.height = `${this.H}px`;
     this.mid.style.height = `${this.H}px`;
     this.fg.style.height = `${this.H}px`;
     this.bg.innerHTML = bgLayer(this.W * 2.2, this.H);
     this.seaHost.innerHTML = seaLayer(this.W * ACT_COUNT, this.H);
-    this.fg.innerHTML = fgLayer(this.W * 6, this.H);
+    this.fg.innerHTML = fgLayer(this.W * (ACT_COUNT + 1), this.H);
+    this.renderSeaLife();
     this.acts.forEach((a, i) => {
       a.style.left = `${i * this.W}px`;
       a.style.width = `${this.W}px`;
@@ -352,7 +411,7 @@ export class Voyage {
 
   private paintSky(p: number, dt: number): void {
     const kf = this.night ? SKY_NIGHT : SKY_DAY;
-    const f = Math.min(3.999, Math.max(0, p * (ACT_COUNT - 1)));
+    const f = Math.min(kf.length - 1 - 0.001, Math.max(0, p * (ACT_COUNT - 1)));
     const i = Math.floor(f);
     const t = f - i;
     let top = lerpColor(kf[i]![0], kf[i + 1]![0], t);
@@ -403,30 +462,64 @@ export class Voyage {
     const travel = (ACT_COUNT - 1) * this.W;
     this.bg.style.transform = `translate3d(${-p * travel * 0.3}px,0,0)`;
     this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
+    this.seaLife.style.transform = `translate3d(${-p * travel}px,0,0)`;
     this.fg.style.transform = `translate3d(${-p * travel * 1.25}px,0,0)`;
 
     this.paintSky(p, dt);
     this.setChapter(Math.round(p * (ACT_COUNT - 1)));
     this.opts.onProgress(p);
     this.scaleBoat.style.left = `${(p * 100).toFixed(2)}%`;
+    this.placeSea(p);
     this.placeBoats(p, t, dt);
     this.positionBoatNote();
   };
 
+  private placeSea(p: number): void {
+    const opening = Math.min(1, Math.max(0, p / 0.2));
+    this.seaRatio = PROLOGUE_SEA_RATIO + (SEA_RATIO - PROLOGUE_SEA_RATIO) * opening;
+    const seaHeight = 1 - this.seaRatio;
+    const scaleY = seaHeight / (1 - SEA_RATIO);
+    const shiftY = (this.seaRatio - SEA_RATIO) * this.H;
+    this.stage.style.setProperty('--sea-top', `${(this.seaRatio * this.H).toFixed(2)}px`);
+    this.stage.style.setProperty('--sea-height', `${(seaHeight * this.H).toFixed(2)}px`);
+    this.stage.style.setProperty('--sea-shift', `${shiftY.toFixed(2)}px`);
+    this.stage.style.setProperty('--sea-scale', scaleY.toFixed(5));
+  }
+
+  private savingsAtProgress(p: number): [number, number] {
+    if (p <= 0.2) return [this.boatSavings[0], this.boatSavings[1]];
+    const u = (p - 0.2) / 0.8;
+    const m = u * 35;
+    const i0 = Math.floor(m);
+    const i1 = Math.min(35, i0 + 1);
+    const frac = m - i0;
+    const a0 = this.boatSeries[0][i0] ?? 0;
+    const a1 = this.boatSeries[0][i1] ?? a0;
+    const b0 = this.boatSeries[1][i0] ?? 0;
+    const b1 = this.boatSeries[1][i1] ?? b0;
+    return [a0 + (a1 - a0) * frac, b0 + (b1 - b0) * frac];
+  }
+
   private placeBoats(p: number, t: number, dt: number): void {
-    const seaY = this.H * SEA_RATIO;
+    const seaY = this.H * this.seaRatio;
     const x = this.W * (0.16 + p * 0.58);
-    const diverge = Math.min(1, Math.max(0, (p - 0.12) / 0.3));
+    const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8));
     const bobA = Math.sin(t / 620) * 2.4;
     const bobB = Math.sin(t / 700 + 1.4) * 2.4;
-    const yA = seaY - 34 - diverge * 10 + bobA;
-    const yB = seaY + 2 + diverge * 10 + bobB;
+    const yA = seaY - 30 - diverge * 8 + bobA;
+    const yB = seaY + 2 + diverge * 8 + bobB;
 
-    const sA = this.race ? this.race.a : this.boatSavings[0];
-    const sB = this.race ? this.race.b : this.boatSavings[1];
-    const scale = Math.max(1, Math.abs(sA), Math.abs(sB));
-    const n = Math.min(1, Math.max(-1, (sA - sB) / scale));
-    const leadX = n * 70;
+    let [savA, savB] = this.savingsAtProgress(p);
+    if (this.race) {
+      savA = this.race.a;
+      savB = this.race.b;
+    }
+    const targetLeadPx = p <= 0.2 && !this.race
+      ? 0
+      : Math.tanh((savA - savB) / 250_000) * 68;
+    this.curLeadPx += (targetLeadPx - this.curLeadPx) * (1 - Math.exp(-6 * dt));
+    const leadX = this.curLeadPx;
+    const n = leadX / 68;
 
     const velocity = this.target - this.cur;
     const heelTarget = Math.max(-5, Math.min(5, velocity * 260));
@@ -475,6 +568,7 @@ export class Voyage {
     window.removeEventListener('keydown', this.markInput);
     document.removeEventListener('visibilitychange', this.onVis);
     this.stage.removeEventListener('pointerdown', this.onSeaClick);
+    this.seaLife.removeEventListener('click', this.onSeaLifeClick);
     this.container.removeEventListener('click', this.onLighthouse);
     this.container.removeEventListener('keydown', this.onLighthouseKey);
   }

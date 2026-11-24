@@ -2,7 +2,7 @@
  * 本地决策推理层：100% 纯前端确定性函数，全部基于真实引擎重算。
  * 无网络、无存储、无随机副作用（黑天鹅接受可注入的 rng）。
  */
-import { simulateRoute, compareRoutes, formatCNY, round2 } from '../engine';
+import { simulateRoute, compareRoutes, round2 } from '../engine';
 import { validateRouteInput } from '../validate';
 import type { ComparisonResult, LifeEvent, RouteInput, RouteResult } from '../types';
 
@@ -12,6 +12,11 @@ function clone<T>(x: T): T {
 
 const MAX_MONTHLY = 10_000_000;
 const MAX_AMOUNT = 1_000_000_000;
+
+export function formatIntCNY(n: number): string {
+  const rounded = Math.round(n);
+  return `${rounded < 0 ? '-' : ''}¥${Math.abs(rounded).toLocaleString('zh-CN')}`;
+}
 
 /* ============ 功能 A · 真实输入与校验适配层 ============ */
 
@@ -164,19 +169,19 @@ export function rollBlackSwan(base: RouteInput, rand: () => number = Math.random
     },
     {
       event: { eventId: 'swan-active', eventType: 'medical_expense', month: 16, title: '黑天鹅·突发医疗', description: '家人突发住院，自费部分一次性支出。', financialImpact: { kind: 'one_time_expense', amount: Math.min(MAX_AMOUNT, Math.max(15_000, round2(income * 1.5))) } },
-      announce: `黑天鹅来袭：第 16 月突发医疗支出 ${formatCNY(Math.max(15_000, round2(income * 1.5)))}。`,
+      announce: `黑天鹅来袭：第 16 月突发医疗支出 ${formatIntCNY(Math.max(15_000, round2(income * 1.5)))}。`,
     },
     {
       event: { eventId: 'swan-active', eventType: 'pay_cut', month: 17, title: '黑天鹅·行业降薪', description: '行业景气下行，公司全员降薪 20%。', financialImpact: { kind: 'income_change', newMonthlyIncome: round2(income * 0.8) } },
-      announce: `黑天鹅来袭：第 17 月起行业降薪 20%，月薪降至 ${formatCNY(round2(income * 0.8))}。`,
+      announce: `黑天鹅来袭：第 17 月起行业降薪 20%，月薪降至 ${formatIntCNY(round2(income * 0.8))}。`,
     },
     {
       event: { eventId: 'swan-active', eventType: 'rent_change', month: 18, title: '黑天鹅·房租跳涨', description: '续约时租金大幅上调 30%。', financialImpact: { kind: 'expense_change', newMonthlyExpense: Math.min(MAX_MONTHLY, round2(expense * 1.3)) } },
-      announce: `黑天鹅来袭：第 18 月起房租跳涨，月支出升至 ${formatCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}。`,
+      announce: `黑天鹅来袭：第 18 月起房租跳涨，月支出升至 ${formatIntCNY(Math.min(MAX_MONTHLY, round2(expense * 1.3)))}。`,
     },
     {
       event: { eventId: 'swan-active', eventType: 'job_change', month: 16, title: '黑天鹅·猎头挖角', description: '猎头开出更高报价，但入职前有空窗。', financialImpact: { kind: 'job_change', newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.2)), gapMonths: 2 } },
-      announce: `黑天鹅来袭：第 16 月被挖角，空窗 2 个月后月薪 ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}。`,
+      announce: `黑天鹅来袭：第 16 月被挖角，空窗 2 个月后月薪 ${formatIntCNY(Math.min(MAX_MONTHLY, round2(income * 1.2)))}。`,
     },
     {
       event: { eventId: 'swan-active', eventType: 'major_purchase', month: 17, title: '黑天鹅·设备报废', description: '谋生设备意外报废，被迫重置。', financialImpact: { kind: 'one_time_expense', amount: 20_000 } },
@@ -184,11 +189,11 @@ export function rollBlackSwan(base: RouteInput, rand: () => number = Math.random
     },
     {
       event: { eventId: 'swan-active', eventType: 'pay_raise', month: 15, title: '黑天鹅·意外奖金转正', description: '临时项目大获成功，获永久加薪 15%。', financialImpact: { kind: 'income_change', newMonthlyIncome: Math.min(MAX_MONTHLY, round2(income * 1.15)) } },
-      announce: `黑天鹅来袭（好运）：第 15 月起意外加薪 15%，月薪 ${formatCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}。`,
+      announce: `黑天鹅来袭（好运）：第 15 月起意外加薪 15%，月薪 ${formatIntCNY(Math.min(MAX_MONTHLY, round2(income * 1.15)))}。`,
     },
     {
       event: { eventId: 'swan-active', eventType: 'relocation', month: 18, title: '黑天鹅·被迫搬家', description: '房东收房，紧急搬家并支付押金中介费。', financialImpact: { kind: 'one_time_expense', amount: Math.max(8_000, round2(expense * 1.2)) } },
-      announce: `黑天鹅来袭：第 18 月被迫搬家，一次性支出 ${formatCNY(Math.max(8_000, round2(expense * 1.2)))}。`,
+      announce: `黑天鹅来袭：第 18 月被迫搬家，一次性支出 ${formatIntCNY(Math.max(8_000, round2(expense * 1.2)))}。`,
     },
   ];
   const idx = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
@@ -226,7 +231,7 @@ export interface CatchUpResult {
   reverse: ReverseGuard | null;
 }
 
-const yuan = (n: number) => formatCNY(Math.round(n)).replace(/\.00$/, '');
+const yuan = (n: number) => formatIntCNY(Math.round(n)).replace(/\.00$/, '');
 
 function finalOf(route: RouteInput): number {
   return simulateRoute(route).totals.finalSavings;
@@ -305,7 +310,8 @@ export function findCatchUp(loser: RouteInput, winner: RouteInput): CatchUpResul
       if (linkedFinal(mid) >= target) hi = mid;
       else lo = mid;
     }
-    const required = Math.ceil(hi / 100) * 100;
+    let required = Math.round(hi / 100) * 100;
+    if (linkedFinal(required) < target) required += 100;
     const late = lastIncomeEvent(loser);
     const linkNote = late
       ? `，且「${late.title}」生效后月薪联动提至 ${yuan(linkedEventIncome(loser, late, required))}`
@@ -326,7 +332,8 @@ export function findCatchUp(loser: RouteInput, winner: RouteInput): CatchUpResul
       if (finalOf({ ...loser, monthlyExpense: mid }) >= target) lo = mid;
       else hi = mid;
     }
-    const required = Math.floor(lo / 100) * 100;
+    let required = Math.round(lo / 100) * 100;
+    if (required > 0 && finalOf({ ...loser, monthlyExpense: required }) < target) required -= 100;
     expenseSide = { status: 'ok', current: expenseCur, required, message: `每月支出至少压到 ${yuan(required)}（当前 ${yuan(expenseCur)}，−${yuan(expenseCur - required)}），36 个月末即可追平。` };
   } else {
     let lo = 0;
@@ -336,7 +343,8 @@ export function findCatchUp(loser: RouteInput, winner: RouteInput): CatchUpResul
       if (finalOf({ ...loser, monthlyExpense: mid }) >= target) lo = mid;
       else hi = mid;
     }
-    const required = Math.floor(lo / 100) * 100;
+    let required = Math.round(lo / 100) * 100;
+    if (required > 0 && finalOf({ ...loser, monthlyExpense: required }) < target) required -= 100;
     expenseSide = { status: 'below_floor', current: expenseCur, required, message: `需把月支出压到 ${yuan(required)} 才能追平，低于生存底线 ${yuan(SURVIVAL_FLOOR)}/月，不可行。` };
 
     const winnerCur = winner.monthlyIncome;
@@ -349,7 +357,8 @@ export function findCatchUp(loser: RouteInput, winner: RouteInput): CatchUpResul
         else rhi = mid;
       }
     }
-    const guard = Math.ceil(rlo);
+    let guard = Math.round(rlo / 100) * 100;
+    if (finalOf(linkedIncomeRoute(winner, guard)) < loserFinal) guard += 100;
     reverse = {
       guard,
       current: winnerCur,
@@ -393,10 +402,10 @@ function dangerOf(result: RouteResult, monthlyExpense: number): DangerDiagnosis 
   const broke = amount < 0;
   const ample = amount >= 3 * monthlyExpense;
   const message = broke
-    ? `「${result.routeName}」第 ${atMonth} 月资金断裂，缺口 ${formatCNY(-amount)}${events.length ? `（当月事件：${events.join('、')}）` : ''}。`
+    ? `「${result.routeName}」第 ${atMonth} 月资金断裂，缺口 ${formatIntCNY(-amount)}${events.length ? `（当月事件：${events.join('、')}）` : ''}。`
     : ample
-      ? `「${result.routeName}」资金最低点在第 ${atMonth} 月，保持在 ${formatCNY(amount)}（全程充裕）${events.length ? `（当月事件：${events.join('、')}）` : ''}。`
-      : `「${result.routeName}」资金最低点在第 ${atMonth} 月，仅余 ${formatCNY(amount)}${events.length ? `（当月事件：${events.join('、')}）` : ''}。`;
+      ? `「${result.routeName}」资金最低点在第 ${atMonth} 月，保持在 ${formatIntCNY(amount)}（全程充裕）${events.length ? `（当月事件：${events.join('、')}）` : ''}。`
+      : `「${result.routeName}」资金最低点在第 ${atMonth} 月，仅余 ${formatIntCNY(amount)}${events.length ? `（当月事件：${events.join('、')}）` : ''}。`;
   return { routeName: result.routeName, month: atMonth, amount, broke, events: events.length ? events : rec?.majorExpenseLabels ?? [], message };
 }
 
@@ -410,8 +419,8 @@ export function verdictOf(cmp: ComparisonResult): Verdict {
   const scale = Math.max(Math.abs(a.totals.finalSavings), Math.abs(b.totals.finalSavings), 1);
 
   const headline = abs < EVEN_THRESHOLD
-    ? `两条航线三年末存款旗鼓相当（差额 ${formatCNY(abs)}），胜负手在风险与生活质量。`
-    : `三年后「${winner.routeName}」领先 ${formatCNY(abs)}；现金底线 ${formatCNY(winner.totals.minBalance.amount)}（第 ${winner.totals.minBalance.atMonth} 月），安全缓冲 ${winner.safetyBufferMonths === null ? '—' : `${winner.safetyBufferMonths} 个月`}。`;
+    ? `两条航线三年末存款旗鼓相当（差额 ${formatIntCNY(abs)}），胜负手在风险与生活质量。`
+    : `三年后「${winner.routeName}」领先 ${formatIntCNY(abs)}；现金底线 ${formatIntCNY(winner.totals.minBalance.amount)}（第 ${winner.totals.minBalance.atMonth} 月），安全缓冲 ${winner.safetyBufferMonths === null ? '—' : `${winner.safetyBufferMonths} 个月`}。`;
 
   const winnerProfile = d >= 0 ? cmp.riskComparison.routeA : cmp.riskComparison.routeB;
   let stamp: string;
@@ -427,14 +436,14 @@ export function verdictOf(cmp: ComparisonResult): Verdict {
     const id = cmp.differences.totalIncome * diffSign;
     const ed = cmp.differences.totalExpense * diffSign;
     const md = cmp.differences.minBalance * diffSign;
-    if (sd > 0) gained.push(`三年末存款多 ${formatCNY(sd)}`);
-    else if (sd < 0) gaveUp.push(`三年末存款少 ${formatCNY(-sd)}`);
-    if (id > 0) gained.push(`累计收入多 ${formatCNY(id)}`);
-    else if (id < 0) gaveUp.push(`累计收入少 ${formatCNY(-id)}`);
-    if (ed < 0) gained.push(`总支出少 ${formatCNY(-ed)}，省钱能力更强`);
-    else if (ed > 0) gaveUp.push(`总支出多 ${formatCNY(ed)}`);
-    if (md > 0) gained.push(`现金底线更高（最低 ${formatCNY(mine.totals.minBalance.amount)}）`);
-    else if (md < 0) gaveUp.push(`现金底线更低（最低 ${formatCNY(mine.totals.minBalance.amount)}，第 ${mine.totals.minBalance.atMonth} 月）`);
+    if (sd > 0) gained.push(`三年末存款多 ${formatIntCNY(sd)}`);
+    else if (sd < 0) gaveUp.push(`三年末存款少 ${formatIntCNY(-sd)}`);
+    if (id > 0) gained.push(`累计收入多 ${formatIntCNY(id)}`);
+    else if (id < 0) gaveUp.push(`累计收入少 ${formatIntCNY(-id)}`);
+    if (ed < 0) gained.push(`总支出少 ${formatIntCNY(-ed)}，省钱能力更强`);
+    else if (ed > 0) gaveUp.push(`总支出多 ${formatIntCNY(ed)}`);
+    if (md > 0) gained.push(`现金底线更高（最低 ${formatIntCNY(mine.totals.minBalance.amount)}）`);
+    else if (md < 0) gaveUp.push(`现金底线更低（${formatIntCNY(mine.totals.minBalance.amount)} · 第${mine.totals.minBalance.atMonth}月）`);
     if (mine.safetyBufferMonths !== null && other.safetyBufferMonths !== null) {
       const bd = round2(mine.safetyBufferMonths - other.safetyBufferMonths);
       if (bd > 0) gained.push(`安全缓冲长 ${bd} 个月`);
@@ -468,6 +477,6 @@ export { compareRoutes };
 
 if (typeof globalThis !== 'undefined') {
   (globalThis as unknown as Record<string, unknown>).OneDecisionAnalysis = {
-    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, SURVIVAL_FLOOR, compareRoutes,
+    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, formatIntCNY, SURVIVAL_FLOOR, compareRoutes,
   };
 }
