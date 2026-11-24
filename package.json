@@ -4,11 +4,14 @@
   "description": "One Decision 36-month life-route financial simulation engine (pure TS, browser IIFE artifact)",
   "main": "index.js",
   "scripts": {
-    "build": "npm run build:engine && npm run build:ui && npm run build:trial",
+    "build": "npm run build:engine && npm run build:ui && npm run build:site && npm run build:analysis && npm run build:trial",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/engine.test.mjs test/present.test.mjs test/scenarios.test.mjs test/events.test.mjs test/ai-validate.test.mjs test/whatif.test.mjs test/ai-whatif.test.mjs",
+    "test": "node --test test/engine.test.mjs test/present.test.mjs test/scenarios.test.mjs test/events.test.mjs test/ai-validate.test.mjs test/whatif.test.mjs test/ai-whatif.test.mjs test/analysis.test.mjs",
     "build:engine": "esbuild src/index.ts --bundle --format=iife --outfile=dist/decision-engine.js",
     "build:ui": "esbuild src/ui/index.ts --bundle --format=iife --outfile=dist/decision-ui.js && node -e \"require('fs').copyFileSync('src/ui/tokens.css','dist/od-tokens.css')\"",
+    "build:site": "esbuild src/site/main.ts --bundle --format=iife --outfile=dist/voyage.js",
+    "build:analysis": "esbuild src/site/analysis.ts --bundle --format=iife --global-name=OneDecisionAnalysis --outfile=dist/analysis.js && esbuild src/site/store.ts --bundle --format=iife --global-name=OneDecisionStore --outfile=dist/voyage-store.js",
+    "build:static": "node scripts/build-static.mjs",
     "build:trial": "node scripts/build-trial.mjs",
     "dev": "node server/index.mjs"
   },
