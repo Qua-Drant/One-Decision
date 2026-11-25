@@ -1,0 +1,470 @@
+{
+  "version": 2,
+  "capturedAt": "2026-11-25T14:01:21.088Z",
+  "url": "http://127.0.0.1:8787/site-dist/index.html",
+  "viewport": {
+    "width": 1440,
+    "height": 900,
+    "deviceScaleFactor": 1,
+    "mobile": false
+  },
+  "conditions": {
+    "freshDocumentPerScene": true,
+    "cacheDisabled": true,
+    "scrollbarsHidden": true,
+    "reducedMotion": true,
+    "drive": "scene setup uses visible DOM controls only; behavior checks additionally exercise real wheel, pointer, keyboard and viewport input",
+    "stable": "voyage.isSettled && acts.isSettled && stable frames && finite animations finished",
+    "comparison": "same dimensions; maximum RGB channel delta <= 3/255 with at most 0.001% pixels beyond tolerance; SHA-256 is a capture fingerprint",
+    "renderer": "dedicated headless Chrome/Edge; --disable-gpu --deterministic-mode"
+  },
+  "behaviorChecks": [
+    {
+      "geometry": [
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1
+          },
+          "maxScroll": 5400,
+          "layerRights": {
+            ".layer-bg": 10425.59375,
+            ".layer-terrain": 1440,
+            ".sea-host": 1785.59375,
+            ".layer-fg": 10425.59375,
+            ".destination-scene": 1785.59375
+          }
+        },
+        {
+          "viewport": {
+            "width": 1024,
+            "height": 768,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1
+          },
+          "maxScroll": 4608,
+          "layerRights": {
+            ".layer-bg": 7413.75,
+            ".layer-terrain": 1023.99072265625,
+            ".sea-host": 1269.75,
+            ".layer-fg": 7413.755859375,
+            ".destination-scene": 1269.75
+          }
+        },
+        {
+          "viewport": {
+            "width": 1920,
+            "height": 1080,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1
+          },
+          "maxScroll": 6480,
+          "layerRights": {
+            ".layer-bg": 13900.796875,
+            ".layer-terrain": 1920,
+            ".sea-host": 2380.796875,
+            ".layer-fg": 13900.796875,
+            ".destination-scene": 2380.796875
+          }
+        },
+        {
+          "viewport": {
+            "width": 1280,
+            "height": 720,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1
+          },
+          "maxScroll": 4320,
+          "layerRights": {
+            ".layer-bg": 9267.1875,
+            ".layer-terrain": 1280,
+            ".sea-host": 1587.1875,
+            ".layer-fg": 9267.1875,
+            ".destination-scene": 1587.1875
+          }
+        },
+        {
+          "viewport": {
+            "width": 1024,
+            "height": 768,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1
+          },
+          "maxScroll": 4608,
+          "layerRights": {
+            ".layer-bg": 7413.75,
+            ".layer-terrain": 1023.99072265625,
+            ".sea-host": 1269.75,
+            ".layer-fg": 7413.755859375,
+            ".destination-scene": 1269.75
+          }
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900,
+            "deviceScaleFactor": 1,
+            "pageScaleFactor": 1.25
+          },
+          "maxScroll": 5400,
+          "layerRights": {
+            ".layer-bg": 10425.59375,
+            ".layer-terrain": 1440,
+            ".sea-host": 1785.59375,
+            ".layer-fg": 10425.59375,
+            ".destination-scene": 1785.59375
+          }
+        }
+      ],
+      "wheelCancels": true,
+      "pointerCancels": true,
+      "touchCancels": true,
+      "inputArrowsIsolated": true,
+      "drawerPreservesScroll": true,
+      "mobileVerticalFlow": true
+    },
+    {
+      "autoStarts": true,
+      "speed": 1,
+      "hoverKeepsPlaying": true,
+      "pointerDownPauses": true,
+      "balloonLocksMonth12": true,
+      "balloonMilestonesSequential": true,
+      "reachesMonth36": true,
+      "reducedMotionFinal": true
+    },
+    {
+      "flagShockLevel": 1,
+      "swanShockLevel": 2,
+      "pulseActive": true,
+      "seaHintDiscovered": true,
+      "prologueShockLevel": 0
+    },
+    {
+      "items": 8,
+      "monotonic": true,
+      "noContainerFlash": true,
+      "currentChapterNoReplay": true
+    },
+    {
+      "openingAutoPaper": true,
+      "duskEarlyStars": true,
+      "finaleAutoNight": true,
+      "returnsToDay": true,
+      "sunArcAndMoonRise": true,
+      "manualNightLocks": true,
+      "manualPaperLocks": true,
+      "manualOverridesClean": true,
+      "compassJourney": true
+    },
+    {
+      "loser": "B",
+      "beforeIncome": 8500,
+      "requiredIncome": 14700,
+      "updatedIncome": 14700,
+      "savingsGapBefore": 290197.28,
+      "savingsGapAfter": -1661.97,
+      "restoredFullRoute": true,
+      "presetClearsUndo": true
+    },
+    {
+      "openedSides": [
+        1,
+        0
+      ],
+      "tab": "人生事件编排"
+    }
+  ],
+  "scenes": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "prologue",
+      "file": "v3-01-prologue-paper.png",
+      "chapter": 0,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route",
+      "sha256": "4ac136ca2262a1933e1902a5c7cc77bc88426d4e7073734c83549a7ff1ff6ec4",
+      "bytes": 1214522
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "setup",
+      "file": "v3-02-act1-paper.png",
+      "chapter": 1,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route; click navigation 01",
+      "sha256": "2f2a00c8aa286c06580844c21f939c85b7e55dca6f57f2b380377cdbb6ab6789",
+      "bytes": 1257056
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "year-one",
+      "file": "v3-03-year-one-paper.png",
+      "chapter": 2,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route; click navigation 02; click skill upskilling rhythm",
+      "sha256": "4312c34f0db7188c267b6aa281bca1bb6581618fb277fce4163de973e37b42c6",
+      "bytes": 1203535
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "monsoon",
+      "file": "v3-03b-monsoon-paper.png",
+      "chapter": 3,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route; click navigation 03; activate medical shock on route A",
+      "sha256": "feddf011dcf612451e6b5c36fdcad0acb003f84d8e8dc4bf45341341c89c028e",
+      "bytes": 1274689
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "panorama",
+      "file": "v3-04-act4-paper.png",
+      "chapter": 4,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route; click navigation 02; click skill upskilling rhythm; click navigation 04",
+      "sha256": "ebe2254953d3578df6cb8fdf795b31f304e10b1c4251a6e1a469f2f5b1e5cfba",
+      "bytes": 1161209
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "destination-even",
+      "file": "v3-05-act5-paper.png",
+      "chapter": 5,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route; build equal route B through drawer controls; click navigation 05",
+      "sha256": "69a9c24336f3bcd88a2419bc665f9ffdb18199bde6e1a38bc8e1d243efab5330",
+      "bytes": 1335434
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "finale-paper",
+      "file": "v3-06a-finale-paper.png",
+      "chapter": 6,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route; enter finale automatically at night; toggle once to lock paper",
+      "sha256": "5f4736f3a595b2165012cfa073008a246e0b98a9fb0b5a49e4055193975e6191",
+      "bytes": 1171129
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "closing-night",
+      "file": "v3-06-finale-night.png",
+      "chapter": 6,
+      "theme": "night",
+      "primary": true,
+      "setup": "fresh default campus route; enter finale in automatic night mode",
+      "sha256": "9deb355cc6a174195e73df339835e4dcca3262308450e8c61a1cc8f26fc954bf",
+      "bytes": 1051076
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "drawer-night",
+      "file": "v3-07-drawer-night.png",
+      "chapter": 6,
+      "theme": "night",
+      "primary": true,
+      "setup": "fresh default campus route; enter automatic night finale; open drawer tab 4",
+      "sha256": "aa5c5ea5bd051f533c455da1e36076486a4a724d01ece848632278aa7e700887",
+      "bytes": 143797
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "deviceScaleFactor": 1,
+        "mobile": true
+      },
+      "id": "mobile-finale",
+      "file": "v3-08-mobile-finale-paper.png",
+      "chapter": 6,
+      "theme": "night",
+      "primary": true,
+      "setup": "fresh default campus route at 390×844; enter finale in automatic night mode",
+      "sha256": "b4bb84549a0068522813747dda5e1ff8ff2f41f7dca8dce5dc82b62c6cefcfcf",
+      "bytes": 65721
+    },
+    {
+      "viewport": {
+        "width": 1920,
+        "height": 1080,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "wide-prologue",
+      "file": "v4-01-wide-prologue.png",
+      "chapter": 0,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route at 1920×1080",
+      "sha256": "1006e6c1d9fe62fb938fe086b234a56bcbc71397e576009096748998baed285f",
+      "bytes": 1684705
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 720,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "verdict-short",
+      "file": "v4-02-verdict-1280x720.png",
+      "chapter": 5,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh equal route at 1280×720; click navigation 05",
+      "sha256": "0be7ca53f71f7bbf86f568f84795b03aba3364dd75004737cddd1f20d6c66963",
+      "bytes": 995951
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "verdict-default-wind",
+      "file": "v4-06-verdict-default-wind.png",
+      "chapter": 5,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route; activate medical shock in chapter 03; click navigation 05",
+      "sha256": "79a25884eb266f70ad76741da8e33613253037182c72c6433c6ebb7c4166063a",
+      "bytes": 1403813
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "deviceScaleFactor": 1,
+        "mobile": true
+      },
+      "id": "mobile-monsoon",
+      "file": "v4-07-mobile-monsoon-390x844.png",
+      "chapter": 3,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route at 390×844; activate medical shock in chapter 03",
+      "sha256": "8660d268573d52074ca591fa946cb98c2e6b1b22efdfce9c072e537860c52a85",
+      "bytes": 160489
+    },
+    {
+      "viewport": {
+        "width": 1024,
+        "height": 768,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "monsoon-compact",
+      "file": "v4-03-monsoon-1024x768.png",
+      "chapter": 3,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route at 1024×768; activate medical shock",
+      "sha256": "8cc9209949e6ff47df62003826079edf0fa66b650a496904259d164397922570",
+      "bytes": 863774
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844,
+        "deviceScaleFactor": 1,
+        "mobile": true
+      },
+      "id": "mobile-setup",
+      "file": "v4-04-mobile-setup-390x844.png",
+      "chapter": 1,
+      "theme": "paper",
+      "primary": false,
+      "setup": "fresh default campus route at 390×844; click navigation 01",
+      "sha256": "6038716a479148b833774af2d78d527e68efa767371f712992ce8fbad3a3ec94",
+      "bytes": 169892
+    },
+    {
+      "viewport": {
+        "width": 360,
+        "height": 740,
+        "deviceScaleFactor": 1,
+        "mobile": true
+      },
+      "id": "mobile-finale-narrow",
+      "file": "v4-05-mobile-finale-360x740.png",
+      "chapter": 6,
+      "theme": "night",
+      "primary": true,
+      "setup": "fresh default campus route at 360×740; enter finale in automatic night mode",
+      "sha256": "8f3b18165f010aa395727963c43378161b578713f604d673db605c80f64e6cdc",
+      "bytes": 64052
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 620,
+        "deviceScaleFactor": 1,
+        "mobile": false
+      },
+      "id": "short-laptop-setup",
+      "file": "v4-08-short-1280x620.png",
+      "chapter": 1,
+      "theme": "paper",
+      "primary": true,
+      "setup": "fresh default campus route at 1280×620; enter chapter 01",
+      "sha256": "c71c14e859d13147543b2dea3d9fb687d8572674f135389f656f8eb7c07e28d2",
+      "bytes": 220337
+    }
+  ]
+}
