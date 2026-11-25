@@ -25,6 +25,7 @@ var OneDecisionAnalysis = (() => {
     SURVIVAL_FLOOR: () => SURVIVAL_FLOOR,
     activeShockSummary: () => activeShockSummary,
     adaptRouteInput: () => adaptRouteInput,
+    applyFirstYearRhythm: () => applyFirstYearRhythm,
     applyShocks: () => applyShocks,
     compareRoutes: () => compareRoutes,
     findCatchUp: () => findCatchUp,
@@ -32,6 +33,8 @@ var OneDecisionAnalysis = (() => {
     fullDiagnosis: () => fullDiagnosis,
     linkedIncomeRoute: () => linkedIncomeRoute,
     rollBlackSwan: () => rollBlackSwan,
+    salarySprintIncome: () => salarySprintIncome,
+    upskillNextYearIncome: () => upskillNextYearIncome,
     verdictOf: () => verdictOf
   });
 
@@ -198,6 +201,21 @@ var OneDecisionAnalysis = (() => {
       errors.push(
         `incomeGrowthRate \u5FC5\u987B\u5728 ${LIMITS.minGrowthRate} \u5230 ${LIMITS.maxGrowthRate} \u4E4B\u95F4\uFF08\u5F53\u524D ${rate}\uFF09\u3002`
       );
+    }
+    const financialChecks = [
+      ["savingsYieldRate", 0, 0.25, "\u7406\u8D22\u5E74\u5316\u6536\u76CA\u7387"],
+      ["debtInterestRate", 0, 0.36, "\u900F\u652F\u501F\u6B3E\u5E74\u5316\u5229\u7387"],
+      ["expenseInflationRate", -0.2, 0.3, "\u751F\u6D3B\u652F\u51FA\u5E74\u901A\u80C0\u7387"],
+      ["annualBonusMonths", 0, 12, "\u5E74\u7EC8\u5956\u6708\u85AA\u500D\u6570"]
+    ];
+    for (const [key, min, max, label] of financialChecks) {
+      const value = obj[key];
+      if (value === void 0) continue;
+      if (!isFiniteNumber(value)) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\uFF08\u4E0D\u5141\u8BB8 NaN/Infinity\uFF09\u3002`);
+      } else if (value < min || value > max) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u5728 ${min} \u5230 ${max} \u4E4B\u95F4\uFF08\u5F53\u524D ${value}\uFF09\u3002`);
+      }
     }
     const ue = obj.unemploymentEvents;
     if (!Array.isArray(ue)) {
@@ -398,8 +416,8 @@ var OneDecisionAnalysis = (() => {
   function buildYearlySnapshots(months) {
     return SNAPSHOT_MONTHS.map((atMonth) => {
       const slice = months.slice(0, atMonth);
-      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
-      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense, 0));
+      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome + r.bonusIncome + Math.max(0, r.interestDelta), 0));
+      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense + Math.max(0, -r.interestDelta), 0));
       const rec = months[atMonth - 1];
       const savings = rec ? rec.closingSavings : 0;
       return {
@@ -578,6 +596,10 @@ var OneDecisionAnalysis = (() => {
   function simulateRoute(input) {
     assertValidRouteInput(input);
     const route = input;
+    const savingsYieldRate = route.savingsYieldRate ?? 0;
+    const debtInterestRate = route.debtInterestRate ?? 0;
+    const expenseInflationRate = route.expenseInflationRate ?? 0;
+    const annualBonusMonths = route.annualBonusMonths ?? 0;
     const events = collectEvents(route);
     const byMonth = groupEventsByMonth(events);
     const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
@@ -596,15 +618,18 @@ var OneDecisionAnalysis = (() => {
     let balance = route.initialSavings;
     let minBalance = Infinity;
     let minBalanceMonth = 1;
+    let employedMonthsInYear = 0;
     for (let m = 1; m <= SIMULATION_MONTHS; m++) {
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0) employedMonthsInYear = 0;
       if (state.pendingJob && m >= state.pendingJob.fromMonth) {
         state.baseIncome = state.pendingJob.income;
         state.pendingJob = null;
         state.zeroUntil = null;
       }
       const statusBeforeRaise = statusOf(state, m);
-      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== "exam_prep" && statusBeforeRaise !== "student") {
-        state.baseIncome *= 1 + route.incomeGrowthRate;
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1) {
+        if (statusBeforeRaise === "employed") state.baseIncome *= 1 + route.incomeGrowthRate;
+        if (expenseInflationRate !== 0) state.livingExpense *= 1 + expenseInflationRate;
       }
       const acc = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
       for (const e of byMonth.get(m) ?? []) {
@@ -616,8 +641,11 @@ var OneDecisionAnalysis = (() => {
       const income = round2(unemployed ? 0 : incomeLevelOf(state));
       const living = round2(livingTotalOf(state));
       const extra = round2(acc.extra);
+      if (status === "employed") employedMonthsInYear += 1;
+      const bonusIncome = m % 12 === 0 && annualBonusMonths > 0 && status === "employed" && employedMonthsInYear > 0 ? round2(state.baseIncome * annualBonusMonths * (employedMonthsInYear / 12)) : 0;
       const opening = round2(balance);
-      balance = opening + income - living - extra;
+      const interestDelta = opening > 0 ? round2(opening * (savingsYieldRate / 12)) : opening < 0 ? round2(opening * (debtInterestRate / 12)) : 0;
+      balance = opening + income + bonusIncome - living - extra + interestDelta;
       if (!Number.isFinite(balance)) {
         throw new Error(`\u7B2C ${m} \u6708\u51FA\u73B0\u975E\u6709\u9650\u4F59\u989D\uFF0C\u8F93\u5165\u8D85\u51FA\u53EF\u8BA1\u7B97\u8303\u56F4\u3002`);
       }
@@ -626,6 +654,8 @@ var OneDecisionAnalysis = (() => {
         month: m,
         openingSavings: opening,
         effectiveIncome: income,
+        bonusIncome,
+        interestDelta,
         livingExpense: living,
         extraExpense: extra,
         closingSavings: closing,
@@ -664,9 +694,13 @@ var OneDecisionAnalysis = (() => {
         message: legacyUnemploymentMonths.has(start) ? `\u7B2C ${start} \u6708\u8D77\u5931\u4E1A\uFF0C\u6536\u5165\u5F52\u96F6 ${span} \u4E2A\u6708\uFF0C\u4E4B\u540E\u6309\u539F\u85AA\u8D44\u6C34\u5E73\u6062\u590D\u3002` : `\u7B2C ${start} \u6708\u8D77\u65E0\u5DE5\u8D44\u6536\u5165 ${span} \u4E2A\u6708\uFF08\u5931\u4E1A\u6216\u6C42\u804C\u7A7A\u7A97\uFF09\u3002`
       });
     }
-    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
+    const totalBonus = round2(months.reduce((s, r) => s + r.bonusIncome, 0));
+    const totalInterestEarned = round2(months.reduce((s, r) => s + Math.max(0, r.interestDelta), 0));
+    const totalDebtInterest = round2(months.reduce((s, r) => s + Math.max(0, -r.interestDelta), 0));
+    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0) + totalBonus + totalInterestEarned);
     const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
     const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
+    const totalExpense = round2(totalLivingExpense + totalExtraExpense + totalDebtInterest);
     const last = months[months.length - 1];
     const finalSavings = last.closingSavings;
     return {
@@ -678,7 +712,10 @@ var OneDecisionAnalysis = (() => {
         totalIncome,
         totalLivingExpense,
         totalExtraExpense,
-        totalExpense: round2(totalLivingExpense + totalExtraExpense),
+        totalExpense,
+        totalBonus,
+        totalInterestEarned,
+        totalDebtInterest,
         finalSavings,
         minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth }
       },
@@ -825,6 +862,74 @@ var OneDecisionAnalysis = (() => {
     const rounded = Math.round(n);
     return `${rounded < 0 ? "-" : ""}\xA5${Math.abs(rounded).toLocaleString("zh-CN")}`;
   }
+  function salarySprintIncome(route) {
+    const baseM6 = simulateRoute(route).months[5].effectiveIncome;
+    const base = baseM6 === 0 ? Math.max(route.monthlyIncome, 8e3) : baseM6;
+    return Math.round(base * 1.15 / 100) * 100;
+  }
+  function upskillNextYearIncome(route) {
+    const month13Income = simulateRoute(route).months[12].effectiveIncome;
+    const base = month13Income === 0 ? Math.max(route.monthlyIncome, 8e3) : month13Income;
+    return Math.round(base * 1.15 / 100) * 100;
+  }
+  function premiumIncome(value) {
+    return Math.round(value * 1.15 / 100) * 100;
+  }
+  function applyFirstYearRhythm(base, rhythm) {
+    return base.map((input) => {
+      if (rhythm === "base") return structuredClone(input);
+      const route = clone(input);
+      const events = (route.lifeEvents ?? []).filter((event) => !event.eventId.startsWith("rhythm-"));
+      route.lifeEvents = events;
+      if (rhythm === "frugal") {
+        const baseExpense = route.monthlyExpense;
+        events.push({
+          eventId: "rhythm-frugal-start",
+          eventType: "rent_change",
+          month: 1,
+          title: "\u9996\u5E74\u4E3B\u52A8\u8282\u6D41 \u221215%",
+          description: "\u7B2C\u4E00\u5E74\u4E3B\u52A8\u538B\u7F29\u65E5\u5E38\u5F00\u652F\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: Math.round(baseExpense * 0.85 / 50) * 50 }
+        }, {
+          eventId: "rhythm-frugal-end",
+          eventType: "rent_change",
+          month: 13,
+          title: "\u8282\u6D41\u671F\u7ED3\u675F\uFF0C\u6062\u590D\u539F\u652F\u51FA",
+          description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\u7ED3\u675F\uFF0C\u6062\u590D\u539F\u751F\u6D3B\u652F\u51FA\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: baseExpense }
+        });
+        return route;
+      }
+      const studyGainIncome = upskillNextYearIncome(route);
+      for (const event of events) {
+        if (event.month < 13) continue;
+        const impact = event.financialImpact;
+        if (impact.kind === "income_change" || impact.kind === "job_change") {
+          impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+        } else if (impact.kind === "income_resume" && impact.monthlyIncome !== null) {
+          impact.monthlyIncome = premiumIncome(impact.monthlyIncome);
+        } else if (impact.kind === "exam_failure" && impact.newMonthlyIncome !== void 0) {
+          impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+        }
+      }
+      events.push({
+        eventId: "rhythm-study-cost",
+        eventType: "major_purchase",
+        month: 6,
+        title: "\u7B2C 6 \u6708\u6280\u80FD\u6DF1\u9020 \xA518,000",
+        description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u4E00\u6B21\u6027\u6280\u80FD\u6DF1\u9020\u6295\u5165\u3002",
+        financialImpact: { kind: "one_time_expense", amount: 18e3 }
+      }, {
+        eventId: "rhythm-study-gain",
+        eventType: "pay_raise",
+        month: 13,
+        title: "\u6280\u80FD\u6DF1\u9020\u540E\u6708\u85AA +15%",
+        description: "\u4EE5\u5E72\u51C0\u8DEF\u7EBF\u7B2C 13 \u6708\u771F\u5B9E\u6708\u85AA\u4E3A\u57FA\u6570\u4E0A\u8C03 15%\u3002",
+        financialImpact: { kind: "income_change", newMonthlyIncome: studyGainIncome }
+      });
+      return route;
+    });
+  }
   var FIELD_LABELS = {
     routeId: "\u8DEF\u7EBF ID",
     routeName: "\u8DEF\u7EBF\u540D\u79F0",
@@ -833,14 +938,19 @@ var OneDecisionAnalysis = (() => {
     initialSavings: "\u521D\u59CB\u5B58\u6B3E",
     monthlyIncome: "\u7A0E\u540E\u6708\u85AA",
     monthlyExpense: "\u6BCF\u6708\u652F\u51FA",
-    incomeGrowthRate: "\u5E74\u85AA\u6DA8\u5E45"
+    incomeGrowthRate: "\u5E74\u85AA\u6DA8\u5E45",
+    savingsYieldRate: "\u7406\u8D22\u5E74\u5316",
+    debtInterestRate: "\u900F\u652F\u5229\u7387",
+    expenseInflationRate: "\u652F\u51FA\u901A\u80C0",
+    annualBonusMonths: "\u5E74\u7EC8\u5956\u6708\u6570"
   };
-  var NUMERIC_FIELDS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate"];
+  var NUMERIC_FIELDS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate", "savingsYieldRate", "debtInterestRate", "expenseInflationRate", "annualBonusMonths"];
+  var PERCENT_FIELDS = /* @__PURE__ */ new Set(["incomeGrowthRate", "savingsYieldRate", "debtInterestRate", "expenseInflationRate"]);
   function adaptRouteInput(base, draft) {
     const candidate = clone(base);
     const parseErrors = [];
     for (const [key, raw] of Object.entries(draft)) {
-      if (!(key in candidate)) continue;
+      if (!(key in FIELD_LABELS)) continue;
       if (NUMERIC_FIELDS.includes(key)) {
         if (raw === "" || raw === null || raw === void 0) {
           parseErrors.push(`\u300C${FIELD_LABELS[key] ?? key}\u300D\u4E0D\u80FD\u4E3A\u7A7A\uFF0C\u8BF7\u586B\u5199\u6570\u5B57\u3002`);
@@ -852,7 +962,7 @@ var OneDecisionAnalysis = (() => {
           parseErrors.push(`\u300C${FIELD_LABELS[key] ?? key}\u300D\u5FC5\u987B\u662F\u6570\u5B57\uFF08\u5F53\u524D\u300C${String(raw)}\u300D\u65E0\u6CD5\u89E3\u6790\uFF09\u3002`);
           continue;
         }
-        candidate[key] = key === "incomeGrowthRate" && typeof raw === "string" && raw.includes("%") ? n / 100 : n;
+        candidate[key] = PERCENT_FIELDS.has(key) && typeof raw === "string" && raw.includes("%") ? n / 100 : n;
       } else if (typeof raw === "string") {
         candidate[key] = raw.trim();
       }
@@ -1166,6 +1276,9 @@ var OneDecisionAnalysis = (() => {
       verdictOf,
       fullDiagnosis,
       formatIntCNY,
+      salarySprintIncome,
+      upskillNextYearIncome,
+      applyFirstYearRhythm,
       SURVIVAL_FLOOR,
       compareRoutes,
       activeShockSummary

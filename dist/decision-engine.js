@@ -164,6 +164,21 @@
         `incomeGrowthRate \u5FC5\u987B\u5728 ${LIMITS.minGrowthRate} \u5230 ${LIMITS.maxGrowthRate} \u4E4B\u95F4\uFF08\u5F53\u524D ${rate}\uFF09\u3002`
       );
     }
+    const financialChecks = [
+      ["savingsYieldRate", 0, 0.25, "\u7406\u8D22\u5E74\u5316\u6536\u76CA\u7387"],
+      ["debtInterestRate", 0, 0.36, "\u900F\u652F\u501F\u6B3E\u5E74\u5316\u5229\u7387"],
+      ["expenseInflationRate", -0.2, 0.3, "\u751F\u6D3B\u652F\u51FA\u5E74\u901A\u80C0\u7387"],
+      ["annualBonusMonths", 0, 12, "\u5E74\u7EC8\u5956\u6708\u85AA\u500D\u6570"]
+    ];
+    for (const [key, min, max, label] of financialChecks) {
+      const value = obj[key];
+      if (value === void 0) continue;
+      if (!isFiniteNumber(value)) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\uFF08\u4E0D\u5141\u8BB8 NaN/Infinity\uFF09\u3002`);
+      } else if (value < min || value > max) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u5728 ${min} \u5230 ${max} \u4E4B\u95F4\uFF08\u5F53\u524D ${value}\uFF09\u3002`);
+      }
+    }
     const ue = obj.unemploymentEvents;
     if (!Array.isArray(ue)) {
       errors.push("\u5B57\u6BB5 unemploymentEvents \u5FC5\u987B\u662F\u6570\u7EC4\uFF08\u53EF\u4E3A\u7A7A\uFF09\u3002");
@@ -368,8 +383,8 @@
   function buildYearlySnapshots(months) {
     return SNAPSHOT_MONTHS.map((atMonth) => {
       const slice = months.slice(0, atMonth);
-      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
-      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense, 0));
+      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome + r.bonusIncome + Math.max(0, r.interestDelta), 0));
+      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense + Math.max(0, -r.interestDelta), 0));
       const rec = months[atMonth - 1];
       const savings = rec ? rec.closingSavings : 0;
       return {
@@ -548,6 +563,10 @@
   function simulateRoute(input) {
     assertValidRouteInput(input);
     const route = input;
+    const savingsYieldRate = route.savingsYieldRate ?? 0;
+    const debtInterestRate = route.debtInterestRate ?? 0;
+    const expenseInflationRate = route.expenseInflationRate ?? 0;
+    const annualBonusMonths = route.annualBonusMonths ?? 0;
     const events = collectEvents(route);
     const byMonth = groupEventsByMonth(events);
     const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
@@ -566,15 +585,18 @@
     let balance = route.initialSavings;
     let minBalance = Infinity;
     let minBalanceMonth = 1;
+    let employedMonthsInYear = 0;
     for (let m = 1; m <= SIMULATION_MONTHS; m++) {
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0) employedMonthsInYear = 0;
       if (state.pendingJob && m >= state.pendingJob.fromMonth) {
         state.baseIncome = state.pendingJob.income;
         state.pendingJob = null;
         state.zeroUntil = null;
       }
       const statusBeforeRaise = statusOf(state, m);
-      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== "exam_prep" && statusBeforeRaise !== "student") {
-        state.baseIncome *= 1 + route.incomeGrowthRate;
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1) {
+        if (statusBeforeRaise === "employed") state.baseIncome *= 1 + route.incomeGrowthRate;
+        if (expenseInflationRate !== 0) state.livingExpense *= 1 + expenseInflationRate;
       }
       const acc = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
       for (const e of byMonth.get(m) ?? []) {
@@ -586,8 +608,11 @@
       const income = round2(unemployed ? 0 : incomeLevelOf(state));
       const living = round2(livingTotalOf(state));
       const extra = round2(acc.extra);
+      if (status === "employed") employedMonthsInYear += 1;
+      const bonusIncome = m % 12 === 0 && annualBonusMonths > 0 && status === "employed" && employedMonthsInYear > 0 ? round2(state.baseIncome * annualBonusMonths * (employedMonthsInYear / 12)) : 0;
       const opening = round2(balance);
-      balance = opening + income - living - extra;
+      const interestDelta = opening > 0 ? round2(opening * (savingsYieldRate / 12)) : opening < 0 ? round2(opening * (debtInterestRate / 12)) : 0;
+      balance = opening + income + bonusIncome - living - extra + interestDelta;
       if (!Number.isFinite(balance)) {
         throw new Error(`\u7B2C ${m} \u6708\u51FA\u73B0\u975E\u6709\u9650\u4F59\u989D\uFF0C\u8F93\u5165\u8D85\u51FA\u53EF\u8BA1\u7B97\u8303\u56F4\u3002`);
       }
@@ -596,6 +621,8 @@
         month: m,
         openingSavings: opening,
         effectiveIncome: income,
+        bonusIncome,
+        interestDelta,
         livingExpense: living,
         extraExpense: extra,
         closingSavings: closing,
@@ -634,9 +661,13 @@
         message: legacyUnemploymentMonths.has(start) ? `\u7B2C ${start} \u6708\u8D77\u5931\u4E1A\uFF0C\u6536\u5165\u5F52\u96F6 ${span} \u4E2A\u6708\uFF0C\u4E4B\u540E\u6309\u539F\u85AA\u8D44\u6C34\u5E73\u6062\u590D\u3002` : `\u7B2C ${start} \u6708\u8D77\u65E0\u5DE5\u8D44\u6536\u5165 ${span} \u4E2A\u6708\uFF08\u5931\u4E1A\u6216\u6C42\u804C\u7A7A\u7A97\uFF09\u3002`
       });
     }
-    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
+    const totalBonus = round2(months.reduce((s, r) => s + r.bonusIncome, 0));
+    const totalInterestEarned = round2(months.reduce((s, r) => s + Math.max(0, r.interestDelta), 0));
+    const totalDebtInterest = round2(months.reduce((s, r) => s + Math.max(0, -r.interestDelta), 0));
+    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0) + totalBonus + totalInterestEarned);
     const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
     const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
+    const totalExpense = round2(totalLivingExpense + totalExtraExpense + totalDebtInterest);
     const last = months[months.length - 1];
     const finalSavings = last.closingSavings;
     return {
@@ -648,7 +679,10 @@
         totalIncome,
         totalLivingExpense,
         totalExtraExpense,
-        totalExpense: round2(totalLivingExpense + totalExtraExpense),
+        totalExpense,
+        totalBonus,
+        totalInterestEarned,
+        totalDebtInterest,
         finalSavings,
         minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth }
       },

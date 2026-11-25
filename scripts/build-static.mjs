@@ -4,6 +4,7 @@
  * 外链 http(s)（仅放行 SVG 命名空间 www.w3.org）。任何命中即构建失败。
  */
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -51,13 +52,15 @@ const voyage = await readFile(join(ROOT, 'site/voyage.css'), 'utf8');
 const css = `${theme}\n${voyage}`;
 await writeFile(join(OUT, 'assets/voyage.css'), css);
 
-// 3) HTML：替换为 ./assets 相对路径
+// 3) HTML：资源版本随内容变化，旧页面不会误用新包缓存
 let html = await readFile(join(ROOT, 'site/index.html'), 'utf8');
 const before = html;
+const js = await readFile(join(OUT, 'assets/voyage.js'), 'utf8');
+const assetVersion = createHash('sha256').update(js).update('\0').update(css).digest('hex').slice(0, 12);
 html = html
-  .replace('<link rel="stylesheet" href="../src/site/theme.css">', '<link rel="stylesheet" href="./assets/voyage.css">')
+  .replace('<link rel="stylesheet" href="../src/site/theme.css">', `<link rel="stylesheet" href="./assets/voyage.css?v=${assetVersion}">`)
   .replace('<link rel="stylesheet" href="./voyage.css">', '')
-  .replace('<script src="../dist/voyage.js"></script>', '<script src="./assets/voyage.js"></script>');
+  .replace('<script src="../dist/voyage.js"></script>', `<script src="./assets/voyage.js?v=${assetVersion}"></script>`);
 if (html === before || html.includes('../')) throw new Error('index.html 路径替换失败：仍存在跨目录引用。');
 await writeFile(join(OUT, 'index.html'), html);
 

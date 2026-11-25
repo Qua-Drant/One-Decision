@@ -1,5 +1,297 @@
 "use strict";
 (() => {
+  // src/site/presets.ts
+  function blank(side, name) {
+    return {
+      routeId: `route-${side}`,
+      routeName: name,
+      city: "\u6211\u7684\u57CE\u5E02",
+      occupation: "\u6211\u7684\u804C\u4E1A",
+      initialSavings: 2e4,
+      monthlyIncome: 8e3,
+      monthlyExpense: 4500,
+      incomeGrowthRate: 0.03,
+      savingsYieldRate: 0.022,
+      debtInterestRate: 0.08,
+      expenseInflationRate: 0.02,
+      annualBonusMonths: 1,
+      unemploymentEvents: [],
+      majorExpenses: [],
+      lifeEvents: []
+    };
+  }
+  function buildPresets() {
+    const campus = [
+      {
+        ...blank("a", "\u4E00\u7EBF\u5927\u5382\xB7\u4EA7\u54C1\u5C97"),
+        city: "\u6DF1\u5733",
+        occupation: "\u4E92\u8054\u7F51\u4EA7\u54C1\u7ECF\u7406",
+        initialSavings: 6e4,
+        monthlyIncome: 19e3,
+        monthlyExpense: 11500,
+        incomeGrowthRate: 0.06,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.025,
+        annualBonusMonths: 2.5,
+        lifeEvents: [
+          {
+            eventId: "campus-a-promotion-10",
+            eventType: "promotion",
+            month: 10,
+            title: "\u664B\u5347\u9AA8\u5E72\u4EA7\u54C1\u7ECF\u7406",
+            description: "\u664B\u5347\u540E\u627F\u62C5\u6838\u5FC3\u4EA7\u54C1\u7EBF\uFF0C\u7A0E\u540E\u6708\u85AA\u4E0A\u8C03\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 22e3 }
+          },
+          {
+            eventId: "campus-a-job-change-19",
+            eventType: "job_change",
+            month: 19,
+            title: "\u4E1A\u52A1\u8C03\u6574\xB7\u8DF3\u69FD\u7A7A\u7A97",
+            description: "\u4E1A\u52A1\u7EBF\u6536\u7F29\uFF0C\u6362\u5DE5\u4F5C\u524D\u6709\u4E24\u4E2A\u6708\u7A7A\u7A97\u3002",
+            financialImpact: { kind: "job_change", newMonthlyIncome: 24500, gapMonths: 2 }
+          },
+          {
+            eventId: "campus-a-rent-26",
+            eventType: "rent_change",
+            month: 26,
+            title: "\u623F\u79DF\u7EED\u7EA6\u4E0A\u8C03",
+            description: "\u901A\u52E4\u8DDD\u79BB\u7F29\u77ED\uFF0C\u4F46\u4F4F\u623F\u6210\u672C\u589E\u52A0\u3002",
+            financialImpact: { kind: "expense_change", newMonthlyExpense: 12800 },
+            parameters: { reason: "\u7EED\u7EA6" }
+          },
+          {
+            eventId: "campus-a-medical-31",
+            eventType: "medical_expense",
+            month: 31,
+            title: "\u52A0\u73ED\u4F53\u68C0\u4E0E\u533B\u7597\u81EA\u8D39",
+            description: "\u9AD8\u5F3A\u5EA6\u5DE5\u4F5C\u540E\u7684\u68C0\u67E5\u4E0E\u81EA\u8D39\u6CBB\u7597\u3002",
+            financialImpact: { kind: "one_time_expense", amount: 12e3 }
+          }
+        ]
+      },
+      {
+        ...blank("b", "\u7701\u4F1A\u4F53\u5236\u5185\xB7\u8003\u516C\u4E0A\u5CB8"),
+        city: "\u6B66\u6C49",
+        occupation: "\u7701\u76F4\u516C\u52A1\u5458",
+        initialSavings: 6e4,
+        monthlyIncome: 8500,
+        monthlyExpense: 4200,
+        incomeGrowthRate: 0.04,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.02,
+        annualBonusMonths: 3.5,
+        lifeEvents: [
+          {
+            eventId: "campus-b-relocation-1",
+            eventType: "relocation",
+            month: 1,
+            title: "\u8FD4\u4E61\u6B66\u6C49\u5B89\u987F",
+            description: "\u642C\u56DE\u6B66\u6C49\uFF0C\u652F\u4ED8\u62BC\u91D1\u4E0E\u5B89\u7F6E\u8D39\u7528\u3002",
+            financialImpact: { kind: "one_time_expense", amount: 5e3 }
+          },
+          {
+            eventId: "campus-b-prep-2",
+            eventType: "civil_prep",
+            month: 2,
+            title: "\u534A\u5E74\u51B2\u523A\u5907\u8003",
+            description: "\u517C\u804C\u7EF4\u6301\u57FA\u672C\u751F\u6D3B\uFF0C\u540C\u65F6\u51C6\u5907\u7701\u8003\u3002",
+            financialImpact: { kind: "exam_prep", monthlyIncome: 1500, prepCostPerMonth: 1e3 },
+            parameters: { target: "\u7701\u8003" }
+          },
+          {
+            eventId: "campus-b-success-8",
+            eventType: "civil_success",
+            month: 8,
+            title: "\u7701\u8003\u6210\u529F\u4E0A\u5CB8\u5165\u804C",
+            description: "\u8FDB\u5165\u7701\u76F4\u5355\u4F4D\uFF0C\u6536\u5165\u8F6C\u4E3A\u7A33\u5B9A\u7A0E\u540E\u5DE5\u8D44\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 8800 }
+          },
+          {
+            eventId: "campus-b-raise-20",
+            eventType: "pay_raise",
+            month: 20,
+            title: "\u8F6C\u6B63\u5B9A\u7EA7\u8C03\u85AA",
+            description: "\u8F6C\u6B63\u4E0E\u804C\u7EA7\u8BC4\u5B9A\u540E\u8C03\u6574\u5F85\u9047\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 10200 }
+          },
+          {
+            eventId: "campus-b-car-30",
+            eventType: "major_purchase",
+            month: 30,
+            title: "\u8D2D\u7F6E\u5BB6\u7528\u4EE3\u6B65\u8F66\u9996\u4ED8",
+            description: "\u4E3A\u901A\u52E4\u8D2D\u7F6E\u5BB6\u7528\u4EE3\u6B65\u8F66\uFF0C\u652F\u4ED8\u9996\u4ED8\u3002",
+            financialImpact: { kind: "one_time_expense", amount: 25e3 }
+          }
+        ]
+      }
+    ];
+    const study = [
+      {
+        ...blank("a", "\u76F4\u63A5\u5DE5\u4F5C\xB7\u5148\u6512\u7ECF\u9A8C"),
+        city: "\u676D\u5DDE",
+        occupation: "\u8FD0\u8425\u4E13\u5458",
+        initialSavings: 3e4,
+        monthlyIncome: 10500,
+        monthlyExpense: 6e3,
+        incomeGrowthRate: 0.06,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.025,
+        annualBonusMonths: 1.5,
+        lifeEvents: [
+          {
+            eventId: "study-a-promotion-18",
+            eventType: "promotion",
+            month: 18,
+            title: "\u5347\u4EFB\u9AD8\u7EA7\u8FD0\u8425",
+            description: "\u72EC\u7ACB\u8D1F\u8D23\u9879\u76EE\u540E\u83B7\u5F97\u664B\u5347\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 13500 }
+          },
+          {
+            eventId: "study-a-rent-24",
+            eventType: "rent_change",
+            month: 24,
+            title: "\u6539\u5584\u79DF\u623F",
+            description: "\u66F4\u6362\u66F4\u5B89\u9759\u3001\u901A\u52E4\u66F4\u4FBF\u5229\u7684\u4F4F\u5904\u3002",
+            financialImpact: { kind: "expense_change", newMonthlyExpense: 6800 },
+            parameters: { reason: "\u6539\u5584\u5C45\u4F4F" }
+          }
+        ]
+      },
+      {
+        ...blank("b", "\u8131\u4EA7\u8003\u7814\xB7\u5B66\u5386\u8DC3\u5347"),
+        city: "\u5357\u4EAC",
+        occupation: "\u7855\u58EB\u7814\u7A76\u751F",
+        initialSavings: 5e4,
+        monthlyIncome: 0,
+        monthlyExpense: 3e3,
+        incomeGrowthRate: 0.06,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.02,
+        annualBonusMonths: 2,
+        lifeEvents: [
+          {
+            eventId: "study-b-prep-1",
+            eventType: "postgrad_prep",
+            month: 1,
+            title: "\u8131\u4EA7\u5907\u8003 9 \u4E2A\u6708",
+            description: "\u517C\u804C\u6536\u5165\u4E0E\u5907\u8003\u652F\u51FA\u5E76\u884C\uFF0C\u4E3A\u8003\u7814\u96C6\u4E2D\u51C6\u5907\u3002",
+            financialImpact: { kind: "exam_prep", monthlyIncome: 1e3, prepCostPerMonth: 1200 },
+            parameters: { target: "\u7855\u58EB\u7814\u7A76\u751F" }
+          },
+          {
+            eventId: "study-b-success-10",
+            eventType: "postgrad_success",
+            month: 10,
+            title: "\u8003\u7814\u4E0A\u5CB8\u5165\u5B66",
+            description: "\u8FDB\u5165\u7814\u7A76\u751F\u9636\u6BB5\uFF0C\u9886\u53D6\u8865\u8D34\u5E76\u652F\u4ED8\u5B66\u8D39\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 3e3, oneTimeCost: 1e4 },
+            parameters: { school: "\u5357\u4EAC\u9AD8\u6821" }
+          },
+          {
+            eventId: "study-b-intern-22",
+            eventType: "job_start",
+            month: 22,
+            title: "\u7814\u4E8C\u4F01\u4E1A\u5B9E\u4E60\u8865\u8D34",
+            description: "\u8FDB\u5165\u4F01\u4E1A\u5B9E\u4E60\uFF0C\u5F00\u59CB\u83B7\u5F97\u66F4\u9AD8\u7684\u8865\u8D34\u6536\u5165\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 6500 }
+          },
+          {
+            eventId: "study-b-job-32",
+            eventType: "promotion",
+            month: 32,
+            title: "\u79CB\u62DB\u63D0\u524D\u6279\u9AD8\u85AA\u5165\u804C",
+            description: "\u6BD5\u4E1A\u524D\u62FF\u5230\u6B63\u5F0F\u5C97\u4F4D offer\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 2e4 }
+          }
+        ]
+      }
+    ];
+    const sprint = [
+      {
+        ...blank("a", "\u9AD8\u85AA\u51B2\u523A\xB7\u4E00\u7EBF\u5927\u5382"),
+        city: "\u5317\u4EAC",
+        occupation: "\u540E\u7AEF\u5DE5\u7A0B\u5E08",
+        initialSavings: 6e4,
+        monthlyIncome: 24e3,
+        monthlyExpense: 13500,
+        incomeGrowthRate: 0.07,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.025,
+        annualBonusMonths: 2.5,
+        lifeEvents: [
+          {
+            eventId: "sprint-a-cut-22",
+            eventType: "pay_cut",
+            month: 22,
+            title: "\u884C\u4E1A\u5468\u671F\u964D\u85AA\u6536\u7F29",
+            description: "\u884C\u4E1A\u6536\u7F29\u540E\u4E0B\u8C03\u85AA\u916C\uFF0C\u5DE5\u4F5C\u5F3A\u5EA6\u4ECD\u7136\u5F88\u9AD8\u3002",
+            financialImpact: { kind: "income_change", newMonthlyIncome: 21e3 }
+          },
+          {
+            eventId: "sprint-a-medical-28",
+            eventType: "medical_expense",
+            month: 28,
+            title: "\u8FD0\u52A8\u4E0E\u5065\u5EB7\u7406\u7597",
+            description: "\u957F\u671F\u4F0F\u6848\u540E\u7684\u5EB7\u590D\u4E0E\u7406\u7597\u652F\u51FA\u3002",
+            financialImpact: { kind: "one_time_expense", amount: 1e4 }
+          }
+        ]
+      },
+      {
+        ...blank("b", "\u81EA\u7531\u804C\u4E1A\xB7\u72EC\u7ACB\u987E\u95EE"),
+        city: "\u6210\u90FD",
+        occupation: "\u72EC\u7ACB\u4EA7\u54C1\u987E\u95EE",
+        initialSavings: 6e4,
+        monthlyIncome: 15e3,
+        monthlyExpense: 6500,
+        incomeGrowthRate: 0.09,
+        savingsYieldRate: 0.022,
+        debtInterestRate: 0.08,
+        expenseInflationRate: 0.02,
+        annualBonusMonths: 0,
+        lifeEvents: [
+          {
+            eventId: "sprint-b-gap-9",
+            eventType: "unemployment",
+            month: 9,
+            title: "\u9879\u76EE\u6DE1\u5B63\u7A7A\u7A97",
+            description: "\u4E24\u4E2A\u9879\u76EE\u4EA4\u63A5\u671F\u95F4\u6CA1\u6709\u7A33\u5B9A\u6536\u5165\u3002",
+            financialImpact: { kind: "income_pause", durationMonths: 2 }
+          },
+          {
+            eventId: "sprint-b-reemployment-11",
+            eventType: "reemployment",
+            month: 11,
+            title: "\u7B7E\u7EA6\u957F\u671F\u5927\u5BA2\u6237",
+            description: "\u7B7E\u8BA2\u957F\u671F\u987E\u95EE\u5408\u7EA6\uFF0C\u6708\u6536\u5165\u63D0\u5347\u4F46\u652F\u51FA\u81EA\u7406\u3002",
+            financialImpact: { kind: "income_resume", monthlyIncome: 19500 },
+            parameters: { occupation: "\u72EC\u7ACB\u987E\u95EE" }
+          },
+          {
+            eventId: "sprint-b-equipment-24",
+            eventType: "major_purchase",
+            month: 24,
+            title: "\u5347\u7EA7\u5DE5\u4F5C\u7AD9\u4E0E\u8BBE\u5907",
+            description: "\u66F4\u65B0\u751F\u4EA7\u5DE5\u5177\u4E0E\u529E\u516C\u8BBE\u5907\u3002",
+            financialImpact: { kind: "one_time_expense", amount: 18e3 }
+          }
+        ]
+      }
+    ];
+    const custom = [blank("a", "\u6211\u7684\u9009\u62E9 A"), blank("b", "\u6211\u7684\u9009\u62E9 B")];
+    return [
+      { id: "campus", shortName: "\u5927\u5382 vs \u4F53\u5236\u5185", label: "\u4E00\u7EBF\u5927\u5382 vs \u7701\u4F1A\u4F53\u5236\u5185", tagline: "\u9AD8\u85AA\u9AD8\u8017\u6CE2\u52A8 vs \u7A33\u5065\u4F4E\u8017\u5B89\u7A33", routes: campus },
+      { id: "study", shortName: "\u5DE5\u4F5C vs \u8003\u7814", label: "\u76F4\u63A5\u5DE5\u4F5C vs \u8131\u4EA7\u8003\u7814", tagline: "\u5148\u6512\u73B0\u91D1\u6D41 vs \u8BFB\u7814\u84C4\u529B\u8DC3\u5347", routes: study },
+      { id: "sprint", shortName: "\u5927\u5382 vs \u81EA\u7531\u804C\u4E1A", label: "\u9AD8\u85AA\u5927\u5382 vs \u81EA\u7531\u804C\u4E1A", tagline: "\u786E\u5B9A\u6027\u9AD8\u85AA vs \u4F4E\u8017\u9AD8\u5F39\u6027", routes: sprint },
+      { id: "custom", shortName: "", label: "\u7A7A\u767D\u81EA\u5B9A\u4E49", tagline: "\u586B\u5165\u4F60\u7684\u771F\u5B9E\u6570\u5B57", routes: custom }
+    ];
+  }
+
   // src/types.ts
   var SIMULATION_MONTHS = 36;
   var RAISE_INTERVAL_MONTHS = 12;
@@ -163,6 +455,21 @@
       errors.push(
         `incomeGrowthRate \u5FC5\u987B\u5728 ${LIMITS.minGrowthRate} \u5230 ${LIMITS.maxGrowthRate} \u4E4B\u95F4\uFF08\u5F53\u524D ${rate}\uFF09\u3002`
       );
+    }
+    const financialChecks = [
+      ["savingsYieldRate", 0, 0.25, "\u7406\u8D22\u5E74\u5316\u6536\u76CA\u7387"],
+      ["debtInterestRate", 0, 0.36, "\u900F\u652F\u501F\u6B3E\u5E74\u5316\u5229\u7387"],
+      ["expenseInflationRate", -0.2, 0.3, "\u751F\u6D3B\u652F\u51FA\u5E74\u901A\u80C0\u7387"],
+      ["annualBonusMonths", 0, 12, "\u5E74\u7EC8\u5956\u6708\u85AA\u500D\u6570"]
+    ];
+    for (const [key, min, max, label] of financialChecks) {
+      const value = obj[key];
+      if (value === void 0) continue;
+      if (!isFiniteNumber(value)) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u662F\u6709\u9650\u6570\u5B57\uFF08\u4E0D\u5141\u8BB8 NaN/Infinity\uFF09\u3002`);
+      } else if (value < min || value > max) {
+        errors.push(`\u5B57\u6BB5 ${key}\uFF08${label}\uFF09\u5FC5\u987B\u5728 ${min} \u5230 ${max} \u4E4B\u95F4\uFF08\u5F53\u524D ${value}\uFF09\u3002`);
+      }
     }
     const ue = obj.unemploymentEvents;
     if (!Array.isArray(ue)) {
@@ -363,8 +670,8 @@
   function buildYearlySnapshots(months) {
     return SNAPSHOT_MONTHS.map((atMonth) => {
       const slice = months.slice(0, atMonth);
-      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
-      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense, 0));
+      const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome + r.bonusIncome + Math.max(0, r.interestDelta), 0));
+      const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense + Math.max(0, -r.interestDelta), 0));
       const rec = months[atMonth - 1];
       const savings = rec ? rec.closingSavings : 0;
       return {
@@ -543,6 +850,10 @@
   function simulateRoute(input) {
     assertValidRouteInput(input);
     const route = input;
+    const savingsYieldRate = route.savingsYieldRate ?? 0;
+    const debtInterestRate = route.debtInterestRate ?? 0;
+    const expenseInflationRate = route.expenseInflationRate ?? 0;
+    const annualBonusMonths = route.annualBonusMonths ?? 0;
     const events = collectEvents(route);
     const byMonth = groupEventsByMonth(events);
     const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
@@ -561,15 +872,18 @@
     let balance = route.initialSavings;
     let minBalance = Infinity;
     let minBalanceMonth = 1;
+    let employedMonthsInYear = 0;
     for (let m = 1; m <= SIMULATION_MONTHS; m++) {
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0) employedMonthsInYear = 0;
       if (state.pendingJob && m >= state.pendingJob.fromMonth) {
         state.baseIncome = state.pendingJob.income;
         state.pendingJob = null;
         state.zeroUntil = null;
       }
       const statusBeforeRaise = statusOf(state, m);
-      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== "exam_prep" && statusBeforeRaise !== "student") {
-        state.baseIncome *= 1 + route.incomeGrowthRate;
+      if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1) {
+        if (statusBeforeRaise === "employed") state.baseIncome *= 1 + route.incomeGrowthRate;
+        if (expenseInflationRate !== 0) state.livingExpense *= 1 + expenseInflationRate;
       }
       const acc = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
       for (const e of byMonth.get(m) ?? []) {
@@ -581,8 +895,11 @@
       const income = round2(unemployed ? 0 : incomeLevelOf(state));
       const living = round2(livingTotalOf(state));
       const extra = round2(acc.extra);
+      if (status === "employed") employedMonthsInYear += 1;
+      const bonusIncome = m % 12 === 0 && annualBonusMonths > 0 && status === "employed" && employedMonthsInYear > 0 ? round2(state.baseIncome * annualBonusMonths * (employedMonthsInYear / 12)) : 0;
       const opening = round2(balance);
-      balance = opening + income - living - extra;
+      const interestDelta = opening > 0 ? round2(opening * (savingsYieldRate / 12)) : opening < 0 ? round2(opening * (debtInterestRate / 12)) : 0;
+      balance = opening + income + bonusIncome - living - extra + interestDelta;
       if (!Number.isFinite(balance)) {
         throw new Error(`\u7B2C ${m} \u6708\u51FA\u73B0\u975E\u6709\u9650\u4F59\u989D\uFF0C\u8F93\u5165\u8D85\u51FA\u53EF\u8BA1\u7B97\u8303\u56F4\u3002`);
       }
@@ -591,6 +908,8 @@
         month: m,
         openingSavings: opening,
         effectiveIncome: income,
+        bonusIncome,
+        interestDelta,
         livingExpense: living,
         extraExpense: extra,
         closingSavings: closing,
@@ -629,9 +948,13 @@
         message: legacyUnemploymentMonths.has(start) ? `\u7B2C ${start} \u6708\u8D77\u5931\u4E1A\uFF0C\u6536\u5165\u5F52\u96F6 ${span} \u4E2A\u6708\uFF0C\u4E4B\u540E\u6309\u539F\u85AA\u8D44\u6C34\u5E73\u6062\u590D\u3002` : `\u7B2C ${start} \u6708\u8D77\u65E0\u5DE5\u8D44\u6536\u5165 ${span} \u4E2A\u6708\uFF08\u5931\u4E1A\u6216\u6C42\u804C\u7A7A\u7A97\uFF09\u3002`
       });
     }
-    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
+    const totalBonus = round2(months.reduce((s, r) => s + r.bonusIncome, 0));
+    const totalInterestEarned = round2(months.reduce((s, r) => s + Math.max(0, r.interestDelta), 0));
+    const totalDebtInterest = round2(months.reduce((s, r) => s + Math.max(0, -r.interestDelta), 0));
+    const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0) + totalBonus + totalInterestEarned);
     const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
     const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
+    const totalExpense = round2(totalLivingExpense + totalExtraExpense + totalDebtInterest);
     const last = months[months.length - 1];
     const finalSavings = last.closingSavings;
     return {
@@ -643,7 +966,10 @@
         totalIncome,
         totalLivingExpense,
         totalExtraExpense,
-        totalExpense: round2(totalLivingExpense + totalExtraExpense),
+        totalExpense,
+        totalBonus,
+        totalInterestEarned,
+        totalDebtInterest,
         finalSavings,
         minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth }
       },
@@ -788,114 +1114,6 @@
     return clone([...normalizeLegacyEvents(route), ...route.lifeEvents ?? []]);
   }
 
-  // src/examples.ts
-  var EXAMPLE_ROUTES = [
-    {
-      routeId: "route-a",
-      routeName: "\u6DF1\u5733\xB7\u4E92\u8054\u7F51\u4EA7\u54C1\u7ECF\u7406",
-      city: "\u6DF1\u5733",
-      occupation: "\u4E92\u8054\u7F51\u4EA7\u54C1\u7ECF\u7406",
-      initialSavings: 8e4,
-      monthlyIncome: 22e3,
-      monthlyExpense: 12e3,
-      incomeGrowthRate: 0.08,
-      unemploymentEvents: [],
-      majorExpenses: [],
-      lifeEvents: [
-        {
-          eventId: "a-promotion-6",
-          eventType: "promotion",
-          month: 6,
-          title: "\u664B\u5347\u9AD8\u7EA7\u4EA7\u54C1\u7ECF\u7406\uFF08\u865A\u6784\uFF09",
-          description: "\u7EE9\u6548\u8FBE\u6807\u540E\u664B\u5347\uFF0C\u6708\u6536\u5165\u4E0A\u8C03\u3002",
-          financialImpact: { kind: "income_change", newMonthlyIncome: 26e3 },
-          parameters: { note: "\u865A\u6784\u6F14\u793A\u60C5\u666F" }
-        },
-        {
-          eventId: "a-jobchange-18",
-          eventType: "job_change",
-          month: 18,
-          title: "\u8DF3\u69FD\u5230\u65B0\u516C\u53F8\uFF08\u865A\u6784\uFF09",
-          description: "\u63A5\u53D7\u66F4\u9AD8\u62A5\u4EF7\uFF0C\u4F46\u5165\u804C\u524D\u6709 2 \u4E2A\u6708\u6C42\u804C\u7A7A\u7A97\u3002",
-          financialImpact: { kind: "job_change", newMonthlyIncome: 3e4, gapMonths: 2 },
-          parameters: { employer: "\u865A\u6784\u516C\u53F8" }
-        },
-        {
-          eventId: "a-medical-24",
-          eventType: "medical_expense",
-          month: 24,
-          title: "\u7A81\u53D1\u533B\u7597\u652F\u51FA\uFF08\u865A\u6784\uFF09",
-          description: "\u4E00\u6B21\u6027\u4F4F\u9662\u81EA\u8D39\u90E8\u5206\u3002",
-          financialImpact: { kind: "one_time_expense", amount: 15e3 }
-        },
-        {
-          eventId: "a-rent-30",
-          eventType: "rent_change",
-          month: 30,
-          title: "\u6362\u79DF\u66F4\u5927\u4F4F\u623F\uFF08\u865A\u6784\uFF09",
-          description: "\u79DF\u91D1\u4E0A\u8C03\uFF0C\u540E\u7EED\u6BCF\u6708\u751F\u6D3B\u652F\u51FA\u589E\u52A0\u3002",
-          financialImpact: { kind: "expense_change", newMonthlyExpense: 13500 }
-        }
-      ]
-    },
-    {
-      routeId: "route-b",
-      routeName: "\u5E7F\u5DDE\xB7\u8003\u516C\u8DEF\u7EBF",
-      city: "\u5E7F\u5DDE",
-      occupation: "\u516C\u52A1\u5458\u5907\u8003",
-      initialSavings: 6e4,
-      monthlyIncome: 9e3,
-      monthlyExpense: 7e3,
-      incomeGrowthRate: 0.03,
-      unemploymentEvents: [],
-      majorExpenses: [],
-      lifeEvents: [
-        {
-          eventId: "b-migrate-1",
-          eventType: "city_migration",
-          month: 1,
-          title: "\u4ECE\u6DF1\u5733\u642C\u56DE\u5E7F\u5DDE\uFF08\u865A\u6784\uFF09",
-          description: "\u4E00\u6B21\u6027\u642C\u8FC1\u5B89\u7F6E\u8D39\u7528\uFF0C\u6B64\u540E\u6309\u5E7F\u5DDE\u751F\u6D3B\u6210\u672C\u6A21\u62DF\u3002",
-          financialImpact: { kind: "expense_change", newMonthlyExpense: 5500, oneTimeCost: 8e3 },
-          parameters: { newCity: "\u5E7F\u5DDE" }
-        },
-        {
-          eventId: "b-prep-2",
-          eventType: "civil_prep",
-          month: 2,
-          title: "\u8F9E\u804C\u5168\u804C\u5907\u8003\u516C\u52A1\u5458\uFF08\u865A\u6784\uFF09",
-          description: "\u5907\u8003\u671F\u65E0\u5DE5\u8D44\u6536\u5165\uFF08\u7528\u6237\u8BBE\u5B9A\uFF09\uFF0C\u6BCF\u6708\u5907\u8003\u6210\u672C 1500 \u5143\u3002",
-          financialImpact: { kind: "exam_prep", monthlyIncome: 0, prepCostPerMonth: 1500 },
-          parameters: { target: "\u865A\u6784\u5C97\u4F4D" }
-        },
-        {
-          eventId: "b-success-14",
-          eventType: "civil_success",
-          month: 14,
-          title: "\u8003\u516C\u6210\u529F\u5165\u804C\uFF08\u865A\u6784\uFF09",
-          description: "\u60C5\u666F\u8BBE\u5B9A\u4E3A\u6210\u529F\u4E0A\u5CB8\uFF0C\u5F00\u59CB\u516C\u52A1\u5458\u9636\u6BB5\u3002",
-          financialImpact: { kind: "income_change", newMonthlyIncome: 8500 }
-        },
-        {
-          eventId: "b-raise-20",
-          eventType: "pay_raise",
-          month: 20,
-          title: "\u804C\u7EA7\u664B\u5347\u52A0\u85AA\uFF08\u865A\u6784\uFF09",
-          description: "\u804C\u7EA7\u5E76\u884C\u8C03\u6574\uFF0C\u6708\u6536\u5165\u4E0A\u8C03\u3002",
-          financialImpact: { kind: "income_change", newMonthlyIncome: 9500 }
-        },
-        {
-          eventId: "b-car-28",
-          eventType: "major_purchase",
-          month: 28,
-          title: "\u8D2D\u8F66\uFF08\u865A\u6784\uFF09",
-          description: "\u4E00\u6B21\u6027\u5927\u989D\u6D88\u8D39\u3002",
-          financialImpact: { kind: "one_time_expense", amount: 3e4 }
-        }
-      ]
-    }
-  ];
-
   // src/ui/labels.ts
   var EVENT_TYPE_LABELS = {
     job_start: "\u5165\u804C",
@@ -930,130 +1148,8 @@
     student: "\u8BFB\u7814\u4E2D"
   };
 
-  // src/site/presets.ts
-  function clone2(x) {
-    return JSON.parse(JSON.stringify(x));
-  }
-  function polish(routes) {
-    for (const r of routes) {
-      for (const e of r.lifeEvents ?? []) {
-        e.title = e.title.replace(/（虚构）/g, "");
-        e.description = (e.description ?? "").replace(/（虚构）/g, "");
-        if (e.eventType === "postgrad_success" && e.parameters?.school) {
-          e.parameters.school = e.parameters.school.replace("\u865A\u6784\u9662\u6821", "\u7701\u57CE\u9662\u6821");
-        }
-      }
-    }
-    return routes;
-  }
-  function blank(side, name) {
-    return {
-      routeId: `route-${side}`,
-      routeName: name,
-      city: "\u6211\u7684\u57CE\u5E02",
-      occupation: "\u6211\u7684\u804C\u4E1A",
-      initialSavings: 2e4,
-      monthlyIncome: 8e3,
-      monthlyExpense: 4500,
-      incomeGrowthRate: 0.03,
-      unemploymentEvents: [],
-      majorExpenses: [],
-      lifeEvents: []
-    };
-  }
-  function buildPresets() {
-    const campus = clone2(EXAMPLE_ROUTES);
-    campus[0].routeName = "\u4E00\u7EBF\u5927\u5382\xB7\u4EA7\u54C1\u5C97";
-    campus[1].routeName = "\u8001\u5BB6\xB7\u8003\u516C\u4E0A\u5CB8";
-    campus[1].city = "\u6B66\u6C49";
-    const study = [
-      {
-        ...blank("a", "\u76F4\u63A5\u5DE5\u4F5C\xB7\u6512\u7ECF\u9A8C"),
-        city: "\u676D\u5DDE",
-        occupation: "\u8FD0\u8425\u4E13\u5458",
-        initialSavings: 3e4,
-        monthlyIncome: 12e3,
-        monthlyExpense: 6500,
-        incomeGrowthRate: 0.06
-      },
-      {
-        ...blank("b", "\u8131\u4EA7\u8003\u7814\xB7\u518D\u51FA\u53D1"),
-        city: "\u6B66\u6C49",
-        occupation: "\u5907\u8003\u5B66\u751F",
-        initialSavings: 6e4,
-        monthlyIncome: 0,
-        monthlyExpense: 3500,
-        incomeGrowthRate: 0,
-        lifeEvents: [
-          {
-            eventId: "b-prep-1",
-            eventType: "postgrad_prep",
-            month: 1,
-            title: "\u8131\u4EA7\u5907\u8003\uFF08\u865A\u6784\uFF09",
-            description: "\u5168\u804C\u5907\u8003 14 \u4E2A\u6708\uFF0C\u6BCF\u6708\u5907\u8003\u6210\u672C\u8BA1\u5165\u652F\u51FA\u3002",
-            financialImpact: { kind: "exam_prep", monthlyIncome: 0, prepCostPerMonth: 2e3 }
-          },
-          {
-            eventId: "b-success-15",
-            eventType: "postgrad_success",
-            month: 15,
-            title: "\u8003\u7814\u6210\u529F\u5165\u5B66\uFF08\u865A\u6784\uFF09",
-            description: "\u7B2C 15 \u6708\u5165\u5B66\uFF0C\u8BFB\u7814\u8865\u8D34\u4E3A\u8BBE\u5B9A\u503C\uFF0C\u4E0D\u53C2\u4E0E\u5E74\u5EA6\u8C03\u85AA\u3002",
-            financialImpact: { kind: "income_change", newMonthlyIncome: 3500, oneTimeCost: 8e3 },
-            parameters: { school: "\u865A\u6784\u9662\u6821" }
-          }
-        ]
-      }
-    ];
-    const sprint = [
-      {
-        ...blank("a", "\u9AD8\u85AA\u51B2\u523A\xB7\u5927\u5382"),
-        city: "\u6DF1\u5733",
-        occupation: "\u540E\u7AEF\u5DE5\u7A0B\u5E08",
-        initialSavings: 5e4,
-        monthlyIncome: 26e3,
-        monthlyExpense: 14e3,
-        incomeGrowthRate: 0.12
-      },
-      {
-        ...blank("b", "\u81EA\u7531\u804C\u4E1A\xB7\u63A5\u5355"),
-        city: "\u5927\u7406",
-        occupation: "\u72EC\u7ACB\u987E\u95EE",
-        initialSavings: 7e4,
-        monthlyIncome: 16e3,
-        monthlyExpense: 8e3,
-        incomeGrowthRate: 0.1,
-        lifeEvents: [
-          {
-            eventId: "b-drought-10",
-            eventType: "unemployment",
-            month: 10,
-            title: "\u9879\u76EE\u7A7A\u7A97\uFF08\u865A\u6784\uFF09",
-            description: "\u4E24\u4E2A\u6708\u6CA1\u6709\u7A33\u5B9A\u6536\u5165\u3002",
-            financialImpact: { kind: "income_pause", durationMonths: 2 }
-          },
-          {
-            eventId: "b-recover-12",
-            eventType: "reemployment",
-            month: 12,
-            title: "\u63A5\u5230\u957F\u671F\u5408\u7EA6\uFF08\u865A\u6784\uFF09",
-            description: "\u6536\u5165\u6062\u590D\u5E76\u4E0A\u8C03\u3002",
-            financialImpact: { kind: "income_resume", monthlyIncome: 2e4 }
-          }
-        ]
-      }
-    ];
-    const custom = [blank("a", "\u6211\u7684\u9009\u62E9 A"), blank("b", "\u6211\u7684\u9009\u62E9 B")];
-    return [
-      { id: "campus", shortName: "\u5927\u5382 vs \u8003\u516C", label: "\u4E00\u7EBF\u5927\u5382 vs \u8001\u5BB6\u8003\u516C", tagline: "\u9AD8\u85AA\u9AD8\u538B vs \u7A33\u5B9A\u4E0A\u5CB8", routes: polish(campus) },
-      { id: "study", shortName: "\u5DE5\u4F5C vs \u8003\u7814", label: "\u76F4\u63A5\u5DE5\u4F5C vs \u8131\u4EA7\u8003\u7814", tagline: "\u5148\u6512\u94B1 vs \u5148\u5145\u7535", routes: polish(study) },
-      { id: "sprint", shortName: "\u9AD8\u85AA vs \u81EA\u7531\u804C\u4E1A", label: "\u9AD8\u85AA\u51B2\u523A vs \u81EA\u7531\u804C\u4E1A", tagline: "\u786E\u5B9A\u6027\u9AD8\u85AA vs \u6CE2\u52A8\u81EA\u7531", routes: polish(sprint) },
-      { id: "custom", shortName: "", label: "\u7A7A\u767D\u81EA\u5B9A\u4E49", tagline: "\u586B\u5165\u4F60\u7684\u771F\u5B9E\u6570\u5B57", routes: custom }
-    ];
-  }
-
   // src/site/analysis.ts
-  function clone3(x) {
+  function clone2(x) {
     return JSON.parse(JSON.stringify(x));
   }
   var MAX_MONTHLY = 1e7;
@@ -1061,6 +1157,74 @@
   function formatIntCNY(n) {
     const rounded = Math.round(n);
     return `${rounded < 0 ? "-" : ""}\xA5${Math.abs(rounded).toLocaleString("zh-CN")}`;
+  }
+  function salarySprintIncome(route) {
+    const baseM6 = simulateRoute(route).months[5].effectiveIncome;
+    const base = baseM6 === 0 ? Math.max(route.monthlyIncome, 8e3) : baseM6;
+    return Math.round(base * 1.15 / 100) * 100;
+  }
+  function upskillNextYearIncome(route) {
+    const month13Income = simulateRoute(route).months[12].effectiveIncome;
+    const base = month13Income === 0 ? Math.max(route.monthlyIncome, 8e3) : month13Income;
+    return Math.round(base * 1.15 / 100) * 100;
+  }
+  function premiumIncome(value) {
+    return Math.round(value * 1.15 / 100) * 100;
+  }
+  function applyFirstYearRhythm(base, rhythm) {
+    return base.map((input) => {
+      if (rhythm === "base") return structuredClone(input);
+      const route = clone2(input);
+      const events = (route.lifeEvents ?? []).filter((event) => !event.eventId.startsWith("rhythm-"));
+      route.lifeEvents = events;
+      if (rhythm === "frugal") {
+        const baseExpense = route.monthlyExpense;
+        events.push({
+          eventId: "rhythm-frugal-start",
+          eventType: "rent_change",
+          month: 1,
+          title: "\u9996\u5E74\u4E3B\u52A8\u8282\u6D41 \u221215%",
+          description: "\u7B2C\u4E00\u5E74\u4E3B\u52A8\u538B\u7F29\u65E5\u5E38\u5F00\u652F\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: Math.round(baseExpense * 0.85 / 50) * 50 }
+        }, {
+          eventId: "rhythm-frugal-end",
+          eventType: "rent_change",
+          month: 13,
+          title: "\u8282\u6D41\u671F\u7ED3\u675F\uFF0C\u6062\u590D\u539F\u652F\u51FA",
+          description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\u7ED3\u675F\uFF0C\u6062\u590D\u539F\u751F\u6D3B\u652F\u51FA\u3002",
+          financialImpact: { kind: "expense_change", newMonthlyExpense: baseExpense }
+        });
+        return route;
+      }
+      const studyGainIncome = upskillNextYearIncome(route);
+      for (const event of events) {
+        if (event.month < 13) continue;
+        const impact = event.financialImpact;
+        if (impact.kind === "income_change" || impact.kind === "job_change") {
+          impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+        } else if (impact.kind === "income_resume" && impact.monthlyIncome !== null) {
+          impact.monthlyIncome = premiumIncome(impact.monthlyIncome);
+        } else if (impact.kind === "exam_failure" && impact.newMonthlyIncome !== void 0) {
+          impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+        }
+      }
+      events.push({
+        eventId: "rhythm-study-cost",
+        eventType: "major_purchase",
+        month: 6,
+        title: "\u7B2C 6 \u6708\u6280\u80FD\u6DF1\u9020 \xA518,000",
+        description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u4E00\u6B21\u6027\u6280\u80FD\u6DF1\u9020\u6295\u5165\u3002",
+        financialImpact: { kind: "one_time_expense", amount: 18e3 }
+      }, {
+        eventId: "rhythm-study-gain",
+        eventType: "pay_raise",
+        month: 13,
+        title: "\u6280\u80FD\u6DF1\u9020\u540E\u6708\u85AA +15%",
+        description: "\u4EE5\u5E72\u51C0\u8DEF\u7EBF\u7B2C 13 \u6708\u771F\u5B9E\u6708\u85AA\u4E3A\u57FA\u6570\u4E0A\u8C03 15%\u3002",
+        financialImpact: { kind: "income_change", newMonthlyIncome: studyGainIncome }
+      });
+      return route;
+    });
   }
   var FIELD_LABELS = {
     routeId: "\u8DEF\u7EBF ID",
@@ -1070,14 +1234,19 @@
     initialSavings: "\u521D\u59CB\u5B58\u6B3E",
     monthlyIncome: "\u7A0E\u540E\u6708\u85AA",
     monthlyExpense: "\u6BCF\u6708\u652F\u51FA",
-    incomeGrowthRate: "\u5E74\u85AA\u6DA8\u5E45"
+    incomeGrowthRate: "\u5E74\u85AA\u6DA8\u5E45",
+    savingsYieldRate: "\u7406\u8D22\u5E74\u5316",
+    debtInterestRate: "\u900F\u652F\u5229\u7387",
+    expenseInflationRate: "\u652F\u51FA\u901A\u80C0",
+    annualBonusMonths: "\u5E74\u7EC8\u5956\u6708\u6570"
   };
-  var NUMERIC_FIELDS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate"];
+  var NUMERIC_FIELDS = ["initialSavings", "monthlyIncome", "monthlyExpense", "incomeGrowthRate", "savingsYieldRate", "debtInterestRate", "expenseInflationRate", "annualBonusMonths"];
+  var PERCENT_FIELDS = /* @__PURE__ */ new Set(["incomeGrowthRate", "savingsYieldRate", "debtInterestRate", "expenseInflationRate"]);
   function adaptRouteInput(base, draft) {
-    const candidate = clone3(base);
+    const candidate = clone2(base);
     const parseErrors = [];
     for (const [key, raw] of Object.entries(draft)) {
-      if (!(key in candidate)) continue;
+      if (!(key in FIELD_LABELS)) continue;
       if (NUMERIC_FIELDS.includes(key)) {
         if (raw === "" || raw === null || raw === void 0) {
           parseErrors.push(`\u300C${FIELD_LABELS[key] ?? key}\u300D\u4E0D\u80FD\u4E3A\u7A7A\uFF0C\u8BF7\u586B\u5199\u6570\u5B57\u3002`);
@@ -1089,7 +1258,7 @@
           parseErrors.push(`\u300C${FIELD_LABELS[key] ?? key}\u300D\u5FC5\u987B\u662F\u6570\u5B57\uFF08\u5F53\u524D\u300C${String(raw)}\u300D\u65E0\u6CD5\u89E3\u6790\uFF09\u3002`);
           continue;
         }
-        candidate[key] = key === "incomeGrowthRate" && typeof raw === "string" && raw.includes("%") ? n / 100 : n;
+        candidate[key] = PERCENT_FIELDS.has(key) && typeof raw === "string" && raw.includes("%") ? n / 100 : n;
       } else if (typeof raw === "string") {
         candidate[key] = raw.trim();
       }
@@ -1146,7 +1315,7 @@
     }
   }
   function applyToRoute(base, ids) {
-    const working = clone3(base);
+    const working = clone2(base);
     for (const id of ids) {
       if (id === "freeze") working.incomeGrowthRate = 0;
       else if (id === "cost25") working.monthlyExpense = Math.min(MAX_MONTHLY, round2(working.monthlyExpense * 1.25));
@@ -1201,7 +1370,7 @@
       }
     ];
     const idx = Math.min(pool.length - 1, Math.floor(rand() * pool.length));
-    return clone3(pool[idx]);
+    return clone2(pool[idx]);
   }
   var SURVIVAL_FLOOR = 800;
   var EVEN_THRESHOLD = 500;
@@ -1214,7 +1383,7 @@
     const base = route.monthlyIncome;
     const delta = value - base;
     const scale = (n) => Math.min(MAX_MONTHLY, Math.round((base > 0 ? n * (value / base) : n + delta) / 100) * 100);
-    const lifeEvents = clone3(route.lifeEvents ?? []);
+    const lifeEvents = clone2(route.lifeEvents ?? []);
     for (const e of lifeEvents) {
       const imp = e.financialImpact;
       if (imp.kind === "income_change" || imp.kind === "job_change") imp.newMonthlyIncome = scale(imp.newMonthlyIncome);
@@ -1403,6 +1572,9 @@
       verdictOf,
       fullDiagnosis,
       formatIntCNY,
+      salarySprintIncome,
+      upskillNextYearIncome,
+      applyFirstYearRhythm,
       SURVIVAL_FLOOR,
       compareRoutes,
       activeShockSummary
@@ -1410,23 +1582,24 @@
   }
 
   // src/site/store.ts
-  function clone4(x) {
+  function clone3(x) {
     return JSON.parse(JSON.stringify(x));
   }
   var VoyageStore = class {
     constructor(base) {
+      this._rhythm = "base";
       this._shocks = [];
       this._swan = null;
       this._listeners = [];
-      this._base = clone4(base);
-      this._initial = clone4(base);
+      this._base = clone3(base);
+      this._initial = clone3(base);
       this._snap = this.compute();
     }
     get snapshot() {
       return this._snap;
     }
     get isDirty() {
-      return this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
+      return this._rhythm !== "base" || this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
     }
     subscribe(fn) {
       this._listeners.push(fn);
@@ -1435,12 +1608,12 @@
       };
     }
     compute() {
-      const effective = applyShocks(this._base, this._shocks);
+      const effective = applyShocks(applyFirstYearRhythm(this._base, this._rhythm), this._shocks);
       if (this._swan) {
         for (const i of [0, 1]) {
           const side = i === 0 ? "A" : "B";
           if (this._swan.target === side || this._swan.target === "both") {
-            const ev = clone4(this._swan.outcome.event);
+            const ev = clone3(this._swan.outcome.event);
             effective[i].lifeEvents = [...(effective[i].lifeEvents ?? []).filter((e) => e.eventId !== ev.eventId), ev];
           }
         }
@@ -1455,12 +1628,13 @@
       }
       const comparison = results[0] && results[1] ? compareRoutes(effective[0], effective[1]) : null;
       return {
-        base: clone4(this._base),
+        base: clone3(this._base),
+        rhythm: this._rhythm,
         effective,
         results,
         comparison,
         shocks: this._shocks.map((s) => ({ ...s })),
-        swan: this._swan ? clone4(this._swan) : null,
+        swan: this._swan ? clone3(this._swan) : null,
         error
       };
     }
@@ -1469,12 +1643,18 @@
       for (const fn of this._listeners) fn(this._snap, source);
     }
     setBase(side, route, source) {
-      this._base[side] = clone4(route);
+      this._base[side] = clone3(route);
+      this.emit(source);
+    }
+    setRhythm(rhythm, source) {
+      if (rhythm === this._rhythm) return;
+      this._rhythm = rhythm;
       this.emit(source);
     }
     applyPreset(routes, source) {
-      this._initial = clone4(routes);
-      this._base = clone4(routes);
+      this._initial = clone3(routes);
+      this._base = clone3(routes);
+      this._rhythm = "base";
       this._shocks = [];
       this._swan = null;
       this.emit(source);
@@ -1531,7 +1711,6 @@
   var SEA_RATIO = 0.8;
   var PROLOGUE_SEA_RATIO = 0.8;
   var CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
-  var ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 };
   function rng(seed) {
     let s = seed >>> 0;
     return () => {
@@ -1551,9 +1730,29 @@
       <line x1="0" y1="0" x2="0" y2="7" stroke="var(--od-risk)" stroke-width="0.8" opacity="0.14"/>
     </pattern>
     <radialGradient id="od-beam-glow">
-      <stop offset="0%" style="stop-color:var(--od-beam)" stop-opacity=".55"/>
+      <stop offset="0%" stop-color="#FFF5D6" stop-opacity=".85"/>
+      <stop offset="32%" style="stop-color:var(--od-beam)" stop-opacity=".38"/>
+      <stop offset="72%" style="stop-color:var(--od-beam)" stop-opacity=".09"/>
       <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="od-beam-grad" x1="1" y1="0.5" x2="0" y2="0.5">
+      <stop offset="0%" style="stop-color:var(--od-beam)" stop-opacity=".72"/>
+      <stop offset="22%" style="stop-color:var(--od-beam)" stop-opacity=".38"/>
+      <stop offset="58%" style="stop-color:var(--od-beam)" stop-opacity=".11"/>
+      <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="od-beam-core" x1="1" y1="0.5" x2="0" y2="0.5">
+      <stop offset="0%" stop-color="#FFF6D8" stop-opacity=".82"/>
+      <stop offset="30%" style="stop-color:var(--od-beam)" stop-opacity=".28"/>
+      <stop offset="78%" style="stop-color:var(--od-beam)" stop-opacity=".04"/>
+      <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="od-beam-soft" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="6.5"/>
+    </filter>
+    <filter id="od-beam-core-soft" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
     <linearGradient id="od-sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" style="stop-color:var(--od-sky-top)"/>
       <stop offset="100%" style="stop-color:var(--od-sky-bottom)"/>
@@ -1562,13 +1761,11 @@
       <stop offset="0%" style="stop-color:var(--od-sea)"/>
       <stop offset="100%" style="stop-color:var(--od-sea-deep)"/>
     </linearGradient>
-    <linearGradient id="od-mast-fade-paint" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="70%" stop-color="white"/>
-      <stop offset="100%" stop-color="black"/>
+    <linearGradient id="od-flame-outer" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#D95B38"/>
+      <stop offset="55%" stop-color="#F09A3A"/>
+      <stop offset="100%" stop-color="#F8D26A"/>
     </linearGradient>
-    <mask id="od-mast-fade-mask" maskUnits="userSpaceOnUse" x="0" y1="0" width="10000" height="10000">
-      <rect width="10000" height="10000" fill="url(#od-mast-fade-paint)"/>
-    </mask>
     <filter id="od-wobble" x="-8%" y="-8%" width="116%" height="116%">
       <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="7" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="1.2"/>
@@ -1578,12 +1775,12 @@
   function bgLayer(w, h) {
     const horizon = h * SEA_RATIO;
     const r = rng(41);
-    let stars = "";
+    let stars = ["", "", ""];
     for (let i = 0; i < 110; i++) {
       const sx = r() * w;
       const sy = r() * horizon * 0.62;
       const sr = 0.5 + r() * 1.1;
-      stars += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="var(--od-ink)" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
+      stars[i % 3] += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="var(--od-ink)" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
     }
     let clouds = "";
     for (let i = 0; i < 8; i++) {
@@ -1602,26 +1799,33 @@
     const compassX = w * 0.54;
     const compassY = h * 0.34;
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <defs><linearGradient id="od-mist-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:var(--od-paper)" stop-opacity="0"/><stop offset="55%" style="stop-color:var(--od-paper)" stop-opacity=".32"/><stop offset="100%" style="stop-color:var(--od-paper)" stop-opacity="0"/></linearGradient></defs>
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
-    <g class="sky-stars" style="opacity:var(--od-star-op)">${stars}</g>
+    <g style="opacity:var(--od-star-op)">${stars.map((group, i) => `<g class="sky-stars-tier sky-stars-tier-${i}">${group}</g>`).join("")}</g>
+    <line class="sky-meteor" x1="${w * 0.28}" y1="${h * 0.08}" x2="${w * 0.28 + 90}" y2="${h * 0.08 + 38}" stroke="var(--od-beam)" stroke-width="1" stroke-linecap="round"/>
     <g class="sky-chart" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity=".13">
       <path d="M0 ${h * 0.47} Q ${w * 0.25} ${h * 0.36} ${w * 0.5} ${h * 0.47} T ${w} ${h * 0.47}"/>
       <path d="M0 ${h * 0.55} Q ${w * 0.25} ${h * 0.44} ${w * 0.5} ${h * 0.55} T ${w} ${h * 0.55}"/>
-      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.13}"/>
-      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.105}" stroke-dasharray="2 7"/>
-      <path d="M${compassX} ${compassY - h * 0.17} V${compassY + h * 0.17} M${compassX - h * 0.17} ${compassY} H${compassX + h * 0.17}"/>
-      <path d="M${compassX} ${compassY - h * 0.15} l${h * 0.018} ${h * 0.075} l${-h * 0.018} ${h * 0.075} Z" fill="var(--od-now)" fill-opacity=".2" stroke="none"/>
-      <path d="M${compassX} ${compassY + h * 0.15} l${h * 0.018} ${-h * 0.075} l${-h * 0.018} ${-h * 0.075} Z" fill="var(--od-b)" fill-opacity=".18" stroke="none"/>
+      <g class="sky-compass-rose" style="transform-origin:${compassX}px ${compassY}px">
+        <circle cx="${compassX}" cy="${compassY}" r="${h * 0.13}"/>
+        <circle cx="${compassX}" cy="${compassY}" r="${h * 0.105}" stroke-dasharray="2 7"/>
+        <path d="M${compassX} ${compassY - h * 0.17} V${compassY + h * 0.17} M${compassX - h * 0.17} ${compassY} H${compassX + h * 0.17}"/>
+        <path d="M${compassX} ${compassY - h * 0.15} l${h * 0.018} ${h * 0.075} l${-h * 0.018} ${h * 0.075} Z" fill="var(--od-now)" fill-opacity=".2" stroke="none"/>
+        <path d="M${compassX} ${compassY + h * 0.15} l${h * 0.018} ${-h * 0.075} l${-h * 0.018} ${-h * 0.075} Z" fill="var(--od-b)" fill-opacity=".18" stroke="none"/>
+      </g>
     </g>
     ${clouds}
     ${gull(w * 0.18, h * 0.22, 0.8, -1.2)}
     ${gull(w * 0.43, h * 0.17, 0.62, -3.8)}
     ${gull(w * 0.43 + 46, h * 0.17 + 18, 0.48, -4.2)}
     ${gull(w * 0.79, h * 0.25, 0.72, -2.4)}
+    <path d="M0 ${horizon - 17}Q${w * 0.12} ${horizon - 48} ${w * 0.25} ${horizon - 24}T${w * 0.52} ${horizon - 20}T${w * 0.78} ${horizon - 34}T${w} ${horizon - 18}V${horizon}H0Z" fill="var(--od-mtn1)" opacity=".62"/>
+    <path d="M0 ${horizon - 8}Q${w * 0.17} ${horizon - 39} ${w * 0.34} ${horizon - 15}T${w * 0.6} ${horizon - 13}T${w * 0.82} ${horizon - 28}T${w} ${horizon - 9}V${horizon}H0Z" fill="var(--od-mtn2)" opacity=".7"/>
+    <rect class="sky-mist" x="-40" y="${horizon - 74}" width="${w + 80}" height="74" fill="url(#od-mist-grad)"/>
     <g class="wind-streaks" fill="none" stroke="var(--od-tick)" stroke-width="0.8" stroke-linecap="round" opacity="0">
-      <path d="M${w * 0.1} ${h * 0.38} q${w * 0.05} -8 ${w * 0.11} 0 t${w * 0.11} 0"/>
-      <path d="M${w * 0.58} ${h * 0.31} q${w * 0.04} -7 ${w * 0.09} 0 t${w * 0.09} 0"/>
-      <path d="M${w * 0.77} ${h * 0.43} q${w * 0.045} -6 ${w * 0.1} 0 t${w * 0.1} 0"/>
+      <path d="M${w * 0.1} ${h * 0.38} q${w * 0.05} -8 ${w * 0.11} 0 t${w * 0.11} 0" pathLength="100" stroke-dasharray="28 72"/>
+      <path d="M${w * 0.58} ${h * 0.31} q${w * 0.04} -7 ${w * 0.09} 0 t${w * 0.09} 0" pathLength="100" stroke-dasharray="28 72"/>
+      <path d="M${w * 0.77} ${h * 0.43} q${w * 0.045} -6 ${w * 0.1} 0 t${w * 0.1} 0" pathLength="100" stroke-dasharray="28 72"/>
     </g>
   </svg><div class="sky-celestial" aria-hidden="true"><i></i></div>`;
   }
@@ -1632,12 +1836,67 @@
   </g>`;
   }
   function cottage(x, baseY, scale = 1) {
-    return `<g transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round">
+    return `<g class="destination-cottage" transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round">
     <path d="M-19 0V-21L0-34L20-21V0Z" fill="var(--od-paper)" fill-opacity=".52"/>
     <path d="M-23-20L0-37L24-20" fill="var(--od-wash-strong)"/>
     <path d="M-4 0V-13H5V0M9-27V-36H14V-22" fill="var(--od-beam)" fill-opacity=".3"/>
     <path class="destination-window" d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
   </g>`;
+  }
+  function cottageSmoke(x, y) {
+    return `<g class="cottage-smoke" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    <circle class="smoke-puff smoke-puff-0" cx="0" cy="-6" r="3.1" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-1" cx="5" cy="-16" r="4.4" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-2" cx="12" cy="-28" r="5.8" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-3" cx="20" cy="-40" r="7.1" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+  </g>`;
+  }
+  function windmill(x, baseY, scale = 1, delay = 0) {
+    return `<g class="coastal-windmill" transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})">
+    <path d="M-2.2 0 L-0.85 -36 L0.85 -36 L2.2 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round"/>
+    <g transform="translate(0 -36)"><g class="windmill-blades" style="animation-delay:${delay}s">
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(0)"/>
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(120)"/>
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(240)"/>
+      <circle cx="0" cy="0" r="1.7" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    </g></g>
+  </g>`;
+  }
+  function harborCampfire(x, y) {
+    const embers = [
+      [-14, -38, 1.5, 2, -4.1],
+      [-8, -61, 1.2, -5, -1.7],
+      [-2, -82, 1.8, 3, -3.2],
+      [4, -48, 1.4, -7, -0.6],
+      [9, -72, 1.7, 5, -4.5],
+      [16, -34, 1.2, -2, -2.4],
+      [13, -54, 1.9, 8, -1.1],
+      [1, -31, 1.3, -9, -3.7]
+    ].map(([cx, cy, r, ex, ey], i) => `<circle class="campfire-ember" cx="${cx}" cy="${cy}" r="${r}" fill="${i % 2 ? "#F8D26A" : "#F09A3A"}" style="--ex:${ex}px;--ey:${ey}px;animation-duration:${(2.9 + i % 4 * 0.35).toFixed(2)}s;animation-delay:${(i * -0.47).toFixed(2)}s"/>`).join("");
+    return `<g class="harbor-campfire" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    <ellipse cx="-17" cy="4" rx="9" ry="4" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="17" cy="4" rx="9" ry="4" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="-8" cy="8" rx="7" ry="3.5" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="8" cy="8" rx="7" ry="3.5" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <path d="M-15 2 L12 -5 L14 -1 L-13 6 Z" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="1"/>
+    <path d="M-13 -5 L15 2 L13 6 L-15 -1 Z" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="1"/>
+    <path class="campfire-flame-outer" d="M0 -1 C-11 -3 -13 -15 -6 -25 C-2 -31 0 -37 1.5 -42 C5 -34 12 -26 12 -16 C12 -6 7 -1 0 -1 Z" fill="url(#od-flame-outer)" stroke="var(--od-risk)" stroke-width="0.8" stroke-opacity=".55"/>
+    <path class="campfire-flame-mid" d="M0 -1 C-7.5 -3 -8.5 -12 -3.5 -20 C-1 -24 0.5 -28 1 -31 C4 -25 8 -19 8 -11 C8 -4 4.5 -1 0 -1 Z" fill="#F6BE4F"/>
+    <path class="campfire-flame-core" d="M0 -2 C-4 -3 -4.5 -9 -1.5 -14 C0 -17 1 -19 1 -20 C3 -16 4.5 -12 4.5 -8 C4.5 -4 2.5 -2 0 -2 Z" fill="#FFF3C4" opacity=".92"/>
+    <g class="campfire-embers">${embers}</g>
+  </g>`;
+  }
+  function milestoneBalloonSVG(tone) {
+    const fill = tone === "a" ? "var(--od-now-soft)" : tone === "b" ? "var(--od-b-soft)" : "var(--od-wash-strong)";
+    const ink = tone === "a" ? "var(--od-now)" : tone === "b" ? "var(--od-b)" : "var(--od-ink)";
+    return `<svg width="34" height="44" viewBox="0 0 34 44" fill="none" aria-hidden="true">
+    <path d="M17 3 C8 3 4 10 4 17 C4 24 11 29 13.5 32.5 H20.5 C23 29 30 24 30 17 C30 10 26 3 17 3 Z" fill="${fill}" fill-opacity=".7" stroke="${ink}" stroke-width="1.1"/>
+    <path d="M17 3C12 10 12 24 17 32.5M17 3C22 10 22 24 17 32.5" stroke="${ink}" stroke-width="0.7" opacity=".45"/>
+    <path d="M4 17H30" stroke="${ink}" stroke-width="0.7" opacity=".45"/>
+    <path d="M13.5 32.5L14.5 36.5M20.5 32.5L19.5 36.5" stroke="var(--od-ink)" stroke-width="0.8"/>
+    <rect x="13.5" y="36.5" width="7" height="5" rx="1" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="0.9"/>
+    <path d="M14.5 38H19.5" stroke="var(--od-ink)" stroke-width="0.65" opacity=".5"/>
+  </svg>`;
   }
   function jetty(x, y, scale = 1) {
     return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale})" fill="none" stroke="var(--od-ink)" stroke-width="0.9" stroke-linecap="round">
@@ -1656,19 +1915,21 @@
   </g>`;
   }
   function terrainLayer(w, h) {
-    const pw = w / 6;
+    const unit = w / 4.6;
+    const pw = unit * 0.6;
     const horizon = h * SEA_RATIO;
-    const far = (i) => {
+    const far = (i, sw) => {
       const r = rng(300 + i);
       let d = `M0 ${horizon}`;
-      for (let x = 0; x <= pw; x += pw / 8) {
-        const y = horizon - (12 + r() * 30) * (0.4 + Math.sin(x / pw * Math.PI) * 0.6);
-        d += ` Q${(x - pw / 16).toFixed(1)} ${(y - 12).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+      for (let x = 0; x <= sw; x += sw / 8) {
+        const y = horizon - (12 + r() * 30) * (0.4 + Math.sin(x / sw * Math.PI) * 0.6);
+        d += ` Q${(x - sw / 16).toFixed(1)} ${(y - 12).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
       }
-      return `<path d="${d}L${pw} ${horizon + 3}H0Z" fill="var(--od-mtn3)" opacity=".58"/>`;
+      return `<path d="${d}L${sw} ${horizon + 3}H0Z" fill="var(--od-mtn3)" opacity=".58"/>`;
     };
-    const scenes = Array.from({ length: 6 }, (_, i) => {
+    const scenes = Array.from({ length: 7 }, (_, i) => {
       const x = i * pw;
+      const sw = i === 6 ? w - x : pw;
       let art = "";
       if (i === 0) {
         const cliff = `M0 ${horizon}V${horizon - 54}Q${pw * 0.08} ${horizon - 66} ${pw * 0.16} ${horizon - 42}Q${pw * 0.23} ${horizon - 74} ${pw * 0.32} ${horizon - 22}L${pw * 0.36} ${horizon}Z`;
@@ -1676,12 +1937,15 @@
         <path d="${cliff}" fill="url(#od-hatch45)" opacity=".7"/>
         ${lighthouse(pw * 0.06, horizon - 10, Math.min(128, h * 0.145))}
         ${pine(pw * 0.19, horizon - 37, 0.9)}${pine(pw * 0.235, horizon - 31, 0.68)}${pine(pw * 0.275, horizon - 24, 0.55)}
-        ${cottage(pw * 0.305, horizon - 16, 0.65)}`;
+        ${cottage(pw * 0.305, horizon - 16, 0.65)}${cottageSmoke(pw * 0.305 + 7.5, horizon - 39.4)}`;
       } else if (i === 1) {
         art = `<path d="M0 ${horizon}Q${pw * 0.12} ${horizon - 25} ${pw * 0.31} ${horizon - 5}T${pw * 0.55} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".38" stroke="var(--od-ink)" stroke-width="0.9"/>
         ${jetty(pw * 0.04, horizon - 5, 1.05)}${jetty(pw * 0.78, horizon - 1, 0.72)}
         <path d="M${pw * 0.56} ${horizon}q${pw * 0.1} -12 ${pw * 0.22} 0" fill="var(--od-mtn2)" stroke="none"/>
-        ${pine(pw * 0.88, horizon - 11, 0.6)}${pine(pw * 0.92, horizon - 8, 0.45)}`;
+        ${pine(pw * 0.88, horizon - 11, 0.6)}${pine(pw * 0.92, horizon - 8, 0.45)}
+        ${windmill(pw * 0.16, horizon - 18, 0.96, 0)}
+        ${windmill(pw * 0.245, horizon - 13, 0.74, -2.8)}
+        ${windmill(pw * 0.665, horizon - 7, 0.84, -5.1)}`;
       } else if (i === 2) {
         art = `${[0.1, 0.42, 0.76].map((p, k) => {
           const bx = pw * p;
@@ -1704,28 +1968,52 @@
         <path d="M${pw} ${horizon}V${horizon - 35}Q${pw * 0.91} ${horizon - 64} ${pw * 0.81} ${horizon - 18}L${pw * 0.77} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".48" stroke="var(--od-ink)" stroke-width="1"/>
         ${pine(pw * 0.1, horizon - 39, 0.7)}${pine(pw * 0.145, horizon - 24, 0.52)}
         ${pine(pw * 0.9, horizon - 43, 0.72)}${pine(pw * 0.855, horizon - 25, 0.5)}`;
+      } else if (i === 5) {
+        art = `<path d="M0 ${horizon}Q${pw * 0.18} ${horizon - 21} ${pw * 0.38} ${horizon - 4}T${pw * 0.72} ${horizon - 3}T${pw} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".28" stroke="var(--od-ink)" stroke-width="0.8"/>
+        ${pine(pw * 0.17, horizon - 17, 0.48)}${pine(pw * 0.23, horizon - 12, 0.36)}
+        <path d="M${pw * 0.58} ${horizon + 3}q${pw * 0.1} -5 ${pw * 0.2} 0t${pw * 0.2} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.8" opacity=".4"/>`;
       } else {
-        const steps = `M${pw * 0.7} ${horizon}L${pw * 0.73} ${horizon - 16}H${pw * 0.79}V${horizon - 31}H${pw * 0.85}V${horizon - 47}H${pw}V${horizon}Z`;
-        art = `<path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
-        <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
-        ${lighthouse(pw * 0.93, horizon - 49, Math.min(118, h * 0.132))}
-        ${cottage(pw * 0.815, horizon - 47, 0.82)}
-        ${jetty(pw * 0.63, horizon - 1, 0.62)}`;
+        art = "";
       }
-      return `<g transform="translate(${x.toFixed(1)} 0)">${far(i)}${art}<path d="M0 ${horizon}H${pw}" fill="none" stroke="var(--od-ink)" stroke-width="0.8" opacity=".24"/></g>`;
+      return `<g class="terrain-scene terrain-scene-${i}" data-terrain-scene="${i}" transform="translate(${x.toFixed(1)} 0)">${far(i, sw)}${art}<path d="M0 ${horizon}H${sw}" fill="none" stroke="var(--od-ink)" stroke-width="0.8" opacity=".24"/></g>`;
     });
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${scenes.join("")}</svg>`;
   }
   function destinationLayer(w, h) {
+    const canvas = w * 1.24;
     const horizon = h * SEA_RATIO;
-    const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${w}V${horizon}Z`;
-    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <ellipse class="destination-haze" cx="${w * 0.86}" cy="${horizon - 40}" rx="${w * 0.22}" ry="${h * 0.14}" fill="var(--od-beam)" opacity=".08"/>
+    const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${canvas}V${horizon}Z`;
+    const fireRng = rng(618);
+    let fireflies = "";
+    let flyCount = 0;
+    while (flyCount < 12) {
+      const fx = w * (0.08 + fireRng() * 0.86);
+      const fy = h * 0.16 + fireRng() * (horizon - 56 - h * 0.16);
+      if (Math.abs(fx - w * 0.5) < w * 0.23 && fy < h * 0.45) continue;
+      const dx = Math.round((fireRng() - 0.5) * 26);
+      const dy = Math.round(-8 - fireRng() * 18);
+      fireflies += `<circle class="harbor-firefly" cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="${(1.2 + fireRng() * 0.9).toFixed(1)}" fill="var(--od-beam)" style="--fx:${dx}px;--fy:${dy}px;animation-delay:${(-flyCount * 0.73).toFixed(2)}s"/>`;
+      flyCount += 1;
+    }
+    const aurora = `<g class="harbor-aurora">
+    <path d="M${w * 0.04} ${h * 0.29} C${w * 0.2} ${h * 0.12} ${w * 0.36} ${h * 0.2} ${w * 0.52} ${h * 0.15} S${w * 0.82} ${h * 0.13} ${w * 0.96} ${h * 0.24} L${w * 0.96} ${h * 0.34} C${w * 0.75} ${h * 0.23} ${w * 0.58} ${h * 0.25} ${w * 0.42} ${h * 0.25} S${w * 0.16} ${h * 0.23} ${w * 0.04} ${h * 0.36} Z" fill="var(--od-now)"/>
+    <path d="M${w * 0.04} ${h * 0.35} C${w * 0.24} ${h * 0.22} ${w * 0.38} ${h * 0.31} ${w * 0.57} ${h * 0.23} S${w * 0.82} ${h * 0.2} ${w * 0.96} ${h * 0.31} L${w * 0.96} ${h * 0.38} C${w * 0.76} ${h * 0.3} ${w * 0.55} ${h * 0.34} ${w * 0.35} ${h * 0.34} S${w * 0.16} ${h * 0.3} ${w * 0.04} ${h * 0.41} Z" fill="var(--od-b)"/>
+  </g>`;
+    const fireX = w * 0.852;
+    const reflection = [10, 19, 29, 39].map((offset, i) => {
+      const len = 28 - i * 6;
+      return `<path d="M${(fireX - len / 2).toFixed(1)} ${horizon + offset}h${len}"/>`;
+    }).join("");
+    return `<svg width="${canvas}" height="${h}" viewBox="0 0 ${canvas} ${h}" aria-hidden="true">
+    ${aurora}
+    <g class="harbor-fireflies">${fireflies}</g>
     <path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
     <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
     ${lighthouse(w * 0.91, horizon - 49, Math.min(118, h * 0.132))}
     ${cottage(w * 0.795, horizon - 47, 0.82)}
+    ${harborCampfire(fireX, horizon - 47)}
     ${jetty(w * 0.61, horizon - 1, 0.62)}
+    <g class="campfire-water-reflect" fill="none" stroke="#F6BE4F" stroke-width="0.9" stroke-linecap="round">${reflection}</g>
     <g class="destination-reflection" fill="none" stroke="var(--od-beam)" stroke-linecap="round" opacity=".3">
       <path d="M${w * 0.87} ${horizon + 8}h26M${w * 0.86} ${horizon + 18}h44M${w * 0.875} ${horizon + 30}h22"/>
     </g>
@@ -1748,26 +2036,28 @@
       }
       return `<path d="${d}" fill="none" stroke="var(--od-tick)" stroke-width="${0.7 + i * 0.1}" opacity="${0.1 + i * 0.025}"/>`;
     }).join("");
-    let waves = "";
+    let waves = ["", "", ""];
     const density = Math.max(42, Math.floor(w / 34));
     for (let i = 0; i < density; i++) {
       const wx = r() * w;
       const wy = horizon + 5 + r() * (seaH - 10);
+      const depth = (wy - horizon) / seaH;
+      const tier = depth < 1 / 3 ? 0 : depth < 2 / 3 ? 1 : 2;
       const ww = 14 + r() * 32;
-      waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
+      waves[tier] += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
     }
-    let reflection = "";
+    let reflection = ["", "", ""];
     for (let i = 0; i < 18; i++) {
       const y = horizon + 5 + i / 17 * (seaH - 10);
       const spread = 8 + i * 2.1;
       const len = 4 + r() * (7 + i * 0.65);
       const x = (r() - 0.5) * spread;
-      reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
+      reflection[i % 3] += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
     }
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
-    ${grid}${bands}<g class="od-waves">${waves}</g>
-    <g class="od-reflection">${reflection}</g>
+    ${grid}${bands}${["far", "mid", "near"].map((name, i) => `<g class="od-waves od-waves-${name}">${waves[i]}</g>`).join("")}
+    <g class="od-reflection">${reflection.map((group, i) => `<g class="od-glint-g od-glint-${i}">${group}</g>`).join("")}</g>
     <path d="M 0 ${horizon} Q ${w * 0.25} ${horizon - 1.6} ${w * 0.5} ${horizon} T ${w} ${horizon}" fill="none" stroke="var(--od-ink)" stroke-width="1.2" opacity="0.5" stroke-linecap="round"/>
   </svg>`;
   }
@@ -1796,15 +2086,21 @@
   function boatSVG(color, size) {
     const sailColor = color === "magenta" ? "var(--od-now)" : "var(--od-b)";
     const sailFill = color === "magenta" ? "var(--od-now-soft)" : "var(--od-b-soft)";
-    return `<svg width="${size}" height="${size * 0.9}" viewBox="0 0 72 64" aria-hidden="true">
+    return `<svg width="${size}" height="${size * 0.944}" viewBox="0 0 72 68" aria-hidden="true">
     <path d="M36 6 L36 44" stroke="var(--od-ink)" stroke-width="1.2" stroke-linecap="round"/>
     <path class="boat-mast-flag" d="M36 7L47 10L36 13Z" fill="${sailColor}" stroke="none"/>
-    <path d="M36 8 Q54 22 50 42 L36 42 Z" fill="${sailFill}" stroke="${sailColor}" stroke-width="1.2" stroke-linejoin="round"/>
+    <path class="boat-main-sail" d="M36 8 Q54 22 50 42 L36 42 Z" fill="${sailFill}" stroke="${sailColor}" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M36 12 Q23 25 27 42 L36 42 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round" opacity="0.92"/>
     <path d="M36 6 L44 9 L36 12 Z" fill="${sailColor}" stroke="none"/>
     <path d="M16 46 Q36 57 56 46 L51 54 Q36 61 21 54 Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M20 48 Q36 55 52 48" fill="none" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.5"/>
-    <path d="M10 60 q8 -3.4 16 0 q8 3.4 16 0 q8 -3.4 16 0" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
+    <g class="water-reflection" stroke="${sailColor}" stroke-width="0.7" stroke-linecap="round" opacity="0.12">
+      <path d="M28 64h7M38 67h5M45 64h3"/>
+    </g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9">
+      <ellipse cx="36" cy="60" rx="27" ry="1.8" opacity="0.26"/>
+      <ellipse cx="36" cy="64" rx="20" ry="1.25" opacity="0.14"/>
+    </g>
   </svg>`;
   }
   function miniBoatSVG() {
@@ -1826,8 +2122,11 @@
     }
     const shade = `<path d="M ${x + 3} ${topY + 20} L ${x + halfAt(baseY)} ${baseY} L ${x + halfAt(baseY) - 6} ${baseY} L ${x + 1} ${topY + 20} Z" fill="url(#od-hatch45)" stroke="none"/>`;
     return `<g class="od-lighthouse" role="button" tabindex="0" aria-label="\u706F\u5854\uFF1A\u70B9\u51FB\u89E6\u53D1\u5149\u675F\u626B\u5C04">
-    <path d="M ${x - 165} ${lampY - 26} L ${x} ${lampY - 5} L ${x} ${lampY + 5} L ${x - 165} ${lampY + 30} Z" class="od-beam" fill="var(--od-beam)" stroke="none"/>
-    <circle cx="${x}" cy="${lampY}" r="17" fill="url(#od-beam-glow)" class="od-lamp-glow"/>
+    <g class="od-beam">
+      <path class="od-beam-outer" d="M ${x - 270} ${lampY - 52} L ${x} ${lampY - 5} L ${x} ${lampY + 5} L ${x - 270} ${lampY + 56} Z" fill="url(#od-beam-grad)" filter="url(#od-beam-soft)" stroke="none"/>
+      <path class="od-beam-core" d="M ${x - 205} ${lampY - 19} L ${x} ${lampY - 2.4} L ${x} ${lampY + 2.4} L ${x - 205} ${lampY + 21} Z" fill="url(#od-beam-core)" filter="url(#od-beam-core-soft)" stroke="none"/>
+    </g>
+    <circle cx="${x}" cy="${lampY}" r="28" fill="url(#od-beam-glow)" class="od-lamp-glow"/>
     <path d="M ${x - 22} ${baseY} L ${x - 12} ${topY + 20} L ${x + 12} ${topY + 20} L ${x + 22} ${baseY} Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.2" stroke-linejoin="round"/>
     ${stripes}${shade}
     <path d="M ${x - 16} ${topY + 20} L ${x + 16} ${topY + 20} M ${x - 15} ${topY + 15} L ${x + 15} ${topY + 15}" stroke="var(--od-ink)" stroke-width="1" opacity="0.8"/>
@@ -1839,20 +2138,6 @@
     <path d="M ${x} ${topY - 7} L ${x} ${topY - 12}" stroke="var(--od-ink)" stroke-width="1"/><circle cx="${x}" cy="${topY - 13}" r="1.5" fill="var(--od-ink)"/>
     <path d="M ${x - 26} ${baseY} L ${x + 26} ${baseY}" stroke="var(--od-ink)" stroke-width="1.2"/>
   </g>`;
-  }
-  function mastSVG(w, h) {
-    const waterY = h - ART_WATER.mast;
-    const x = w * 0.07;
-    const topY = h * 0.06;
-    const yardY = h * 0.1;
-    return `<svg class="mast-bg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round" mask="url(#od-mast-fade-mask)"/>
-    <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4" mask="url(#od-mast-fade-mask)"/>
-    <path d="M ${x - 2} ${yardY + 4} L ${w * 0.97} ${yardY - 6} L ${w * 0.97} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M ${x} ${topY} L ${x - w * 0.05} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
-    <circle cx="${x}" cy="${topY - 3}" r="2.2" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1"/>
-    <path d="M ${x - 16} ${waterY} Q ${x} ${waterY - 6} ${x + 16} ${waterY}" fill="var(--od-sand)" fill-opacity="0.6" stroke="var(--od-ink)" stroke-width="1"/>
-  </svg>`;
   }
   function niceScale(lo, hi, maxTicks = 5) {
     lo = Math.min(lo, 0);
@@ -1935,32 +2220,34 @@
   }
   function logoSVG() {
     return `<svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-    <path d="M14 3.5V20.5" stroke="#1F5C7A" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="rgba(196,62,107,.13)" stroke="#C43E6B" stroke-width="1.15" stroke-linejoin="round"/>
-    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="rgba(31,92,122,.1)" stroke="#1F5C7A" stroke-width="1.15" stroke-linejoin="round"/>
-    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="#C43E6B" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="#1F5C7A" stroke-width="1.4" stroke-linecap="round"/>
-    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="#C43E6B" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 3.5V20.5" stroke="var(--od-b)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="var(--od-b-soft)" stroke="var(--od-b)" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="var(--od-now)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="var(--od-b)" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="var(--od-now)" stroke-width="1.4" stroke-linecap="round"/>
   </svg>`;
   }
   function bottleSVG(tone) {
     const color = tone === "magenta" ? "var(--od-now)" : "var(--od-b)";
-    return `<svg width="24" height="54" viewBox="0 0 24 54" fill="none" aria-hidden="true">
+    return `<svg width="24" height="64" viewBox="0 0 24 64" fill="none" aria-hidden="true">
     <path d="M9.5 3h5v5.5c0 1.8 4.5 4.2 4.5 9.2v24.6c0 3.6-2.4 6.2-6 6.2h-2.5c-3.6 0-6-2.6-6-6.2V17.7c0-5 4.5-7.4 4.5-9.2V3Z" fill="var(--od-panel)" stroke="${color}" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M9 3h6v4H9z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width=".9"/>
     <path d="M10.5 18.5h3v13h-3z" fill="var(--od-paper)" stroke="${color}" stroke-width=".9" transform="rotate(8 12 25)"/>
     <path d="M8 35.5c2.5-1.6 5.2 1.6 8 0" stroke="${color}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
     <path d="M7.5 18c-1.2 3-1.2 6.5-.6 9.5" stroke="var(--od-paper)" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+    <g class="water-reflection" stroke="${color}" stroke-width="0.7" stroke-linecap="round" opacity="0.12"><path d="M9 55h5M14 59h4"/></g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9"><ellipse cx="12" cy="52" rx="10" ry="1.5" opacity="0.26"/><ellipse cx="12" cy="56" rx="7.5" ry="1.1" opacity="0.14"/></g>
   </svg>`;
   }
   function buoySVG() {
-    return `<svg width="54" height="78" viewBox="0 0 54 78" fill="none" aria-hidden="true">
+    return `<svg width="54" height="82" viewBox="0 0 54 82" fill="none" aria-hidden="true">
     <path d="M27 4v43" stroke="var(--od-ink)" stroke-width="1.05" stroke-linecap="round"/>
     <path d="M27 7l17 5-17 6Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1" stroke-linejoin="round"/>
     <path d="M14 43c0-7 5.8-12 13-12s13 5 13 12-5.8 13-13 13-13-6-13-13Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1"/>
     <path d="M14 43h26M18 50h18" stroke="var(--od-now)" stroke-width="1.1"/>
-    <path d="M7 61q6-3.5 12 0t12 0 12 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
-    <path d="M12 67q5-2.8 10 0t10 0 10 0" stroke="var(--od-tick)" stroke-width=".8" stroke-linecap="round" opacity=".65"/>
+    <g class="water-reflection" stroke="var(--od-ink)" stroke-width="0.7" stroke-linecap="round" opacity="0.12"><path d="M23 73h8M30 77h5"/></g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9"><ellipse cx="27" cy="62" rx="22" ry="1.8" opacity="0.26"/><ellipse cx="27" cy="67" rx="16" ry="1.2" opacity="0.14"/></g>
     <circle cx="27" cy="4" r="1.8" fill="var(--od-now)"/>
   </svg>`;
   }
@@ -2006,9 +2293,9 @@
   }
   function seaEcologyHTML(data, w, h) {
     return `<div class="sky-gulls" aria-hidden="true">
-      <span style="left:12%;top:21%;animation-delay:-1.2s">${gullSVG()}</span>
-      <span style="left:18%;top:25%;animation-delay:-3.8s">${gullSVG()}</span>
-      <span style="left:71%;top:17%;animation-delay:-2.4s">${gullSVG()}</span>
+      <span style="left:12%;top:62%;animation-delay:-1.2s">${gullSVG()}</span>
+      <span style="left:18%;top:66%;animation-delay:-3.8s">${gullSVG()}</span>
+      <span style="left:71%;top:60%;animation-delay:-2.4s">${gullSVG()}</span>
     </div>
     <div class="sea-ecology-band">
       <div class="sea-dock" aria-hidden="true">${dockSVG()}</div>
@@ -2023,29 +2310,52 @@
     ${rainSVG(w, h)}${glintSVG(w, h)}`;
   }
   function compassSVG() {
-    return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.5" fill="none" stroke="var(--od-ink)" stroke-width="1.1"/>
-    <path d="M12 4.5 L14 12 L12 19.5 L10 12 Z" fill="var(--od-now)" stroke="none" opacity="0.85"/>
-    <circle cx="12" cy="12" r="1.6" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9"/>
+    return `<svg class="compass-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" fill="none" stroke="var(--od-ink)" stroke-width="1.05"/>
+    <path d="M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6" stroke="var(--od-tick)" stroke-width="0.8" stroke-linecap="round"/>
+    <g class="compass-needle">
+      <path d="M12 4.4 L14.1 12 L9.9 12 Z" fill="var(--od-now)" stroke="none"/>
+      <path d="M12 19.6 L14.1 12 L9.9 12 Z" fill="var(--od-beam)" stroke="none" opacity="0.92"/>
+      <circle cx="12" cy="12" r="1.55" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9"/>
+    </g>
   </svg>`;
   }
 
   // src/site/voyage.ts
-  var ACT_COUNT = 6;
-  var WORLD_VW = 6.2;
-  var FG_VW = 7.75;
-  var LAMBDA = 4.5;
-  var MAGNET_IDLE_MS = 240;
-  var MAGNET_GLIDE_MS = 420;
-  var JUMP_GLIDE_MS = 640;
-  var SCALE_LABELS = ["00 \u5E8F\u5E55", "01 \u8BBE\u5B9A", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE", "04 \u66F2\u7EBF", "05 \u5224\u51B3"];
+  var ACT_COUNT = 7;
+  var TRAVEL_VW = ACT_COUNT - 1;
+  var WORLD_VW = 7.24;
+  var MID_VW = ACT_COUNT;
+  var BG_PARALLAX = 0.25;
+  var COAST_VW = 4.6;
+  var COAST_TRAVEL_VW = 3.6;
+  var FG_PARALLAX = 1.35;
+  var BG_VW = WORLD_VW + TRAVEL_VW * BG_PARALLAX;
+  var FG_VW = WORLD_VW + TRAVEL_VW * FG_PARALLAX;
+  var LAMBDA = 6.8;
+  var JUMP_GLIDE_MS = 780;
+  var SCALE_NAMES = ["\u5E8F\u5E55", "\u8BBE\u5B9A", "\u7B2C\u4E00\u5E74", "\u5B63\u98CE", "\u66F2\u7EBF", "\u7ED3\u8BBA", "\u7EC8\u7AE0"];
+  var SKY_JOURNEY = [
+    [[228, 217, 205], [244, 238, 226]],
+    [[232, 224, 212], [244, 239, 228]],
+    [[218, 229, 232], [242, 241, 233]],
+    [[196, 207, 211], [228, 231, 226]],
+    [[216, 189, 162], [238, 218, 194]],
+    [[154, 138, 162], [208, 182, 182]],
+    [[14, 21, 32], [14, 21, 32]]
+  ];
+  var SKY_TWILIGHT_MID = [[66, 70, 102], [60, 68, 96]];
+  var SEA_DAY = [[227, 231, 228], [213, 220, 217]];
+  var SEA_DUSK = [[194, 192, 198], [176, 178, 186]];
+  var SEA_NIGHT = [[22, 32, 46], [18, 26, 38]];
   var SKY_DAY = [
     [[227, 216, 204], [244, 238, 226]],
     [[232, 223, 210], [244, 239, 228]],
     [[220, 230, 232], [242, 241, 233]],
     [[201, 212, 214], [232, 234, 228]],
     [[234, 217, 190], [244, 236, 220]],
-    [[227, 198, 192], [240, 226, 214]]
+    [[227, 198, 192], [240, 226, 214]],
+    [[239, 234, 225], [234, 227, 215]]
   ];
   var SKY_NIGHT = [
     [[13, 20, 31], [12, 18, 27]],
@@ -2053,7 +2363,8 @@
     [[16, 26, 40], [15, 22, 32]],
     [[18, 32, 44], [16, 24, 35]],
     [[26, 34, 48], [19, 26, 38]],
-    [[36, 36, 56], [22, 26, 40]]
+    [[36, 36, 56], [22, 26, 40]],
+    [[14, 21, 32], [14, 21, 32]]
   ];
   var STORM_DAY = [[164, 174, 180], [206, 210, 205]];
   var STORM_NIGHT = [[9, 15, 25], [11, 17, 27]];
@@ -2078,19 +2389,22 @@
       this.cur = 0;
       this.raf = 0;
       this.lastT = 0;
-      this.lastInputT = 0;
       this.glide = null;
       this.glideExpectedY = 0;
       this.heel = 0;
+      this.wakeLevel = [0, 0];
       this.chapter = -1;
-      this.night = false;
+      this.themeMode = "auto";
+      this.resolvedNight = false;
       this.lastSky = "";
       this.storm = false;
       this.stormK = 0;
+      this.shockLevel = 0;
+      this.swanTimer = 0;
       this.activeSkyP = -1;
       this.W = 0;
       this.H = 0;
-      this.range = 1;
+      this.shortViewport = false;
       this.mobile = false;
       this.reduced = false;
       this.acts = [];
@@ -2104,9 +2418,9 @@
       this.race = null;
       this.noteSide = null;
       this.curLeadPx = 0;
+      this.targetLeadPx = 0;
       this.seaRatio = SEA_RATIO;
       this.markInput = () => {
-        this.lastInputT = performance.now();
         this.glide = null;
       };
       this.onVis = () => {
@@ -2122,6 +2436,7 @@
         const trigger = e.target.closest("[data-bottle], [data-buoy]");
         if (!trigger) return;
         const open = !trigger.classList.contains("is-open");
+        this.seaHint.classList.add("is-discovered");
         this.seaLife.querySelectorAll("[data-bottle], [data-buoy]").forEach((el) => {
           el.classList.remove("is-open");
           el.setAttribute("aria-expanded", "false");
@@ -2135,6 +2450,7 @@
         const seaY = this.H * this.seaRatio;
         if (e.clientY < seaY + 2) return;
         if (e.target.closest("button, input, select, a, .boat")) return;
+        this.seaHint.classList.add("is-discovered");
         const rip = document.createElement("div");
         rip.className = "sea-ripple";
         rip.style.left = `${e.clientX}px`;
@@ -2168,9 +2484,10 @@
       this.layout = () => {
         this.W = window.innerWidth;
         this.H = window.innerHeight;
-        this.mobile = this.W <= 900;
-        this.container.classList.toggle("is-mobile", this.mobile);
-        this.range = Math.max(1, this.container.offsetHeight - this.H);
+        this.shortViewport = this.W > 900 && this.H < 680;
+        this.mobile = this.W <= 900 || this.H < 680;
+        this.container.classList.toggle("is-mobile", this.W <= 900);
+        this.container.classList.toggle("is-vertical", this.mobile);
         if (this.mobile) {
           this.bg.style.width = "100%";
           this.terrain.style.width = "100%";
@@ -2191,16 +2508,22 @@
             a.inert = false;
             a.removeAttribute("aria-hidden");
           });
+          this.acts[6]?.classList.add("is-entered");
           this.bg.style.transform = "";
           this.terrain.style.transform = "";
           this.mid.style.transform = "";
           this.seaLife.style.transform = "";
           this.fg.style.transform = "";
+          this.glide = null;
+          this.heel = 0;
+          this.curLeadPx = this.targetLeadPx = 0;
+          this.stormK = this.storm ? 1 : 0;
+          this.syncAutoMobileTheme();
           return;
         }
-        this.bg.style.width = `${this.W * WORLD_VW}px`;
-        this.terrain.style.width = `${this.W * WORLD_VW}px`;
-        this.mid.style.width = `${this.W * WORLD_VW}px`;
+        this.bg.style.width = `${this.W * BG_VW}px`;
+        this.terrain.style.width = `${this.W * COAST_VW}px`;
+        this.mid.style.width = `${this.W * MID_VW}px`;
         this.seaLife.style.width = `${this.W * WORLD_VW}px`;
         this.seaLife.style.height = `${this.H}px`;
         this.fg.style.width = `${this.W * FG_VW}px`;
@@ -2208,8 +2531,8 @@
         this.terrain.style.height = `${this.H}px`;
         this.mid.style.height = `${this.H}px`;
         this.fg.style.height = `${this.H}px`;
-        this.bg.innerHTML = bgLayer(this.W * WORLD_VW, this.H);
-        this.terrain.innerHTML = terrainLayer(this.W * WORLD_VW, this.H);
+        this.bg.innerHTML = bgLayer(this.W * BG_VW, this.H);
+        this.terrain.innerHTML = terrainLayer(this.W * COAST_VW, this.H);
         this.seaHost.innerHTML = seaLayer(this.W * WORLD_VW, this.H);
         this.reflection = this.seaHost.querySelector(".od-reflection");
         this.fg.innerHTML = fgLayer(this.W * FG_VW, this.H);
@@ -2230,47 +2553,42 @@
             if (a && a.offsetTop - this.H * 0.4 <= y) idx = i;
           }
           this.setChapter(idx);
-          this.opts.onProgress(idx / (ACT_COUNT - 1));
+          this.target = this.cur = idx / (ACT_COUNT - 1);
+          this.opts.onProgress(this.cur);
+          this.syncAutoMobileTheme();
           return;
         }
         if (this.glide && Math.abs(window.scrollY - this.glideExpectedY) > 3) {
           this.glide = null;
-          this.lastInputT = performance.now();
         }
-        const top = this.container.offsetTop;
-        this.target = Math.min(1, Math.max(0, (window.scrollY - top) / this.range));
+        this.target = this.progressAt(window.scrollY);
       };
       this.tick = (t) => {
         this.raf = requestAnimationFrame(this.tick);
         const dt = Math.min(0.05, Math.max(1e-3, (t - this.lastT) / 1e3));
         this.lastT = t;
         if (this.mobile) return;
-        if (!this.reduced && !this.glide && t - this.lastInputT > MAGNET_IDLE_MS && !this.opts.isDrawerOpen?.()) {
-          const nearest = Math.round(this.target * (ACT_COUNT - 1)) / (ACT_COUNT - 1);
-          if (Math.abs(this.target - nearest) > 2e-3) {
-            this.startGlide(this.container.offsetTop + nearest * this.range, MAGNET_GLIDE_MS);
-          }
-        }
         if (this.glide) {
           const k = Math.min(1, (t - this.glide.start) / this.glide.dur);
           const y = this.glide.from + (this.glide.to - this.glide.from) * easeInOutCubic(k);
           this.glideExpectedY = y;
           window.scrollTo(0, y);
-          this.target = Math.min(1, Math.max(0, (y - this.container.offsetTop) / this.range));
+          this.target = this.progressAt(y);
           if (k >= 1) this.glide = null;
         }
         if (this.reduced) this.cur = this.target;
         else {
           this.cur += (this.target - this.cur) * (1 - Math.exp(-LAMBDA * dt));
-          if (Math.abs(this.target - this.cur) < 4e-4) this.cur = this.target;
         }
         const p = this.cur;
         const travel = (ACT_COUNT - 1) * this.W;
-        this.bg.style.transform = `translate3d(${-p * travel * 0.25}px,0,0)`;
-        this.terrain.style.transform = `translate3d(${-p * travel * 0.6}px,0,0)`;
+        this.bg.style.transform = `translate3d(${-p * travel * BG_PARALLAX}px,0,0)`;
+        this.terrain.style.transform = `translate3d(${-p * this.W * COAST_TRAVEL_VW}px,0,0)`;
+        const destinationReveal = Math.min(1, Math.max(0, (p - 0.8) / 0.2));
+        this.destination.style.transform = `translate3d(${(1 - destinationReveal) * this.W * 0.24}px,0,0)`;
         this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
         this.seaLife.style.transform = `translate3d(${-p * travel}px,0,0)`;
-        this.fg.style.transform = `translate3d(${-p * travel * 1.35}px,0,0)`;
+        this.fg.style.transform = `translate3d(${-p * travel * FG_PARALLAX}px,0,0)`;
         this.paintSky(p, dt);
         this.placeSky(p);
         this.revealActs(p);
@@ -2309,20 +2627,23 @@
       this.destination.className = "destination-scene";
       this.destination.setAttribute("aria-hidden", "true");
       this.stage.appendChild(this.destination);
-      this.wayfinding = document.createElement("div");
-      this.wayfinding.className = "wayfinding";
-      this.wayfinding.setAttribute("aria-hidden", "true");
-      this.wayfinding.innerHTML = `<i></i><i></i><span>01 \xB7 \u88C5\u8239\u8D77\u822A</span>`;
-      this.stage.appendChild(this.wayfinding);
       this.seaLife = document.createElement("div");
       this.seaLife.className = "sea-life";
       this.stage.appendChild(this.seaLife);
       this.seaLife.addEventListener("click", this.onSeaLifeClick);
+      this.seaHint = document.createElement("p");
+      this.seaHint.className = "sea-hint";
+      this.seaHint.setAttribute("aria-hidden", "true");
+      this.seaHint.textContent = "\u6D77\u9762\u53EF\u4E92\u52A8 \xB7 \u70B9\u51FB\u8D77\u6D9F\u6F2A \xB7 \u60AC\u505C\u5C0F\u8239 / \u6D6E\u6807 / \u6F02\u6D41\u74F6\u67E5\u5B9E\u65F6\u8D26\u672C";
+      this.stage.appendChild(this.seaHint);
       const scale = document.createElement("div");
       scale.className = "voyage-scale";
-      scale.setAttribute("aria-label", "\u516D\u7AD9\u822A\u7A0B\u523B\u5EA6");
+      scale.setAttribute("aria-label", "\u4E03\u7AD9\u822A\u7A0B\u523B\u5EA6");
       scale.innerHTML = `<div class="scale-track">
-      ${SCALE_LABELS.map((s, i) => `<button class="scale-stop" data-stop="${i}" type="button" style="left:${i / (ACT_COUNT - 1) * 100}%" title="${s}">${s.slice(0, 2)}</button>`).join("")}
+      ${SCALE_NAMES.map((name, i) => {
+        const num = String(i).padStart(2, "0");
+        return `<button class="scale-stop" data-stop="${i}" type="button" style="left:${i / (ACT_COUNT - 1) * 100}%" title="\u8DF3\u8F6C\u81F3 ${num} ${name}"><span class="scale-num">${num}</span><span class="scale-name">${name}</span></button>`;
+      }).join("")}
       <span class="scale-boat">${miniBoatSVG()}</span>
     </div>`;
       this.stage.appendChild(scale);
@@ -2354,19 +2675,55 @@
       this.layout();
       this.onScroll();
       this.lastT = performance.now();
-      this.lastInputT = this.lastT;
       this.raf = requestAnimationFrame(this.tick);
     }
-    setTheme(night) {
-      this.night = night;
+    get mode() {
+      return this.themeMode;
+    }
+    get isNight() {
+      return this.resolvedNight;
+    }
+    setThemeMode(mode) {
+      this.themeMode = mode;
       this.lastSky = "";
       this.activeSkyP = -1;
+      if (mode !== "auto") {
+        for (const root of [document.documentElement, this.stage]) {
+          root.style.removeProperty("--od-sea");
+          root.style.removeProperty("--od-sea-deep");
+          root.style.removeProperty("--od-star-op");
+        }
+        this.resolvedNight = mode === "night";
+      } else {
+        this.resolvedNight = this.mobile ? this.chapter >= 6 : this.cur >= 0.905;
+      }
+      this.paintSky(this.cur, 0);
+      this.opts.onAutoTheme?.(this.resolvedNight);
+    }
+    setTheme(night) {
+      this.setThemeMode(night ? "night" : "paper");
+    }
+    isStormActive(p = this.cur) {
+      return this.storm && p >= 0.25 && p <= 0.78;
+    }
+    setShockLevel(level) {
+      this.shockLevel = Math.max(0, Math.min(4, Math.round(level)));
+      this.stage.dataset.shockLevel = String(this.mobile ? this.shockLevel : this.cur >= 0.25 && this.cur <= 0.78 ? this.shockLevel : 0);
+    }
+    pulseBlackSwan() {
+      if (this.reduced || this.mobile) return;
+      window.clearTimeout(this.swanTimer);
+      this.stage.classList.remove("is-swan-pulse");
+      void this.stage.offsetWidth;
+      this.stage.classList.add("is-swan-pulse");
+      this.swanTimer = window.setTimeout(() => this.stage.classList.remove("is-swan-pulse"), 850);
     }
     /** 赤字风暴：天空转沉 + 海面浪速加快 */
     setStorm(on) {
       if (this.storm === on) return;
       this.storm = on;
-      this.stage.classList.toggle("is-storm", on);
+      this.stage.classList.toggle("is-storm", this.mobile ? on : this.isStormActive(this.cur));
+      if (this.mobile) this.stormK = on ? 1 : 0;
       this.lastSky = "";
       this.activeSkyP = -1;
     }
@@ -2399,6 +2756,7 @@
       this.race = month === null ? null : { month, a, b };
     }
     showBoatNote(side) {
+      this.seaHint.classList.add("is-discovered");
       this.noteSide = side;
       this.fillBoatNote(side);
       this.boatNote.hidden = false;
@@ -2426,6 +2784,21 @@
       this.noteSide = null;
       this.boatNote.hidden = true;
     }
+    progressAt(y) {
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      return Math.min(1, Math.max(0, y / maxScroll));
+    }
+    syncAutoMobileTheme() {
+      if (!this.mobile || this.themeMode !== "auto") return;
+      const nextNight = this.chapter >= 6;
+      if (nextNight !== this.resolvedNight) {
+        this.resolvedNight = nextNight;
+        this.opts.onAutoTheme?.(nextNight);
+      }
+      document.documentElement.style.removeProperty("--od-sky-top");
+      document.documentElement.style.removeProperty("--od-sky-bottom");
+      this.paintSky(this.cur, 0);
+    }
     setChapter(i) {
       if (i !== this.chapter) {
         this.chapter = i;
@@ -2436,25 +2809,77 @@
     startGlide(toY, dur) {
       if (this.reduced) {
         window.scrollTo(0, toY);
-        this.target = Math.min(1, Math.max(0, (toY - this.container.offsetTop) / this.range));
+        this.target = this.progressAt(toY);
         return;
       }
       this.glide = { from: window.scrollY, to: toY, start: performance.now(), dur };
       this.glideExpectedY = window.scrollY;
     }
     paintSky(p, dt) {
-      if (Math.abs(p - this.activeSkyP) < 5e-4 && !this.storm) return;
+      const stormOn = this.isStormActive(p);
+      this.stage.classList.toggle("is-storm", stormOn);
+      const activeShock = p >= 0.25 && p <= 0.78 ? this.shockLevel : 0;
+      if (this.stage.dataset.shockLevel !== String(activeShock)) this.stage.dataset.shockLevel = String(activeShock);
+      const stormTarget = stormOn ? 1 : 0;
+      if (this.reduced) this.stormK = stormTarget;
+      else this.stormK += (stormTarget - this.stormK) * (1 - Math.exp(-3 * dt));
+      if (Math.abs(stormTarget - this.stormK) < 1e-3) this.stormK = stormTarget;
+      if (this.themeMode === "auto") {
+        const nextNight = this.mobile ? this.chapter >= 6 : this.reduced ? p >= 0.905 : this.resolvedNight ? p > 0.865 : p >= 0.905;
+        if (nextNight !== this.resolvedNight) {
+          this.resolvedNight = nextNight;
+          this.opts.onAutoTheme?.(nextNight);
+        }
+        let seaTop;
+        let seaDeep;
+        if (p <= 0.68) {
+          [seaTop, seaDeep] = SEA_DAY;
+        } else if (p <= 0.833) {
+          const u = (p - 0.68) / (0.833 - 0.68);
+          const su = u * u * (3 - 2 * u);
+          seaTop = lerpColor(SEA_DAY[0], SEA_DUSK[0], su);
+          seaDeep = lerpColor(SEA_DAY[1], SEA_DUSK[1], su);
+        } else {
+          const u = Math.min(1, (p - 0.833) / 0.167);
+          const su = u * u * (3 - 2 * u);
+          seaTop = lerpColor(SEA_DUSK[0], SEA_NIGHT[0], su);
+          seaDeep = lerpColor(SEA_DUSK[1], SEA_NIGHT[1], su);
+        }
+        const starOp = p < 0.68 ? 0 : p < 0.833 ? (p - 0.68) / 0.153 * 0.2 : 0.2 + Math.min(1, (p - 0.833) / 0.147) * 0.65;
+        this.stage.style.setProperty("--od-sea", rgb(seaTop));
+        this.stage.style.setProperty("--od-sea-deep", rgb(seaDeep));
+        this.stage.style.setProperty("--od-star-op", starOp.toFixed(3));
+      }
+      if (Math.abs(p - this.activeSkyP) < 5e-4 && this.stormK === stormTarget) return;
       this.activeSkyP = p;
-      const kf = this.night ? SKY_NIGHT : SKY_DAY;
-      const f = Math.min(kf.length - 1 - 1e-3, Math.max(0, p * (ACT_COUNT - 1)));
+      const f = Math.min(SKY_JOURNEY.length - 1 - 1e-3, Math.max(0, p * (ACT_COUNT - 1)));
       const i = Math.floor(f);
       const t = f - i;
-      let top = lerpColor(kf[i][0], kf[i + 1][0], t);
-      let bottom = lerpColor(kf[i][1], kf[i + 1][1], t);
-      const stormTarget = this.storm ? 1 : 0;
-      this.stormK += (stormTarget - this.stormK) * (1 - Math.exp(-3 * dt));
+      let top;
+      let bottom;
+      if (this.themeMode === "auto") {
+        if (i < 5) {
+          top = lerpColor(SKY_JOURNEY[i][0], SKY_JOURNEY[i + 1][0], t);
+          bottom = lerpColor(SKY_JOURNEY[i][1], SKY_JOURNEY[i + 1][1], t);
+        } else {
+          const s = t * t * (3 - 2 * t);
+          if (s < 0.55) {
+            const u = s / 0.55;
+            top = lerpColor(SKY_JOURNEY[5][0], SKY_TWILIGHT_MID[0], u);
+            bottom = lerpColor(SKY_JOURNEY[5][1], SKY_TWILIGHT_MID[1], u);
+          } else {
+            const u = (s - 0.55) / 0.45;
+            top = lerpColor(SKY_TWILIGHT_MID[0], SKY_JOURNEY[6][0], u);
+            bottom = lerpColor(SKY_TWILIGHT_MID[1], SKY_JOURNEY[6][1], u);
+          }
+        }
+      } else {
+        const kf = this.resolvedNight ? SKY_NIGHT : SKY_DAY;
+        top = lerpColor(kf[i][0], kf[i + 1][0], t);
+        bottom = lerpColor(kf[i][1], kf[i + 1][1], t);
+      }
       if (this.stormK > 5e-3) {
-        const sk = this.night ? STORM_NIGHT : STORM_DAY;
+        const sk = this.resolvedNight ? STORM_NIGHT : STORM_DAY;
         top = lerpColor(top, sk[0], this.stormK * 0.55);
         bottom = lerpColor(bottom, sk[1], this.stormK * 0.55);
       }
@@ -2463,8 +2888,13 @@
       this.lastSky = key;
       this.stage.style.setProperty("--od-sky-top", rgb(top));
       this.stage.style.setProperty("--od-sky-bottom", rgb(bottom));
-      document.documentElement.style.setProperty("--od-sky-top", rgb(top));
-      document.documentElement.style.setProperty("--od-sky-bottom", rgb(bottom));
+      if (this.mobile) {
+        document.documentElement.style.removeProperty("--od-sky-top");
+        document.documentElement.style.removeProperty("--od-sky-bottom");
+      } else {
+        document.documentElement.style.setProperty("--od-sky-top", rgb(top));
+        document.documentElement.style.setProperty("--od-sky-bottom", rgb(bottom));
+      }
     }
     revealActs(p) {
       const openingFade = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - p / 0.11));
@@ -2480,31 +2910,37 @@
       for (let i = 1; i < this.acts.length; i++) {
         const act = this.acts[i];
         const center = i / (ACT_COUNT - 1);
-        const d2 = Math.abs(p - center);
-        const raw = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d2 - 0.04) / 0.14));
-        const reveal = 1 - Math.pow(1 - raw, 3);
-        act.style.opacity = (0.15 + 0.85 * reveal).toFixed(4);
-        act.style.transform = `translate3d(0, ${((1 - reveal) * 18).toFixed(2)}px, 0)`;
+        const d = Math.abs(p - center);
+        const raw = this.reduced ? 1 : i === 6 ? Math.min(1, Math.max(0, (p - 0.84) / 0.04)) : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
+        const reveal = i === 6 ? raw : 1 - Math.pow(1 - raw, 3);
+        act.style.opacity = (i === 6 ? reveal : 0.15 + 0.85 * reveal).toFixed(4);
+        act.style.transform = i === 6 ? "none" : `translate3d(0, ${((1 - reveal) * 18).toFixed(2)}px, 0)`;
+        if (i === 6) {
+          if (this.reduced || p >= 0.915) act.classList.add("is-entered");
+          else if (p < 0.8) act.classList.remove("is-entered");
+        }
         const active = Math.round(p * (ACT_COUNT - 1)) === i;
         act.inert = !active;
         act.setAttribute("aria-hidden", String(!active));
       }
       const waypoint = Math.round(p * (ACT_COUNT - 1));
-      const labels = ["", "01 \xB7 \u88C5\u8239\u8D77\u822A", "02 \xB7 \u7B2C\u4E00\u5E74", "03 \xB7 \u5B63\u98CE\u53D8\u6570", "04 \xB7 \u4E09\u5E74\u5168\u666F", ""];
-      const label = labels[waypoint] ?? "";
-      const span = this.wayfinding.querySelector("span");
-      if (span && span.textContent !== label) span.textContent = label;
-      const d = Math.abs(p - waypoint / (ACT_COUNT - 1));
-      const wr = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
-      this.wayfinding.style.opacity = label && waypoint >= 1 && waypoint <= 4 ? String(0.25 + 0.75 * wr) : "0";
-      this.stage.classList.toggle("is-destination", p >= 0.86);
-      this.stage.classList.toggle("is-mooring", p >= 0.96);
+      this.stage.classList.toggle("is-charting", waypoint === 4);
+      this.stage.classList.toggle("is-destination", p >= 0.82);
+      this.stage.classList.toggle("is-mooring", p >= 0.92);
     }
     placeSky(p) {
       const travel = (ACT_COUNT - 1) * this.W;
       const screenX = this.W * (0.16 + p * 0.68);
-      const skyX = screenX + p * travel * 0.25;
-      const skyY = this.H * (0.58 + 0.04 * Math.pow(2 * p - 1, 2));
+      const skyX = screenX + p * travel * BG_PARALLAX;
+      let arcY;
+      if (p <= 0.86) {
+        const u = p / 0.86;
+        arcY = 0.56 - 0.3 * Math.sin(u * Math.PI);
+      } else {
+        const m = Math.min(1, (p - 0.86) / 0.14);
+        arcY = 0.54 - 0.24 * m;
+      }
+      const skyY = this.H * arcY;
       this.bg.style.setProperty("--celestial-x", `${skyX.toFixed(1)}px`);
       this.bg.style.setProperty("--celestial-y", `${skyY.toFixed(1)}px`);
       if (this.reflection) {
@@ -2514,7 +2950,8 @@
     }
     placeSea(p) {
       const opening = Math.min(1, Math.max(0, p / 0.2));
-      this.seaRatio = PROLOGUE_SEA_RATIO + (SEA_RATIO - PROLOGUE_SEA_RATIO) * opening;
+      const baseRatio = !this.mobile && this.H <= 780 ? 0.83 : SEA_RATIO;
+      this.seaRatio = PROLOGUE_SEA_RATIO + (baseRatio - PROLOGUE_SEA_RATIO) * opening;
       const seaHeight = 1 - this.seaRatio;
       const scaleY = seaHeight / (1 - SEA_RATIO);
       const shiftY = (this.seaRatio - SEA_RATIO) * this.H;
@@ -2539,49 +2976,58 @@
     placeBoats(p, t, dt) {
       const launch = Math.min(1, Math.max(0, p / 0.16));
       const launchEase = 1 - Math.pow(1 - launch, 3);
-      const moor = Math.min(1, Math.max(0, (p - 0.96) / 0.04));
+      const moor = Math.min(1, Math.max(0, (p - 0.9) / 0.1));
       const seaY = this.H * this.seaRatio;
-      const x = this.W * (0.14 + p * 0.58 + launchEase * 0.02 - moor * 0.025);
+      const compact = !this.mobile && this.H <= 800;
+      const boatScale = compact ? 0.82 : 1;
+      const x = this.W * (0.17 + p * 0.58 + launchEase * 0.02 - moor * 0.045);
       const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8)) * (1 - moor);
       const bob = this.reduced ? 0 : 1 - moor;
-      const bobA = Math.sin(t / 620) * 2.4 * bob;
-      const bobB = Math.sin(t / 700 + 1.4) * 2.4 * bob;
-      const yA = seaY - 34 * (1 - moor) - 8 + bobA;
-      const yB = seaY + 2 * (1 - moor) + 4 + bobB;
+      const phase = t / 1e3;
+      const bobA = Math.sin(phase / 3.6 * Math.PI * 2) * 1.6 * bob;
+      const bobB = Math.sin((phase - 1.4) / 4.3 * Math.PI * 2) * 1.6 * bob;
+      const rollA = Math.sin(phase / 3.6 * Math.PI * 2) * 1.4 * bob;
+      const rollB = Math.sin((phase - 1.4) / 4.3 * Math.PI * 2) * 1.4 * bob;
+      const yA = compact ? seaY - 12 * (1 - moor) - 2 + bobA : seaY - 34 * (1 - moor) - 8 + bobA;
+      const yB = compact ? seaY + 12 * (1 - moor) + 4 + bobB : seaY + 2 * (1 - moor) + 4 + bobB;
       let [savA, savB] = this.savingsAtProgress(p);
       if (this.race) {
         savA = this.race.a;
         savB = this.race.b;
       }
-      const targetLeadPx = p <= 0.2 && !this.race ? 0 : Math.tanh((savA - savB) / 25e4) * 68;
+      const targetLeadPx = p <= 0.2 && !this.race ? 0 : Math.tanh((savA - savB) / 25e4) * 68 * (1 - moor);
+      this.targetLeadPx = targetLeadPx;
       this.curLeadPx += (targetLeadPx - this.curLeadPx) * (1 - Math.exp(-6 * dt));
       const leadX = this.curLeadPx;
       const n = leadX / 68;
       const velocity = this.target - this.cur;
-      const heelTarget = Math.max(-5, Math.min(5, velocity * 260));
+      const heelTarget = Math.max(-4.5, Math.min(4.5, velocity * 180));
       this.heel += (heelTarget - this.heel) * (1 - Math.exp(-9 * dt));
-      const speed = Math.min(1, Math.abs(velocity) * 18) * (1 - moor * 0.85);
+      const speed = Math.min(1, Math.abs(velocity) * 18) * (1 - moor);
       const dir = velocity >= 0 ? 1 : -1;
       const launchWake = p > 2e-3 && p < 0.16 ? Math.sin(p / 0.16 * Math.PI) * 0.34 : 0;
       const rows = [
-        [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0],
-        [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0]
+        [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0, rollA, 0],
+        [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0, rollB, 1]
       ];
-      for (const [boat, wake, y, bx, heelScale, leadWake] of rows) {
-        boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale).toFixed(2)}deg)`;
-        wake.style.opacity = Math.min(0.56, Math.abs(velocity) * 26 + leadWake + launchWake).toFixed(3);
+      for (const [boat, wake, y, bx, heelScale, leadWake, roll, wakeIndex] of rows) {
+        boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale + roll).toFixed(2)}deg) scale(${boatScale})`;
+        const wakeTarget = this.reduced ? 0 : Math.min(0.56, 0.16 * (1 - moor) + Math.abs(velocity) * 26 + leadWake + launchWake);
+        this.wakeLevel[wakeIndex] = (this.wakeLevel[wakeIndex] ?? 0) + (wakeTarget - (this.wakeLevel[wakeIndex] ?? 0)) * (1 - Math.exp(-8 * dt));
+        wake.style.opacity = (this.wakeLevel[wakeIndex] ?? 0).toFixed(3);
         wake.style.left = dir > 0 ? "-98px" : "90px";
         wake.style.transform = `scaleX(${dir * (0.4 + speed * 0.8)})`;
       }
     }
     goTo(index) {
+      if (this.opts.isDrawerOpen?.()) return;
       const i = Math.min(ACT_COUNT - 1, Math.max(0, index));
-      this.lastInputT = performance.now();
       if (this.mobile) {
         this.acts[i]?.scrollIntoView({ behavior: this.reduced ? "auto" : "smooth", block: "start" });
         return;
       }
-      this.startGlide(this.container.offsetTop + i / (ACT_COUNT - 1) * this.range, JUMP_GLIDE_MS);
+      const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      this.startGlide(i / (ACT_COUNT - 1) * maxScroll, JUMP_GLIDE_MS);
     }
     next() {
       this.goTo(this.chapter + 1);
@@ -2592,7 +3038,18 @@
     get currentChapter() {
       return Math.max(0, this.chapter);
     }
+    get progress() {
+      return this.cur;
+    }
+    get isSettled() {
+      if (this.mobile) {
+        return this.glide === null && Math.abs(this.target - this.cur) < 4e-4 && Math.abs(this.heel) < 0.01 && Math.abs(this.targetLeadPx - this.curLeadPx) < 0.01 && Math.abs((this.storm ? 1 : 0) - this.stormK) < 1e-3;
+      }
+      return this.glide === null && Math.abs(this.target - this.cur) < 4e-4 && Math.abs(this.heel) < 0.01 && Math.abs(this.targetLeadPx - this.curLeadPx) < 0.01 && Math.abs((this.isStormActive(this.cur) ? 1 : 0) - this.stormK) < 1e-3;
+    }
     destroy() {
+      window.clearTimeout(this.swanTimer);
+      this.stage.classList.remove("is-swan-pulse");
       cancelAnimationFrame(this.raf);
       window.removeEventListener("scroll", this.onScroll);
       window.removeEventListener("resize", this.layout);
@@ -2609,11 +3066,13 @@
   };
 
   // src/site/nav.ts
-  var CHAPTERS = ["00 \u5E8F\u5E55", "01 \u8BBE\u5B9A", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE", "04 \u66F2\u7EBF", "05 \u5224\u51B3"];
+  var CHAPTERS = ["00 \u5E8F\u5E55", "01 \u8BBE\u5B9A", "02 \u7B2C\u4E00\u5E74", "03 \u5B63\u98CE", "04 \u66F2\u7EBF", "05 \u7ED3\u8BBA", "06 \u7EC8\u7AE0"];
   var ICON_DRAWER = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/><circle cx="5" cy="4" r="1.5" fill="var(--od-paper)"/><circle cx="11" cy="8" r="1.5" fill="var(--od-paper)"/><circle cx="7" cy="12" r="1.5" fill="var(--od-paper)"/></svg>';
   var ICON_RESET = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 6.2A5.2 5.2 0 1 1 3 9.4"/><path d="M3.2 2.8v3.6h3.6"/></svg>';
   var Nav = class {
     constructor(opts) {
+      this.themeMode = "auto";
+      this.progress = 0;
       this.resetTimer = 0;
       this.opts = opts;
       const nav = document.createElement("nav");
@@ -2623,7 +3082,7 @@
       <button class="nav-brand" data-brand type="button" aria-label="One Decision\uFF0C\u56DE\u5230\u542F\u822A\u5E8F\u5E55">
         ${logoSVG()}<span class="brand-name">One Decision</span>
       </button>
-      <div class="nav-steps" role="tablist" aria-label="\u516D\u5E55\u5BFC\u822A">
+      <div class="nav-steps" role="tablist" aria-label="\u4E03\u5E55\u5BFC\u822A">
         <span class="nav-active-pill" aria-hidden="true"></span>
         ${CHAPTERS.map((c, i) => {
         const [index, name] = c.split(" ");
@@ -2638,9 +3097,21 @@
       document.body.appendChild(nav);
       this.root = nav;
       this.themeBtn = nav.querySelector("[data-theme]");
+      this.compassNeedle = nav.querySelector(".compass-needle");
       this.resetBtn = nav.querySelector("[data-reset]");
+      this.resetSlot = nav.querySelector(".nav-reset-slot");
       this.pill = nav.querySelector(".nav-active-pill");
-      window.addEventListener("resize", () => this.movePill());
+      const steps = nav.querySelector(".nav-steps");
+      const realign = new ResizeObserver(() => {
+        this.pill.style.transition = "none";
+        this.movePill();
+        requestAnimationFrame(() => {
+          this.pill.style.transition = "";
+        });
+      });
+      realign.observe(this.root);
+      realign.observe(steps);
+      document.fonts.ready.then(() => realign.observe(steps));
       nav.querySelector("[data-brand]")?.addEventListener("click", () => this.opts.onJump(0));
       this.themeBtn.addEventListener("click", () => this.opts.onToggleTheme());
       nav.querySelector("[data-drawer]")?.addEventListener("click", () => this.opts.onOpenDrawer());
@@ -2663,7 +3134,14 @@
         b.addEventListener("click", () => this.opts.onJump(Number(b.dataset.jump)));
       });
     }
+    setProgress(p) {
+      this.progress = Math.min(1, Math.max(0, p));
+      if (this.themeMode === "auto") {
+        this.themeBtn.style.setProperty("--compass-deg", `${(this.progress * 180).toFixed(2)}deg`);
+      }
+    }
     setDirty(dirty) {
+      this.resetSlot.hidden = !dirty;
       this.resetBtn.hidden = !dirty;
       if (!dirty) this.cancelReset();
     }
@@ -2691,6 +3169,10 @@
         b.tabIndex = current ? 0 : -1;
       });
       this.movePill();
+      if (window.matchMedia("(max-width: 900px)").matches) {
+        const active = this.root.querySelector("[data-jump].is-current");
+        active?.scrollIntoView({ behavior: this.root.ownerDocument.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline: "center", block: "nearest" });
+      }
     }
     movePill() {
       const current = this.root.querySelector("[data-jump].is-current");
@@ -2699,10 +3181,13 @@
       this.pill.style.transform = `translate3d(${current.offsetLeft}px, 0, 0)`;
       this.pill.style.opacity = "1";
     }
-    setTheme(night) {
+    setTheme(night, mode = night ? "night" : "paper") {
+      this.themeMode = mode;
       this.themeBtn.setAttribute("aria-pressed", String(night));
+      this.themeBtn.dataset.mode = mode;
+      this.themeBtn.style.setProperty("--compass-deg", mode === "auto" ? `${(this.progress * 180).toFixed(2)}deg` : mode === "night" ? "180deg" : "0deg");
       this.themeBtn.querySelector("[data-theme-label]").textContent = night ? "\u591C\u822A" : "\u7EB8\u672C";
-      this.themeBtn.title = night ? "\u5207\u6362\u5230\u7EB8\u672C\u767D\u5929\uFF08\u6D45\u8272\u6A21\u5F0F\uFF09" : "\u5207\u6362\u5230\u591C\u822A\u6DF1\u8272\uFF08\u6DF1\u8272\u6A21\u5F0F\uFF09";
+      this.themeBtn.title = mode === "auto" ? night ? "\u5DF2\u968F\u822A\u7A0B\u9A76\u5165\u591C\u822A\u5F7C\u5CB8 \xB7 \u70B9\u51FB\u5207\u6362\u4E3A\u7EB8\u672C\u767D\u663C" : "\u968F\u822A\u7A0B\u81EA\u52A8\u7531\u663C\u5165\u591C\uFF08\u7EC8\u7AE0\u6B65\u5165\u591C\u822A\uFF09\xB7 \u70B9\u51FB\u7ACB\u5373\u5207\u6362\u4E3A\u5168\u7AD9\u591C\u822A" : mode === "night" ? "\u5DF2\u624B\u52A8\u9501\u5B9A\u591C\u822A\u6DF1\u8272 \xB7 \u70B9\u51FB\u5207\u6362\u4E3A\u7EB8\u672C\u767D\u663C" : "\u5DF2\u624B\u52A8\u9501\u5B9A\u7EB8\u672C\u767D\u663C \xB7 \u70B9\u51FB\u5207\u6362\u4E3A\u591C\u822A\u6DF1\u8272";
     }
   };
 
@@ -2718,7 +3203,11 @@
     { key: "initialSavings", label: "\u521D\u59CB\u5B58\u6B3E\uFF08\xA5\uFF09", kind: "number" },
     { key: "monthlyIncome", label: "\u7A0E\u540E\u6708\u85AA\uFF08\xA5\uFF09", kind: "number" },
     { key: "monthlyExpense", label: "\u6BCF\u6708\u652F\u51FA\uFF08\xA5\uFF09", kind: "number" },
-    { key: "incomeGrowthRate", label: "\u5E74\u85AA\u6DA8\u5E45\uFF08%\uFF09", kind: "percent" }
+    { key: "incomeGrowthRate", label: "\u5E74\u85AA\u6DA8\u5E45\uFF08%\uFF09", kind: "percent" },
+    { key: "annualBonusMonths", label: "\u5E74\u7EC8\u5956\uFF08\u6708\u85AA\u500D\u6570\uFF09", kind: "number" },
+    { key: "savingsYieldRate", label: "\u7406\u8D22\u5E74\u5316\uFF08%\uFF09", kind: "percent" },
+    { key: "debtInterestRate", label: "\u900F\u652F\u501F\u6B3E\u5229\u7387\uFF08%\uFF09", kind: "percent" },
+    { key: "expenseInflationRate", label: "\u652F\u51FA\u5E74\u901A\u80C0\uFF08%\uFF09", kind: "percent" }
   ];
   var IMPACT_FIELDS = {
     income_change: [{ key: "newMonthlyIncome", label: "\u65B0\u6708\u6536\u5165\uFF08\xA5\uFF09" }],
@@ -2793,7 +3282,8 @@
       <p class="panel-note">\u76F4\u63A5\u586B\u5199\u771F\u5B9E\u6570\u5B57\uFF1B\u8D8A\u754C\u4F1A\u7ED9\u51FA\u4E2D\u6587\u63D0\u793A\uFF0C\u753B\u9762\u4FDD\u7559\u4E0A\u4E00\u6B21\u5408\u6CD5\u7ED3\u679C\u3002</p>
       <div class="field-rows">
         ${FIELDS.map((f) => {
-        const v = f.kind === "percent" ? Math.round(route[f.key] * 1e3) / 10 : route[f.key];
+        const rawValue = route[f.key] ?? 0;
+        const v = f.kind === "percent" ? Math.round(Number(rawValue) * 1e3) / 10 : rawValue;
         return `<div class="field-row">
             <label for="df-${side}-${f.key}">${f.label}</label>
             <input id="df-${side}-${f.key}" data-field="${f.key}" data-kind="${f.kind}" type="${f.kind === "text" ? "text" : "number"}" ${f.kind !== "text" ? 'step="any"' : ""} value="${esc2(String(v))}">
@@ -2833,7 +3323,8 @@
         this.panels[side].querySelectorAll("input[data-field]").forEach((input) => {
           if (input === document.activeElement || input.getRootNode() instanceof ShadowRoot && input.getRootNode().activeElement === input) return;
           const key = input.dataset.field;
-          const v = input.dataset.kind === "percent" ? Math.round(route[key] * 1e3) / 10 : route[key];
+          const rawValue = route[key] ?? 0;
+          const v = input.dataset.kind === "percent" ? Math.round(Number(rawValue) * 1e3) / 10 : rawValue;
           if (input.value !== String(v)) input.value = String(v);
         });
       }
@@ -2983,15 +3474,15 @@
           const evTitles = m.appliedEventIds.map((id) => res.events.find((e) => e.eventId === id)?.title ?? "").filter(Boolean).join("\u3001");
           return `<tr class="${m.closingSavings < 0 ? "is-deficit" : ""}">
           <td class="num">${m.month}</td>
-          <td class="num">${formatCNY(m.effectiveIncome)}</td>
-          <td class="num">${formatCNY(m.livingExpense)}</td>
-          <td class="num">${m.extraExpense ? formatCNY(m.extraExpense) : "\u2014"}</td>
-          <td class="num strong">${formatCNY(m.closingSavings)}</td>
-          <td>${CAREER_STATUS_LABELS[m.careerStatus]}${evTitles ? `<span class="row-event" title="${esc2(evTitles)}">\u25C8</span>` : ""}</td>
+          <td class="num">${formatIntCNY(m.effectiveIncome)}${m.bonusIncome > 0 ? `<span class="meta"> +\u5956${formatIntCNY(m.bonusIncome)}</span>` : ""}</td>
+          <td class="num">${formatIntCNY(m.livingExpense)}</td>
+          <td class="num">${m.extraExpense ? formatIntCNY(m.extraExpense) : "\u2014"}</td>
+          <td class="num strong">${formatIntCNY(m.closingSavings)}</td>
+          <td>${CAREER_STATUS_LABELS[m.careerStatus]}${Math.abs(m.interestDelta) >= 1 ? `<span class="meta"> ${m.interestDelta > 0 ? "\u606F+" : "\u501F\u2212"}${formatIntCNY(Math.abs(m.interestDelta))}</span>` : ""}${evTitles ? `<span class="row-event" title="${esc2(evTitles)}">\u25C8</span>` : ""}</td>
         </tr>`;
         }).join("");
         return `<div class="monthly-block">
-        <h3 class="monthly-title side-${side === 0 ? "a" : "b"}">\u822A\u7EBF ${side === 0 ? "A" : "B"} \xB7 ${esc2(name)} <span class="meta">\u4E09\u5E74\u672B ${formatCNY(res.totals.finalSavings)}</span></h3>
+        <h3 class="monthly-title side-${side === 0 ? "a" : "b"}">\u822A\u7EBF ${side === 0 ? "A" : "B"} \xB7 ${esc2(name)} <span class="meta">\u4E09\u5E74\u672B ${formatIntCNY(res.totals.finalSavings)}</span></h3>
         <div class="monthly-scroll">
           <table class="monthly-table">
             <thead><tr><th>\u6708</th><th>\u5165\u8D26\u6536\u5165</th><th>\u751F\u6D3B\u652F\u51FA</th><th>\u4E00\u6B21\u6027</th><th>\u6708\u672B\u7ED3\u4F59</th><th>\u72B6\u6001</th></tr></thead>
@@ -3003,7 +3494,12 @@
       panel.innerHTML = table(0) + table(1);
     }
     /* —— 开合 —— */
-    open() {
+    open(side, tab) {
+      if (side !== void 0 && side !== this.eventSide) {
+        this.eventSide = side;
+        this.renderEvents();
+      }
+      if (tab !== void 0) this.selectTab(tab);
       if (this.isOpen) return;
       this.isOpen = true;
       this.syncForms();
@@ -3101,7 +3597,7 @@
     ctx.font = `16px ${mono}`;
     ctx.textAlign = "right";
     const windSummary = activeShockSummary(snap.shocks, snap.swan);
-    ctx.fillText(windSummary ? `\u542B\u98CE\u5411\u6D4B\u8BD5\uFF1A${windSummary}` : "\u822A\u6D77\u5224\u51B3\u660E\u4FE1\u7247 \xB7 \u7B2C 36 \u6708\u7EC8\u5C40", W - 64, 82);
+    ctx.fillText(windSummary ? `\u542B\u98CE\u5411\u6D4B\u8BD5\uFF1A${windSummary}` : "\u4E09\u5E74\u822A\u7EBF\u5BF9\u6BD4\u624B\u8BB0 \xB7 \u7B2C 36 \u6708\u590D\u76D8", W - 64, 82);
     ctx.textAlign = "left";
     ctx.strokeStyle = tick;
     ctx.lineWidth = 1.2;
@@ -3279,9 +3775,9 @@
     ctx.globalAlpha = 1;
     ctx.fillStyle = label;
     ctx.font = `13px ${sans}`;
-    ctx.fillText("100% \u7EAF\u524D\u7AEF\u672C\u5730\u8BA1\u7B97 \xB7 \u514D API \xB7 \u6570\u636E\u4E0D\u51FA\u6D4F\u89C8\u5668", 64, H - 30);
+    ctx.fillText("One Decision \xB7 \u53E6\u4E00\u6761\u822A\u7EBF", 64, H - 30);
     ctx.textAlign = "right";
-    ctx.fillText("One Decision \xB7 36 \u4E2A\u6708\u5E73\u884C\u4EBA\u751F\u6A21\u62DF\u5668", W - 64, H - 30);
+    ctx.fillText("\u4E09\u5341\u516D\u4E2A\u6708\u5E73\u884C\u63A8\u6F14\u624B\u8BB0", W - 64, H - 30);
     ctx.textAlign = "left";
     const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
     if (!blob) return false;
@@ -3297,8 +3793,25 @@
   }
 
   // src/site/acts.ts
+  function pennantSVG() {
+    return `<svg class="flag-pennant" width="28" height="24" viewBox="0 0 28 24" fill="none" aria-hidden="true">
+    <path d="M4 2v20" stroke="var(--od-ink)" stroke-width="1.2" stroke-linecap="round"/>
+    <circle cx="4" cy="2" r="1.4" fill="var(--od-ink)"/>
+    <path class="flag-cloth" d="M5 4L25 7.5L19.5 11L25 14.5L5 17.5Z" fill="var(--flag-fill, var(--od-wash-strong))" stroke="var(--flag-stroke, var(--od-ink))" stroke-width="1.15" stroke-linejoin="round"/>
+  </svg>`;
+  }
   function esc3(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function splitHeroChars(text) {
+    return [...text].map((ch, i) => `<span class="hero-char" style="--ci:${i}">${esc3(ch)}</span>`).join("");
+  }
+  function shortWan(n) {
+    if (n >= 1e4) {
+      const w = n / 1e4;
+      return `\xA5${Number.isInteger(w) ? w : Number(w.toFixed(2))}\u4E07`;
+    }
+    return formatIntCNY(n);
   }
   function cleanSummary(s) {
     return s.replace(/（[^）]*(?:截断|调试|开发备注)[^）]*）/g, "").replace(/\.00(?=\D|$)/g, "").trim();
@@ -3310,11 +3823,20 @@
     range.style.setProperty("--sl-pct", `${Math.min(100, Math.max(0, pct)).toFixed(2)}%`);
   }
   var numberTweens = /* @__PURE__ */ new WeakMap();
+  var activeNumberTweens = /* @__PURE__ */ new Set();
+  function setNumberNow(el, value, format = formatIntCNY) {
+    numberTweens.set(el, (numberTweens.get(el) ?? 0) + 1);
+    activeNumberTweens.delete(el);
+    el.dataset.value = String(value);
+    el.textContent = format(value);
+  }
   function tweenNumber(el, value, format = formatIntCNY) {
     const from = Number(el.dataset.value ?? "0");
     const token2 = (numberTweens.get(el) ?? 0) + 1;
     numberTweens.set(el, token2);
+    activeNumberTweens.add(el);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || from === value) {
+      activeNumberTweens.delete(el);
       el.dataset.value = String(value);
       el.textContent = format(value);
       return;
@@ -3328,10 +3850,11 @@
       el.dataset.value = String(n);
       el.textContent = format(n);
       if (k < 1) requestAnimationFrame(step);
+      else activeNumberTweens.delete(el);
     };
     requestAnimationFrame(step);
   }
-  function clone5(x) {
+  function clone4(x) {
     return JSON.parse(JSON.stringify(x));
   }
   var ICON = 'width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
@@ -3346,12 +3869,12 @@
     { key: "incomeGrowthRate", label: "\u5E74\u85AA\u6DA8\u5E45 %", min: -20, max: 30, step: 0.5, percent: true }
   ];
   var FLAGS = [
-    { id: "freeze", label: "\u85AA\u8D44\u505C\u6DA8", sub: "\u6DA8\u5E45\u5F52\u96F6" },
-    { id: "cost25", label: "\u5F00\u652F +25%", sub: "\xD71.25 \u6BCF\u6708" },
-    { id: "hit30k", label: "\u7A81\u53D1\u533B\u7597", sub: "\u22123\u4E07\xB7\u7B2C16\u6708" },
-    { id: "gap3", label: "\u6C42\u804C\u7A7A\u7A97", sub: "3\u6708\xB7\u7B2C15\u201317\u6708" }
+    { id: "freeze", label: "\u85AA\u8D44\u505C\u6DA8", sub: "3 \u5E74\u6DA8\u5E45\u5F52\u96F6" },
+    { id: "cost25", label: "\u5F00\u652F +25%", sub: "\u6708\u652F\u51FA \xD71.25" },
+    { id: "hit30k", label: "\u7A81\u53D1\u533B\u7597", sub: "\u7B2C 16 \u6708 \u2212\xA53\u4E07" },
+    { id: "gap3", label: "\u6C42\u804C\u7A7A\u7A97", sub: "\u7B2C 15\u201317 \u6708\u65AD\u85AA" }
   ];
-  var CHAPTER_MONTH = [1, 1, 12, 24, 36, 36];
+  var CHAPTER_MONTH = [1, 1, 12, 24, 36, 36, 36];
   function seriesOf(res, months, color) {
     return {
       points: res.months.slice(0, months).map((m) => m.closingSavings),
@@ -3369,6 +3892,13 @@
       }
     }
     return { amount, atMonth };
+  }
+  function formatNumericInput(value) {
+    return value.toLocaleString("en-US", { maximumFractionDigits: 1, useGrouping: true });
+  }
+  function parseNumericInput(value) {
+    const n = Number(value.replace(/[,\s￥¥元%]/g, ""));
+    return value.trim() && Number.isFinite(n) ? n : null;
   }
   function easeOutCubic(t) {
     return 1 - Math.pow(1 - t, 3);
@@ -3392,6 +3922,7 @@
       this.act4Raf = 0;
       this.act4LastT = 0;
       this.crossMonth = null;
+      this.appliedCatchUp = null;
       this.mid = mid;
       this.store = store;
       this.presets = presets;
@@ -3402,23 +3933,35 @@
       ${this.act2HTML()}
       ${this.act3HTML()}
       ${this.act4HTML()}
-      ${this.act5HTML()}`;
+      ${this.act5HTML()}
+      ${this.act6HTML()}`;
       this.actEls = Array.from(mid.querySelectorAll(".act"));
+      mid.addEventListener("click", (e) => {
+        const drawerButton = e.target.closest("[data-open-drawer-side]");
+        if (drawerButton) this.opts.onOpenDrawer(Number(drawerButton.dataset.openDrawerSide), 2);
+        const btn = e.target.closest("[data-go-act]");
+        if (btn) this.opts.onJump(Number(btn.dataset.goAct));
+      });
       this.wireAct0();
       this.wireAct1();
       this.wireAct2();
       this.wireAct3();
       this.wireAct4();
       this.wireAct5();
+      this.wireAct6();
       store.subscribe((snap, source) => {
+        if (source !== "apply-catchup") this.appliedCatchUp = null;
+        this.rhythm = snap.rhythm;
         if (source === "preset" || source === "reset" || source === "launch") {
-          this.rhythm = "base";
           this.markPreset(this.activePreset);
         }
         this.syncCards(snap);
         this.renderDynamic(snap, source);
       });
       this.renderDynamic(store.snapshot, "init");
+    }
+    get isSettled() {
+      return this.morph === null && !this.playing && activeNumberTweens.size === 0;
     }
     /* ================= 第 0 幕 · 纯净启航序幕 ================= */
     act0HTML() {
@@ -3431,14 +3974,17 @@
       return `<section class="act act-0" data-act="0">
       <div class="act-inner">
         <div class="opening-copy">
-          <h1 class="act-title">\u5982\u679C\u4EBA\u751F\u53EF\u4EE5\u5E76\u6392\u822A\u884C</h1>
-          <p class="act-lede">\u4E24\u6761\u822A\u7EBF\uFF0C\u4E09\u5341\u516D\u4E2A\u771F\u5B9E\u6708\u4EFD\u3002\u9009\u4E00\u4E2A\u8D77\u70B9\uFF0C\u4EB2\u624B\u5F00\u8239\u770B\u6E05\u4EE3\u4EF7\u3002</p>
+          <p class="hero-eyebrow">36 \u4E2A\u6708\u4E2A\u4EBA\u6536\u652F\u4E0E\u8D22\u5BCC\u8DEF\u7EBF\u5BF9\u6BD4\u5668</p>
+          <h1 class="act-title hero-drop-title" aria-label="\u7B97\u6E05\u672A\u6765\u4E09\u5E74\uFF0C\u54EA\u6761\u8DEF\u66F4\u503C\u5F97\u9009">${splitHeroChars("\u7B97\u6E05\u672A\u6765\u4E09\u5E74\uFF0C\u54EA\u6761\u8DEF\u66F4\u503C\u5F97\u9009")}</h1>
+          <p class="act-lede hero-reveal-item" style="--ri:1">\u5E76\u6392\u5BF9\u6BD4\u4E24\u6761\u9009\u62E9\u7684\u6536\u5165\u3001\u652F\u51FA\u3001\u5E74\u7EC8\u5956\u4E0E\u6297\u98CE\u9669\u5E95\u7EBF\u3002</p>
         </div>
-        <div class="launch-grid" role="group" aria-label="\u9009\u62E9\u8D77\u822A\u573A\u666F">
+        <div class="launch-grid hero-reveal-item" role="group" aria-label="\u9009\u62E9\u8D77\u822A\u573A\u666F" style="--ri:2">
           ${this.presets.map((p, i) => {
         const title = p.id === "custom" ? "\u81EA\u5B9A\u4E49\u6211\u7684\u4EBA\u751F" : p.label;
         const sub = p.id === "custom" ? "\u4ECE\u4E24\u6761\u7A7A\u767D\u822A\u7EBF\u5F00\u59CB" : p.tagline;
+        const routes = p.id === "custom" ? "<span>A \xB7 \u81EA\u5B9A\u4E49\u8D77\u70B9\u9884\u7B97</span><span>B \xB7 \u81EA\u5B9A\u4E49\u8D77\u70B9\u9884\u7B97</span>" : `<span><i class="route-a-dot"></i>A \xB7 \u6708\u85AA ${shortWan(p.routes[0].monthlyIncome)} / \u652F\u51FA ${shortWan(p.routes[0].monthlyExpense)}</span><span><i class="route-b-dot"></i>B \xB7 \u6708\u85AA ${shortWan(p.routes[1].monthlyIncome)} / \u652F\u51FA ${shortWan(p.routes[1].monthlyExpense)}</span>`;
         return `<button class="launch-card" data-launch-preset="${p.id}" type="button" aria-pressed="false">
+              <span class="launch-card-check" aria-hidden="true">\u2713</span>
               <svg class="launch-card-route" viewBox="0 0 240 50" fill="none" aria-hidden="true">
                 <path d="${motifs[i][0]}" stroke="var(--od-now)" stroke-width="1.15" stroke-linecap="round"/>
                 <path d="${motifs[i][1]}" stroke="var(--od-b)" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="4 4"/>
@@ -3447,11 +3993,11 @@
               </svg>
               <span class="launch-card-title">${esc3(title)}</span>
               <span class="launch-card-sub">${esc3(sub)}</span>
-              <span class="launch-card-routes"><span><i class="route-a-dot"></i>A \xB7 ${esc3(p.routes[0].routeName)}</span><span><i class="route-b-dot"></i>B \xB7 ${esc3(p.routes[1].routeName)}</span></span>
+              <span class="launch-card-routes">${routes}</span>
             </button>`;
       }).join("")}
         </div>
-        <div class="launch-actions"><button class="primary launch-start" data-launch type="button">\u9009\u597D\u4E86\uFF0C\u5411\u53F3\u542F\u822A \u2192</button></div>
+        <div class="launch-actions hero-reveal-item" style="--ri:3"><button class="primary launch-start" data-launch type="button">\u9009\u597D\u4E86\uFF0C\u5411\u53F3\u542F\u822A \u2192</button></div>
         <div class="launch-hint" data-launch-hint>
           <svg width="18" height="22" viewBox="0 0 18 22" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v16M4 13l5 5 5-5"/></svg>
           <span>\u5411\u4E0B\u6EDA\u52A8 \xB7 \u5F00\u542F 36 \u4E2A\u6708\u822A\u7A0B</span>
@@ -3481,8 +4027,8 @@
       return `<div class="journal-card side-${side === 0 ? "a" : "b"}" data-card="${side}">
       <div class="journal-head">
         <span class="journal-tag">\u822A\u7EBF ${side === 0 ? "A" : "B"}</span>
-        <input class="j-name" data-f="routeName" type="text" value="${esc3(r.routeName)}" aria-label="\u8DEF\u7EBF\u540D\u79F0">
-        <input class="j-city" data-f="city" type="text" value="${esc3(r.city)}" aria-label="\u57CE\u5E02">
+        <input class="j-name" data-f="routeName" type="text" value="${esc3(r.routeName)}" aria-label="\u8DEF\u7EBF\u540D\u79F0" title="\u70B9\u51FB\u76F4\u63A5\u4FEE\u6539">
+        <input class="j-city" data-f="city" type="text" value="${esc3(r.city)}" aria-label="\u57CE\u5E02" title="\u70B9\u51FB\u76F4\u63A5\u4FEE\u6539">
       </div>
       <div class="slider-grid">
         ${SLIDERS.filter((s) => s.key !== "incomeGrowthRate").map((s) => {
@@ -3492,25 +4038,26 @@
             <label>${s.label}</label>
             <div class="slider-line">
               <input type="range" data-s="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${sliderV}" aria-label="${s.label}\u6ED1\u6746">
-              <input type="number" data-n="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${raw}" aria-label="${s.label}\u6570\u503C">
+              <input class="numeric-input" type="text" inputmode="decimal" data-n="${s.key}" min="${s.min}" max="${s.max}" step="${s.step}" value="${formatNumericInput(sliderV)}" aria-label="${s.label}\u6570\u503C">
             </div>
           </div>`;
       }).join("")}
       </div>
+      <div class="card-events-peek" data-card-events="${side}"></div>
     </div>`;
     }
     act1HTML() {
       return `<section class="act act-1" data-act="1">
       <div class="act-inner">
         <p class="act-kicker">\u7B2C 1 \u5E55 \xB7 \u88C5\u8239\u8D77\u822A</p>
-        <h1 class="act-title">\u5148\u628A\u4E24\u6761\u822A\u7EBF\u7684\u8D77\u70B9\u653E\u4E0A\u5929\u5E73</h1>
-        <p class="act-lede">\u53EA\u586B\u4E09\u9879\uFF1A\u5DF2\u6709\u5B58\u6B3E\u3001\u6BCF\u6708\u5230\u624B\u4E0E\u65E5\u5E38\u5F00\u652F\u3002\u5176\u4F59\u53D8\u91CF\u7559\u5230\u540E\u9762\u9010\u4E2A\u9047\u89C1\u3002</p>
+        <h1 class="act-title">\u5148\u5B9A\u4E24\u6761\u8DEF\u7EBF\u7684\u8D77\u70B9\u9884\u7B97</h1>
+        <p class="act-lede">\u62D6\u52A8\u6ED1\u5757\u6216\u70B9\u51FB\u6570\u5B57\u6539\u5199\uFF0C\u5E95\u90E8\u5B9E\u65F6\u7B97\u51FA\u9996\u5E74\u6708\u5747\u51C0\u589E\u3002</p>
         <div class="preset-row" role="group" aria-label="\u4E00\u952E\u5267\u672C\u6A21\u677F">
           ${this.presets.map((p) => `<button class="preset-chip" data-preset="${p.id}" type="button" title="${esc3(p.tagline)}">${esc3(p.label)}</button>`).join("")}
         </div>
         <div class="journal-duo">${this.cardHTML(0)}${this.cardHTML(1)}</div>
         <div class="preview-strip" data-preview-wrap>
-          <div><span class="preview-caption">\u6309\u5F53\u524D\u8282\u594F\uFF0C\u6BCF\u6708\u5148\u7559\u4E0B</span><span class="preview-text" data-preview>\u2026</span><p class="preview-warning" data-preview-warning role="status" hidden>\u5F53\u524D\u6BCF\u6708\u5165\u4E0D\u6577\u51FA\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002</p></div>
+          <div><span class="preview-caption" title="\u542B\u9884\u7F6E\u4E8B\u4EF6\u3001\u5E74\u7EC8\u5956\u4E0E\u8D44\u91D1\u5229\u606F\uFF0C\u6309\u9996\u5E74\u771F\u5B9E\u8D26\u672C\u8BA1\u7B97">\u9996\u5E74\u6708\u5747\u51C0\u589E</span><span class="preview-text" data-preview>\u2026</span><p class="preview-warning" data-preview-warning role="status" hidden>\u5F53\u524D\u6BCF\u6708\u5165\u4E0D\u6577\u51FA\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002</p></div>
           <button class="primary" data-start type="button">\u8BA9\u8D26\u672C\u5411\u524D\u8D70 \u2192</button>
         </div>
         <div class="sail-guide" data-hint>\u4E0D\u5FC5\u4E00\u6B21\u586B\u5B8C\uFF0C\u6EDA\u52A8\u5C31\u80FD\u770B\u89C1\u65F6\u95F4\u7684\u529B\u91CF <span class="guide-arrow" aria-hidden="true">\u2192</span></div>
@@ -3539,15 +4086,37 @@
           const num = card.querySelector(`[data-n="${s.key}"]`);
           if (!range || !num) continue;
           const push = (rawStr, from) => {
-            const n = Number(rawStr);
-            if (!Number.isFinite(n)) return;
-            if (from === "range") num.value = rawStr;
+            const n = parseNumericInput(rawStr);
+            if (n === null) {
+              num.setAttribute("aria-invalid", "true");
+              num.title = `${s.label}\u5FC5\u987B\u662F\u6570\u5B57`;
+              return;
+            }
+            num.removeAttribute("aria-invalid");
+            num.removeAttribute("title");
+            if (from === "range") num.value = formatNumericInput(n);
             else range.value = String(Math.min(s.max, Math.max(s.min, n)));
             paintSlider(range);
-            this.commitField(side, { [s.key]: s.percent ? n / 100 : n });
+            const res = adaptRouteInput(this.store.snapshot.base[side], { [s.key]: s.percent ? n / 100 : n });
+            if (res.input) this.store.setBase(side, res.input, "act1");
+            else {
+              num.setAttribute("aria-invalid", "true");
+              num.title = res.errors[0] ?? `${s.label}\u8D85\u51FA\u53EF\u586B\u5199\u8303\u56F4`;
+            }
           };
           range.addEventListener("input", () => push(range.value, "range"));
+          num.addEventListener("focus", () => {
+            const n = parseNumericInput(num.value);
+            if (n !== null) num.value = String(n);
+          });
           num.addEventListener("input", () => push(num.value, "num"));
+          num.addEventListener("blur", () => {
+            const n = parseNumericInput(num.value);
+            if (n === null) return;
+            const valid = adaptRouteInput(this.store.snapshot.base[side], { [s.key]: s.percent ? n / 100 : n }).input;
+            num.value = formatNumericInput(valid ? n : s.percent ? Math.round(this.store.snapshot.base[side][s.key] * 1e3) / 10 : this.store.snapshot.base[side][s.key]);
+            if (!valid) num.setAttribute("aria-invalid", "true");
+          });
         }
       });
       act.querySelector("[data-start]")?.addEventListener("click", () => this.opts.onNext());
@@ -3562,7 +4131,7 @@
     markPreset(id) {
       const preset = this.presets.find((p) => p.id === id);
       const launch = this.actEls[0].querySelector("[data-launch]");
-      launch.textContent = preset?.id === "custom" ? "\u53BB\u586B\u5199\u6211\u7684\u4E24\u6761\u822A\u7EBF \u2192" : `\u4EE5\u300C${preset?.shortName ?? id}\u300D\u542F\u822A \u2192`;
+      launch.textContent = preset?.id === "custom" ? "\u81EA\u5B9A\u4E49\u6211\u7684\u4E24\u6761\u8DEF\u7EBF \u2192" : `\u5F00\u59CB\u5BF9\u6BD4\u300C${preset?.shortName ?? id}\u300D\u2192`;
       for (const [actIndex, selector] of [[0, "[data-launch-preset]"], [1, "[data-preset]"]]) {
         this.actEls[actIndex].querySelectorAll(selector).forEach((b) => {
           const selected = (b.dataset.launchPreset ?? b.dataset.preset) === id;
@@ -3585,7 +4154,11 @@
           const num = card.querySelector(`[data-n="${s.key}"]`);
           if (!range || !num) continue;
           const raw = s.percent ? Math.round(r[s.key] * 1e3) / 10 : r[s.key];
-          if (num !== document.activeElement) num.value = String(raw);
+          if (num !== document.activeElement) {
+            num.value = formatNumericInput(raw);
+            num.removeAttribute("aria-invalid");
+            num.removeAttribute("title");
+          }
           if (range !== document.activeElement) range.value = String(Math.min(s.max, Math.max(s.min, raw)));
           paintSlider(range);
         }
@@ -3597,21 +4170,21 @@
       <div class="act-inner act2-grid">
         <div class="act2-left">
           <p class="act-kicker">\u7B2C 2 \u5E55 \xB7 \u7B2C\u4E00\u5E74</p>
-          <h2 class="act-title">\u51FA\u6E2F\u5341\u4E8C\u4E2A\u6708\uFF0C\u8D26\u672C\u5148\u8BF4\u8BDD</h2>
-          <p class="act-lede">\u60AC\u505C\u8BFB\u53D6\u4EFB\u610F\u6708\u4EFD\uFF0C\u70B9\u51FB\u9489\u4F4F\uFF1B\u53F3\u4FA7\u8D26\u672C\u968F\u6D6E\u6807\u8DF3\u8F6C\u3002</p>
+          <h2 class="act-title">\u7B2C\u4E00\u5E74\uFF0C\u4E24\u6761\u8DEF\u5148\u62C9\u5F00\u591A\u5C11\u5DEE\u8DDD\uFF1F</h2>
+          <p class="interact-hint">\u70B9\u51FB\u66F2\u7EBF\u9501\u5B9A\u6708\u4EFD</p>
           <div class="chart-host" data-chart2></div>
         </div>
         <div class="act2-right">
-          <div class="rhythm-label">\u7ED9\u7B2C\u4E00\u5E74\u6362\u4E00\u79CD\u8282\u594F</div>
+          <div class="rhythm-label">\u8BD5\u4E00\u4E2A\u9996\u5E74\u7B56\u7565</div>
           <div class="rhythm-capsules" role="group" aria-label="\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9">
-            <button class="chip is-on" data-rhythm="base" type="button" aria-pressed="true">\u4FDD\u6301\u539F\u8BA1\u5212</button>
-            <button class="chip" data-rhythm="sprint" type="button" aria-pressed="false">\u7B2C 6 \u6708\u85AA\u8D44\u51B2\u523A +15%</button>
-            <button class="chip" data-rhythm="study" type="button" aria-pressed="false">\u7B2C 6 \u6708\u6559\u80B2\u6295\u5165 \u2212\xA520,000</button>
+            <button class="chip is-on" data-rhythm="base" type="button" aria-pressed="true">\u6309\u539F\u8BA1\u5212</button>
+            <button class="chip" data-rhythm="frugal" type="button" aria-pressed="false">\u5F00\u652F\u7701 15%</button>
+            <button class="chip" data-rhythm="upskill" type="button" aria-pressed="false">\u82B1 1.8 \u4E07\u8FDB\u4FEE \u2192 \u6B21\u5E74\u6DA8\u85AA +15%</button>
           </div>
           <div class="year-end-duo" data-kpis2></div>
           <p class="act-summary" data-insight2></p>
-          <details class="ledger-card">
-            <summary>\u5C55\u5F00\u9010\u6708\u6536\u652F\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</summary>
+          <details class="ledger-card" open>
+            <summary>\u5173\u952E\u6708\u6536\u652F\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</summary>
             <div class="ledger-head">
               <h3 data-ledger-title>\u7B2C 12 \u6708\u822A\u6D77\u8D26\u672C\u4E0E\u4E8B\u4EF6\u6CE8\u8BB0</h3>
               <div class="ledger-switch" role="group" aria-label="\u8D26\u672C\u6708\u4EFD\u5FEB\u6377\u5207\u6362">
@@ -3622,6 +4195,10 @@
             </div>
             <div data-ledger-body></div>
           </details>
+          <div class="act-nav-bar">
+            <button type="button" data-go-act="1">\u2190 \u8FD4\u56DE\u8BBE\u5B9A</button>
+            <button class="primary" type="button" data-go-act="3">\u8FDB\u5165\u7B2C 2 \u5E74\u5B63\u98CE\u6D4B\u8BD5 \u2192</button>
+          </div>
         </div>
       </div>
     </section>`;
@@ -3658,35 +4235,19 @@
           this.renderLedger(this.store.snapshot);
           this.renderChart2(this.store.snapshot);
           this.renderKpis2(this.store.snapshot);
+          const rect = host.getBoundingClientRect();
+          const ripple = document.createElement("span");
+          ripple.className = "chart-lock-ripple";
+          ripple.style.left = `${e.clientX - rect.left}px`;
+          ripple.style.top = `${e.clientY - rect.top}px`;
+          host.appendChild(ripple);
+          ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
         }
       });
       act.querySelectorAll("[data-rhythm]").forEach((b) => {
         b.addEventListener("click", () => {
           const next = b.dataset.rhythm;
-          if (next === this.rhythm) return;
-          this.rhythm = next;
-          for (const side of [0, 1]) {
-            const route = clone5(this.store.snapshot.base[side]);
-            const events = (route.lifeEvents ?? []).filter((e) => e.eventId !== "rhythm-sprint" && e.eventId !== "rhythm-study");
-            if (next === "sprint") events.push({
-              eventId: "rhythm-sprint",
-              eventType: "pay_raise",
-              month: 6,
-              title: "\u7B2C 6 \u6708\u85AA\u8D44\u51B2\u523A +15%",
-              description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u8D77\u59CB\u6708\u85AA\u4E0A\u8C03 15%\u3002",
-              financialImpact: { kind: "income_change", newMonthlyIncome: Math.round(route.monthlyIncome * 1.15) }
-            });
-            if (next === "study") events.push({
-              eventId: "rhythm-study",
-              eventType: "major_purchase",
-              month: 6,
-              title: "\u7B2C 6 \u6708\u6559\u80B2\u6295\u5165 \xA520,000",
-              description: "\u7B2C\u4E00\u5E74\u8282\u594F\u9009\u62E9\uFF1A\u4E00\u6B21\u6027\u6559\u80B2\u6295\u5165\u3002",
-              financialImpact: { kind: "one_time_expense", amount: 2e4 }
-            });
-            route.lifeEvents = events;
-            this.store.setBase(side, route, "rhythm");
-          }
+          this.store.setRhythm(next, "rhythm");
         });
       });
       act.querySelectorAll("[data-ledger]").forEach((b) => {
@@ -3751,11 +4312,9 @@
       ea.classList.toggle("risk-text", a < 0);
       eb.classList.toggle("risk-text", b < 0);
       const d = a - b;
-      const minA = minOfRange(snap.results[0], 1, 12);
-      const minB = minOfRange(snap.results[1], 1, 12);
-      insight.textContent = Math.abs(d) < 500 ? `\u4E00\u5E74\u540E\u51E0\u4E4E\u5E76\u80A9\u3002\u771F\u6B63\u8981\u7559\u610F\u7684\u662F ${minA.amount <= minB.amount ? "A" : "B"} \u5728\u7B2C ${Math.min(minA.atMonth, minB.atMonth)} \u6708\u9644\u8FD1\u7684\u73B0\u91D1\u5E95\u7EBF\u3002` : `\u4E00\u5E74\u540E\uFF0C${d > 0 ? "A" : "B"} \u591A\u7559\u4E0B ${formatIntCNY(Math.abs(d))}\u3002\u8FD9\u4F1A\u6210\u4E3A\u4E0B\u4E00\u6BB5\u9009\u62E9\u7684\u5E95\u6C14\u3002`;
+      insight.textContent = Math.abs(d) < 500 ? "\u7B2C 1 \u5E74\u672B\u51E0\u4E4E\u6301\u5E73\uFF0C\u91CD\u70B9\u770B\u73B0\u91D1\u6700\u4F4E\u70B9\u3002" : `\u7B2C 1 \u5E74\u672B\uFF0C${d > 0 ? "A" : "B"} \u6BD4 ${d > 0 ? "B" : "A"} \u591A\u5B58 ${formatIntCNY(Math.abs(d))}\u3002`;
       this.actEls[2].querySelectorAll("[data-rhythm]").forEach((button) => {
-        const on = button.dataset.rhythm === this.rhythm;
+        const on = button.dataset.rhythm === snap.rhythm;
         button.classList.toggle("is-on", on);
         button.setAttribute("aria-pressed", String(on));
       });
@@ -3792,10 +4351,10 @@
           <div class="ledger-nums">
             <span>\u5165\u8D26 <span class="num">${formatIntCNY(rec.effectiveIncome)}</span></span>
             <span>\u751F\u6D3B\u652F\u51FA <span class="num">${formatIntCNY(rec.livingExpense)}</span></span>
-            <span>\u5927\u989D <span class="num">${formatIntCNY(rec.extraExpense)}</span></span>
+            ${rec.extraExpense !== 0 ? `<span>\u5927\u989D <span class="num">${formatIntCNY(rec.extraExpense)}</span></span>` : ""}
+            ${rec.bonusIncome > 0 ? `<span>\u5E74\u7EC8\u5956 <span class="num good-text">+${formatIntCNY(rec.bonusIncome)}</span></span>` : ""}
             <span>\u6708\u672B <span class="num ${neg ? "risk-text" : ""}">${formatIntCNY(rec.closingSavings)}</span></span>
-          </div>
-          <p class="ledger-events">${evs.length ? `\u25C8 ${evs.map((e) => esc3(e.title)).join("\u3001")}` : "\u5F53\u6708\u65E0\u4E8B\u4EF6 \xB7 \u98CE\u5E73\u6D6A\u9759"}</p>
+          </div>${evs.length ? `<p class="ledger-events">\u25C8 ${evs.map((e) => esc3(e.title)).join("\u3001")}</p>` : ""}
         </div>
       </div>`;
       }).join("");
@@ -3806,31 +4365,38 @@
       <div class="act-inner act3-grid">
         <div class="act3-left">
           <p class="act-kicker">\u7B2C 3 \u5E55 \xB7 \u5B63\u98CE\u53D8\u6570</p>
-          <h2 class="act-title">\u5347\u8D77\u7684\u6BCF\u4E00\u9762\u65D7\uFF0C\u90FD\u4F1A\u6539\u5199\u8D26\u672C</h2>
+          <h2 class="act-title">\u9047\u5230\u610F\u5916\uFF0C\u54EA\u6761\u8DEF\u66F4\u625B\u5F97\u4F4F\uFF1F</h2>
           <div class="target-switch" data-target-switch-group role="group" aria-label="\u538B\u529B\u6D4B\u8BD5\u5BF9\u8C61">
             <span class="meta" style="align-self:center;padding-left:10px">\u6D4B\u8BD5\u5BF9\u8C61</span>
             <button data-target-switch="A" type="button" class="is-on">\u822A\u7EBF A</button>
             <button data-target-switch="B" type="button">\u822A\u7EBF B</button>
             <button data-target-switch="both" type="button">\u53CC\u822A\u7EBF</button>
           </div>
-          <div class="mast-stage" data-target="A">
-            <div class="mast-rope" aria-hidden="true"></div>
+          <p class="interact-hint">\u9009\u76EE\u6807\u8DEF\u7EBF\uFF0C\u70B9\u5361\u7247\u52A0\u538B\u6D4B\u8BD5\uFF08\u518D\u70B9\u64A4\u9500\uFF09</p>
+          <div class="risk-deck" data-target="A">
             <div class="flag-rack">
-              ${FLAGS.map((f) => `<button class="signal-flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:var(--route-a)" title="${esc3(SHOCKS.find((s) => s.id === f.id)?.hint ?? "")}"><strong>${f.label}</strong><span>${f.sub}</span></button>`).join("")}
+              ${FLAGS.map((f) => `<button class="signal-flag" data-flag="${f.id}" type="button" aria-pressed="false" style="--flag-color:var(--route-a)" title="${esc3(f.sub)}">
+                  <span class="flag-top">${pennantSVG()}<em class="flag-state" aria-hidden="true">\u70B9\u51FB\u65BD\u52A0</em></span>
+                  <strong>${f.label}</strong>
+                  <span class="flag-desc">${esc3(f.sub)}</span>
+                </button>`).join("")}
             </div>
           </div>
           <div class="swan-row">
             <button class="primary swan-roll" data-swan-roll type="button">${ICON_DICE} \u968F\u673A\u63B7\u4E00\u679A\u9ED1\u5929\u9E45</button>
             <button data-clear type="button" hidden>\u21BA \u6062\u590D\u98CE\u5E73\u6D6A\u9759</button>
           </div>
-          <p class="swan-announce" data-swan-announce>\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002</p>
+          <p class="swan-announce" data-swan-announce>\u70B9\u4E0A\u65B9\u6309\u94AE\u968F\u673A\u53E0\u52A0\u4E00\u6761\u610F\u5916\u4E8B\u4EF6\uFF08\u88C1\u5458\u3001\u533B\u7597\u3001\u6DA8\u85AA\u7B49\uFF09\u3002</p>
+          <div class="act-nav-bar">
+            <button type="button" data-go-act="2">\u2190 \u7B2C\u4E00\u5E74</button>
+            <button class="primary" type="button" data-go-act="4">\u67E5\u770B 36 \u4E2A\u6708\u5168\u666F\u66F2\u7EBF \u2192</button>
+          </div>
         </div>
         <div class="act3-right">
           <div class="battle-card">
             <span class="battle-eyebrow">\u7B2C 24 \u6708 \xB7 \u6218\u62A5</span>
             <h3 class="battle-headline" data-battle-headline></h3>
             <strong class="battle-delta num" data-battle-value></strong>
-            <p class="sea-condition" data-sea-condition></p>
           </div>
           <div class="shock-tags" data-tags></div>
           <h3 class="stream-title">\u7B2C\u4E8C\u5E74\u4E8B\u4EF6\u6D41 <span class="meta">\u7B2C 13\u201324 \u6708 \xB7 \u5B9E\u65F6</span></h3>
@@ -3847,7 +4413,10 @@
           const stage = act.querySelector("[data-target]");
           stage.dataset.target = this.act3Target;
           const group = act.querySelector("[data-target-switch-group]");
-          group.style.setProperty("--target-color", this.act3Target === "B" ? "var(--route-b)" : this.act3Target === "both" ? "var(--od-ink)" : "var(--route-a)");
+          const targetColor = this.act3Target === "B" ? "var(--route-b)" : this.act3Target === "both" ? "var(--od-ink)" : "var(--route-a)";
+          const targetInk = this.act3Target === "B" ? "var(--route-b)" : this.act3Target === "both" ? "var(--od-ink)" : "var(--od-now-ink)";
+          group.style.setProperty("--target-color", targetColor);
+          group.style.setProperty("--target-ink", targetInk);
           act.querySelectorAll("[data-target-switch]").forEach((x) => {
             x.classList.toggle("is-on", x === b);
             x.setAttribute("aria-pressed", String(x === b));
@@ -3860,6 +4429,7 @@
       });
       const roll = act.querySelector("[data-swan-roll]");
       roll.addEventListener("click", () => {
+        this.opts.onSwanPulse?.();
         roll.classList.remove("is-rolling");
         void roll.offsetWidth;
         roll.classList.add("is-rolling");
@@ -3900,20 +4470,20 @@
         b2.classList.toggle("is-active", on);
         b2.setAttribute("aria-pressed", String(on));
         b2.style.setProperty("--flag-color", color);
+        const state = b2.querySelector(".flag-state");
+        if (state) state.textContent = on ? "\u5DF2\u751F\u6548 \u2713" : "\u70B9\u51FB\u65BD\u52A0";
       });
       act.querySelector("[data-clear]").hidden = snap.shocks.length === 0 && !snap.swan;
       const announce = act.querySelector("[data-swan-announce]");
-      announce.innerHTML = snap.swan ? `${ICON_STORM}${esc3(`${snap.swan.outcome.announce}\uFF08\u843D\u70B9\uFF1A${snap.swan.target === "both" ? "\u4E24\u6761\u822A\u7EBF" : `\u822A\u7EBF ${snap.swan.target}`}\uFF09`)}` : esc3("\u5C1A\u672A\u63B7\u51FA\u9ED1\u5929\u9E45\u3002\u5B83\u53EF\u80FD\u662F\u4E00\u6B21\u88C1\u64A4\uFF0C\u4E5F\u53EF\u80FD\u662F\u4E00\u7B14\u610F\u5916\u4E4B\u8D22\u3002");
+      announce.innerHTML = snap.swan ? `${ICON_STORM}${esc3(`${snap.swan.outcome.announce}\uFF08\u843D\u70B9\uFF1A${snap.swan.target === "both" ? "\u4E24\u6761\u822A\u7EBF" : `\u822A\u7EBF ${snap.swan.target}`}\uFF09`)}` : "\u70B9\u4E0A\u65B9\u6309\u94AE\u968F\u673A\u53E0\u52A0\u4E00\u6761\u610F\u5916\u4E8B\u4EF6\uFF08\u88C1\u5458\u3001\u533B\u7597\u3001\u6DA8\u85AA\u7B49\uFF09\u3002";
       announce.classList.toggle("is-hit", Boolean(snap.swan));
       const headline = act.querySelector("[data-battle-headline]");
       const delta = act.querySelector("[data-battle-value]");
-      const seaCondition = act.querySelector("[data-sea-condition]");
       const tags = act.querySelector("[data-tags]");
       const stream = act.querySelector("[data-stream]");
       if (!snap.results[0] || !snap.results[1]) {
         headline.textContent = "\u8F93\u5165\u5F85\u5B8C\u5584";
         delta.textContent = "";
-        seaCondition.textContent = "";
         tags.innerHTML = "";
         stream.innerHTML = `<p class="panel-note">${esc3(snap.error ?? "\u8F93\u5165\u5F85\u5B8C\u5584")}</p>`;
         this.prevY2 = null;
@@ -3925,11 +4495,10 @@
       const yb = b.yearlySnapshots.find((s) => s.atMonth === 24);
       const d = ya.savings - yb.savings;
       const leader = Math.abs(d) < 500 ? null : d > 0 ? "A" : "B";
-      headline.textContent = leader ? `\u4E24\u5E74\u540E\u5DEE\u8DDD\uFF1A${leader} \u9886\u5148 ${formatIntCNY(Math.abs(d))}` : "\u4E24\u5E74\u540E\uFF0C\u4E24\u6761\u822A\u7EBF\u4ECD\u7AD9\u5728\u540C\u4E00\u6C34\u5E73\u7EBF\u4E0A";
-      tweenNumber(delta, d, (n) => `${n >= 0 ? "A \u2212 B  " : "B \u2212 A  "}${formatIntCNY(Math.abs(n))}`);
-      delta.className = `battle-delta num ${leader === "B" ? "side-b-text" : "side-a-text"}`;
-      const deficitSide = snap.results.some((r) => r.months.some((m) => m.month >= 13 && m.month <= 24 && m.closingSavings < 0));
-      seaCondition.textContent = snap.swan ? "\u9ED1\u5929\u9E45\u5DF2\u7ECF\u843D\u6C34\uFF0C\u6D9F\u6F2A\u6B63\u6CBF\u7740\u7B2C\u4E8C\u5E74\u7684\u8D26\u672C\u6269\u6563\u3002" : snap.shocks.length ? `\u5F53\u524D\u6709 ${snap.shocks.length} \u9762\u538B\u529B\u65D7\u5347\u8D77\uFF0C\u8239\u901F\u4E0D\u53D8\uFF0C\u822A\u7EBF\u5374\u5728\u6539\u5199\u3002` : deficitSide ? "\u6D77\u9762\u4ECD\u5E73\u9759\uFF0C\u4F46\u6C34\u4E0B\u5DF2\u6709\u6697\u7901\uFF1A\u7B2C\u4E8C\u5E74\u51FA\u73B0\u8D44\u91D1\u7F3A\u53E3\u3002" : "\u6D77\u51B5\u5E73\u7A33\u3002\u7EE7\u7EED\u524D\u884C\uFF0C\u6216\u4E3B\u52A8\u7ED9\u672A\u6765\u52A0\u4E00\u70B9\u98CE\u6D6A\u3002";
+      headline.textContent = leader ? `\u7B2C 24 \u6708\uFF1A${leader} \u9886\u5148 ${formatIntCNY(Math.abs(d))}` : "\u7B2C 24 \u6708\uFF1A\u4E24\u7EBF\u57FA\u672C\u6301\u5E73";
+      const deficitMonths = new Set(snap.results.flatMap((r) => r.months.filter((m) => m.month >= 13 && m.month <= 24 && m.closingSavings < 0).map((m) => m.month))).size;
+      delta.textContent = deficitMonths > 0 ? `\u73B0\u91D1\u9884\u8B66 \xB7 \u7F3A\u53E3 ${deficitMonths} \u4E2A\u6708` : "\u6D77\u51B5\u5E73\u7A33 \xB7 \u96F6\u7F3A\u53E3";
+      delta.className = `battle-delta num${deficitMonths > 0 ? " is-warning" : ""}`;
       if (this.prevY2 && ["flag", "swan", "swan-undo", "clear", "clear-one"].includes(source)) {
         const da = ya.savings - this.prevY2[0];
         const db = yb.savings - this.prevY2[1];
@@ -3955,16 +4524,15 @@
       return `<section class="act act-4" data-act="4">
       <div class="act-inner">
         <p class="act-kicker">\u7B2C 4 \u5E55 \xB7 \u4E09\u5E74\u66F2\u7EBF</p>
-        <h2 class="act-title">36 \u4E2A\u6708\uFF0C\u4E24\u6761\u5B58\u6B3E\u66F2\u7EBF\u7684\u5168\u7A0B\u6D77\u56FE</h2>
+        <h2 class="act-title">36 \u4E2A\u6708\u5B58\u6B3E\u8D70\u52BF\u5168\u666F</h2>
+        <div class="act4-balloons" data-balloons aria-label="\u4E09\u5E74\u5E74\u5EA6\u91CC\u7A0B\u7891\u6C14\u7403"></div>
         <div class="act4-grid">
           <div class="act4-left">
             <div class="final-duo" data-kpis4></div>
             <p class="finish-line" data-finish></p>
-            <div class="safety-badge" data-safety></div>
-            <details class="reef-details">
-              <summary>\u67E5\u770B\u98CE\u9669\u6697\u7901</summary>
+            <div class="reef-box">
               <div data-reefs></div>
-            </details>
+            </div>
           </div>
           <div class="act4-right">
             <div class="theater-bar">
@@ -3974,10 +4542,15 @@
               <input type="range" class="race-cursor" data-cursor min="1" max="36" step="0.1" value="36" aria-label="\u64AD\u653E\u8FDB\u5EA6\uFF081\u201336 \u6708\uFF09">
               <span class="meta" data-play-label>\u7B2C 36 \u6708</span>
             </div>
+            <p class="interact-hint">\u60AC\u505C\u67E5\u6708\u660E\u7EC6 \xB7 \u70B9\u51FB\u6682\u505C</p>
             <div class="chart-wrap">
               <div class="chart-host" data-chart4></div>
               <div class="chart-ruler" data-ruler hidden></div>
               <div class="chart-note" data-chart-note hidden></div>
+            </div>
+            <div class="act-nav-bar">
+              <button type="button" data-go-act="3">\u2190 \u5B63\u98CE\u53D8\u6570</button>
+              <button class="primary" type="button" data-go-act="5">\u67E5\u770B\u4E09\u5E74\u5BF9\u6BD4\u7ED3\u8BBA \u2192</button>
             </div>
           </div>
         </div>
@@ -3986,6 +4559,15 @@
     }
     wireAct4() {
       const act = this.actEls[4];
+      act.querySelector("[data-balloons]")?.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-balloon-month]");
+        if (!btn) return;
+        this.playing = false;
+        this.playMonth = Number(btn.dataset.balloonMonth);
+        this.updatePlayUI();
+        this.renderChart4();
+        this.emitRace();
+      });
       const play = act.querySelector("[data-play]");
       play.addEventListener("click", () => {
         if (this.playing) {
@@ -4004,9 +4586,11 @@
         });
       });
       const cursor = act.querySelector("[data-cursor]");
+      paintSlider(cursor);
       cursor.addEventListener("input", () => {
         this.playing = false;
         this.playMonth = Number(cursor.value);
+        paintSlider(cursor);
         this.updatePlayUI();
         this.renderChart4();
         this.emitRace();
@@ -4014,6 +4598,12 @@
       const wrap = act.querySelector(".chart-wrap");
       const ruler = wrap.querySelector("[data-ruler]");
       const note = wrap.querySelector("[data-chart-note]");
+      wrap.addEventListener("pointerdown", () => {
+        if (!this.playing) return;
+        this.playing = false;
+        this.updatePlayUI();
+        this.emitRace();
+      });
       wrap.addEventListener("pointermove", (e) => {
         const snap = this.store.snapshot;
         const host = wrap.querySelector("[data-chart4]");
@@ -4071,7 +4661,43 @@
       play.textContent = this.playing ? "\u23F8 \u6682\u505C" : this.playMonth >= 36 ? "\u25B6 \u91CD\u64AD 36 \u4E2A\u6708\u7ADE\u901F" : "\u25B6 \u64AD\u653E 36 \u4E2A\u6708\u7ADE\u901F";
       play.classList.toggle("is-on", this.playing);
       act.querySelector("[data-cursor]").value = String(this.playMonth);
+      paintSlider(act.querySelector("[data-cursor]"));
       act.querySelector("[data-play-label]").textContent = `\u7B2C ${Math.floor(this.playMonth)} \u6708`;
+      this.syncAct4Balloons();
+      this.renderAct4Race();
+    }
+    startAct4AutoPlay() {
+      const snap = this.store.snapshot;
+      if (!snap.results[0] || !snap.results[1] || !snap.comparison) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        this.playing = false;
+        this.playMonth = 36;
+        this.updatePlayUI();
+        this.renderChart4();
+        this.emitRace();
+        return;
+      }
+      this.playing = false;
+      this.playMonth = 1;
+      this.playing = true;
+      this.updatePlayUI();
+      this.emitRace();
+      this.ensureAct4Loop();
+    }
+    renderAct4Race() {
+      const act = this.actEls[4];
+      if (!act) return;
+      const labelA = act.querySelector("[data-final-label-a]");
+      const labelB = act.querySelector("[data-final-label-b]");
+      const valueA = act.querySelector("[data-final-a]");
+      const valueB = act.querySelector("[data-final-b]");
+      if (!labelA || !labelB || !valueA || !valueB || this.dispA.length === 0 || this.dispB.length === 0) return;
+      const atEnd = this.playMonth >= 36;
+      const month = Math.min(36, Math.floor(this.playMonth));
+      labelA.textContent = atEnd ? "\u822A\u7EBF A \xB7 \u4E09\u5E74\u672B" : `\u822A\u7EBF A \xB7 \u7B2C ${month} \u6708`;
+      labelB.textContent = atEnd ? "\u822A\u7EBF B \xB7 \u4E09\u5E74\u672B" : `\u822A\u7EBF B \xB7 \u7B2C ${month} \u6708`;
+      setNumberNow(valueA, atEnd ? this.dispA[35] : this.interpAt(this.dispA, this.playMonth));
+      setNumberNow(valueB, atEnd ? this.dispB[35] : this.interpAt(this.dispB, this.playMonth));
     }
     interpAt(arr, month) {
       if (arr.length === 0) return 0;
@@ -4107,7 +4733,7 @@
           } else busy = true;
         }
         if (this.playing) {
-          this.playMonth = Math.min(36, this.playMonth + dt * 6 * this.speed);
+          this.playMonth = Math.min(36, this.playMonth + dt * 7.5 * this.speed);
           if (this.playMonth >= 36) this.playing = false;
           this.updatePlayUI();
           this.emitRace();
@@ -4117,6 +4743,7 @@
         if (busy || this.playing) this.act4Raf = requestAnimationFrame(loop);
         else {
           this.act4Raf = 0;
+          this.renderAct4Race();
           this.emitRace();
         }
       };
@@ -4160,25 +4787,49 @@
         aria: "36 \u4E2A\u6708\u5B58\u6B3E\u5168\u7A0B\u66F2\u7EBF"
       });
     }
+    syncAct4Balloons() {
+      this.actEls[4]?.querySelectorAll("[data-balloon-month]").forEach((el) => {
+        const month = Number(el.dataset.balloonMonth);
+        el.classList.toggle("is-reached", this.playMonth >= month - 0.15);
+        el.classList.toggle("is-selected", Math.abs(this.playMonth - month) < 0.6);
+      });
+    }
+    renderAct4Balloons(snap) {
+      const host = this.actEls[4].querySelector("[data-balloons]");
+      if (!snap.results[0] || !snap.results[1]) {
+        host.innerHTML = "";
+        return;
+      }
+      host.innerHTML = [12, 24, 36].map((month, idx) => {
+        const a = snap.results[0].yearlySnapshots.find((s) => s.atMonth === month).savings;
+        const b = snap.results[1].yearlySnapshots.find((s) => s.atMonth === month).savings;
+        const gap = a - b;
+        const tone = Math.abs(gap) < 500 ? "even" : gap > 0 ? "a" : "b";
+        const label = tone === "even" ? "\u6253\u5E73" : `${tone.toUpperCase()} +${shortWan(Math.abs(gap))}`;
+        return `<button type="button" class="sky-balloon sky-balloon-${idx} tone-${tone}" data-balloon-month="${month}" title="\u70B9\u51FB\u5B9A\u683C\u7B2C ${month} \u6708">
+        ${milestoneBalloonSVG(tone)}<span class="balloon-tag"><span class="balloon-year">\u7B2C ${idx + 1} \u5E74</span><strong class="balloon-gap num">${label}</strong></span>
+      </button>`;
+      }).join("");
+      this.syncAct4Balloons();
+    }
     renderAct4(snap) {
       const act = this.actEls[4];
       const kpis = act.querySelector("[data-kpis4]");
       const finish = act.querySelector("[data-finish]");
-      const safety = act.querySelector("[data-safety]");
       const reefs = act.querySelector("[data-reefs]");
       if (!snap.results[0] || !snap.results[1] || !snap.comparison) {
         kpis.innerHTML = "";
         finish.textContent = "";
-        safety.textContent = "";
         reefs.innerHTML = "";
+        act.querySelector("[data-balloons]").innerHTML = "";
         this.dispA = [];
         this.dispB = [];
         this.renderChart4();
         return;
       }
       if (!kpis.querySelector("[data-final-a]")) {
-        kpis.innerHTML = `<div class="final-number"><span>\u822A\u7EBF A \xB7 \u4E09\u5E74\u672B</span><strong class="side-a-text num" data-final-a>\xA50</strong></div>
-        <div class="final-number"><span>\u822A\u7EBF B \xB7 \u4E09\u5E74\u672B</span><strong class="side-b-text num" data-final-b>\xA50</strong></div>`;
+        kpis.innerHTML = `<div class="final-number"><span data-final-label-a>\u822A\u7EBF A \xB7 \u4E09\u5E74\u672B</span><strong class="side-a-text num" data-final-a>\xA50</strong></div>
+        <div class="final-number"><span data-final-label-b>\u822A\u7EBF B \xB7 \u4E09\u5E74\u672B</span><strong class="side-b-text num" data-final-b>\xA50</strong></div>`;
       }
       const a = snap.results[0];
       const b = snap.results[1];
@@ -4190,47 +4841,50 @@
       fb.classList.toggle("risk-text", b.totals.finalSavings < 0);
       const gap = a.totals.finalSavings - b.totals.finalSavings;
       finish.textContent = Math.abs(gap) < 500 ? "\u4E24\u6761\u822A\u7EBF\u540C\u65F6\u5230\u6E2F\uFF0C\u5B58\u6B3E\u6CA1\u6709\u5206\u51FA\u80DC\u8D1F\u3002" : `${gap > 0 ? "\u822A\u7EBF A" : "\u822A\u7EBF B"} \u5148\u62B5\u8FBE\u66F4\u5BBD\u7684\u7EC8\u70B9\uFF0C\u591A\u7559\u4E0B ${formatIntCNY(Math.abs(gap))}\u3002`;
-      const safer = a.totals.minBalance.amount >= b.totals.minBalance.amount ? 0 : 1;
-      safety.innerHTML = `<span>${safer === 0 ? "A" : "B"} \u7684\u73B0\u91D1\u5E95\u7EBF\u66F4\u9AD8</span><strong class="num">${formatIntCNY(snap.results[safer].totals.minBalance.amount)}</strong>`;
       const rc = snap.comparison.riskComparison;
       const { verdict } = fullDiagnosis(snap.comparison, snap.effective);
       const side = (i) => {
         const res = snap.results[i];
         const prof = i === 0 ? rc.routeA : rc.routeB;
         const cls = i === 0 ? "side-a-text" : "side-b-text";
-        return `<p><strong class="${cls}">\u822A\u7EBF ${i === 0 ? "A" : "B"} \xB7 ${esc3(res.routeName)}</strong></p>
-        <p class="meta">\u5931\u4E1A/\u7A7A\u7A97 ${prof.unemploymentMonths} \u4E2A\u6708 \xB7 \u8D44\u91D1\u8F6C\u8D1F ${prof.negativeBalanceMonths} \u4E2A\u6708 \xB7 \u5927\u989D\u652F\u51FA ${prof.majorExpenseCount} \u7B14\u5408\u8BA1 ${formatIntCNY(prof.majorExpenseTotal)}</p>
-        <p class="danger-item ${verdict.danger[i].broke ? "is-broke" : ""}">${verdict.danger[i].broke ? "\u25B2" : "\u25C8"} ${esc3(verdict.danger[i].message)}</p>`;
+        const broke = verdict.danger[i].broke;
+        return `<div class="reef-row ${broke ? "is-broke" : ""}">
+        <strong class="${cls}">\u822A\u7EBF ${i === 0 ? "A" : "B"}</strong>
+        <span>\u6700\u4F4E ${formatIntCNY(res.totals.minBalance.amount)}\uFF08\u7B2C${res.totals.minBalance.atMonth}\u6708\uFF09\xB7 \u7F3A\u53E3 ${prof.negativeBalanceMonths}\u6708 \xB7 \u7A7A\u7A97 ${prof.unemploymentMonths}\u6708</span>
+      </div>`;
       };
       reefs.innerHTML = side(0) + side(1);
       this.startMorph(a.months.map((m) => m.closingSavings), b.months.map((m) => m.closingSavings));
+      this.renderAct4Balloons(snap);
     }
-    /* ================= 第 5 幕 · 终局判决 ================= */
+    /* ================= 第 5 幕 · 三年复盘 ================= */
     act5HTML() {
       return `<section class="act act-5" data-act="5">
       <div class="act-inner">
-        <p class="act-kicker">\u7B2C 5 \u5E55 \xB7 \u7EC8\u5C40\u5224\u51B3</p>
-        <h2 class="act-title">\u822A\u6D77\u65E5\u5FD7\u7684\u6700\u540E\u4E00\u9875</h2>
+        <p class="act-kicker">\u7B2C 5 \u5E55 \xB7 \u4E09\u5E74\u590D\u76D8</p>
+        <h2 class="act-title">\u4E09\u5E74\u5BF9\u6BD4\u7ED3\u8BBA\u4E0E\u53CD\u8D85\u6761\u4EF6</h2>
         <div class="log-duo">
           <div class="log-page">
-            <h3>\u822A\u6D77\u5224\u51B3\u4E66</h3>
+            <h3>\u4E09\u5E74\u8D26\u672C\u603B\u89C8</h3>
             <div class="wind-notice" data-wind-notice role="status" hidden></div>
             <p class="verdict-headline" data-headline></p>
             <div data-danger></div>
-            <h3 data-opp-title>\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931</h3>
+            <h3 data-opp-title>\u5404\u81EA\u4F18\u52BF</h3>
             <div class="opp-duo" data-opp></div>
             <div class="stamp" data-stamp><span data-stamp-text>\u7A33\u5065\u8FDC\u822A</span><small data-stamp-name></small></div>
           </div>
           <div class="act5-right">
             <div class="catchup-card">
-              <h3>\u53CD\u8F6C\u4E34\u754C\u70B9\u53CD\u63A8\u5668</h3>
+              <h3>\u600E\u6837\u624D\u80FD\u53CD\u8D85\uFF1F</h3>
               <p class="meta" data-cu-gap></p>
+              <div class="apply-undo-bar" data-apply-undo role="status" hidden></div>
               <div data-cu-sides></div>
             </div>
             <div class="log-actions">
-              <button class="primary" data-postcard type="button">${ICON_POSTCARD} \u4FDD\u5B58\u822A\u6D77\u5224\u51B3\u660E\u4FE1\u7247\uFF08PNG\uFF09</button>
-              <button data-restart type="button">\u2190 \u56DE\u5230\u8D77\u70B9\u4FEE\u6539</button>
-              <button data-open-drawer type="button">${ICON_SLIDERS} \u5FAE\u8C03\u53C2\u6570\u4E0E\u4E8B\u4EF6</button>
+              <button class="primary" data-postcard type="button">${ICON_POSTCARD} \u4FDD\u5B58\u4E09\u5E74\u5BF9\u6BD4\u660E\u4FE1\u7247\uFF08PNG\uFF09</button>
+              <button data-restart type="button">\u2190 \u91CD\u9009\u5267\u672C</button>
+              <button data-open-drawer type="button">${ICON_SLIDERS} \u8C03\u6574\u53C2\u6570/\u4E8B\u4EF6</button>
+              <button class="act5-to-finale" type="button" data-go-act="6">\u524D\u5F80\u7EC8\u7AE0\u5C0F\u7ED3 \u2192</button>
             </div>
           </div>
         </div>
@@ -4246,22 +4900,68 @@
       act.querySelector("[data-wind-notice]").addEventListener("click", (e) => {
         if (e.target.closest("[data-clear-wind]")) this.store.clearShocks("clear-wind");
       });
+      act.querySelector("[data-apply-undo]").addEventListener("click", (e) => {
+        if (!e.target.closest("[data-undo-apply]") || !this.appliedCatchUp) return;
+        const prev = this.appliedCatchUp;
+        this.appliedCatchUp = null;
+        this.store.setBase(prev.side, prev.prevRoute, "undo-catchup");
+      });
       act.querySelector("[data-cu-sides]").addEventListener("click", (e) => {
+        const apply = e.target.closest("[data-apply-income]");
+        if (apply) {
+          const snap2 = this.store.snapshot;
+          if (!snap2.comparison) return;
+          const loserIdx = snap2.comparison.differences.finalSavings > 0 ? 1 : 0;
+          const targetIncome = Number(apply.dataset.applyIncome);
+          const updated = linkedIncomeRoute(snap2.base[loserIdx], targetIncome);
+          this.appliedCatchUp = {
+            side: loserIdx,
+            prevRoute: clone4(snap2.base[loserIdx]),
+            routeName: snap2.base[loserIdx].routeName,
+            targetIncome
+          };
+          this.store.setBase(loserIdx, updated, "apply-catchup");
+          return;
+        }
         const probe = e.target.closest("[data-probe]");
         if (!probe) return;
         const snap = this.store.snapshot;
         if (probe.dataset.probe === "income-a") {
-          const route = clone5(snap.base[0]);
+          const route = clone4(snap.base[0]);
           route.monthlyIncome += 2e3;
           this.store.setBase(0, route, "probe");
         } else if (probe.dataset.probe === "expense-b") {
-          const route = clone5(snap.base[1]);
+          const route = clone4(snap.base[1]);
           route.monthlyExpense = Math.max(0, route.monthlyExpense - 1e3);
           this.store.setBase(1, route, "probe");
         } else if (probe.dataset.probe === "gap-a") {
           this.store.toggleShock("gap3", "A", "probe");
         }
       });
+    }
+    /* ================= 第 6 幕 · 彼岸停泊 ================= */
+    act6HTML() {
+      return `<section class="act act-6" data-act="6" aria-labelledby="closing-title">
+      <div class="act-inner closing-content">
+        <div class="closing-logo closing-reveal" style="--li:0">${logoSVG()}</div>
+        <p class="act-kicker closing-reveal" style="--li:1">\u7B2C 6 \u5E55 \xB7 \u5F7C\u5CB8\u505C\u6CCA</p>
+        <h2 class="closing-declaration" id="closing-title"><span class="nowrap closing-line" style="--li:2">\u4EBA\u751F\u6CA1\u6709\u6807\u51C6\u7B54\u6848\uFF0C</span><span class="nowrap closing-line" style="--li:3">\u4F46\u7B97\u6E05\u4EE3\u4EF7\u540E\uFF0C</span><span class="nowrap closing-line" style="--li:4">\u6BCF\u4E00\u6B65\u90FD\u662F\u4F60\u7684\u9009\u62E9\u3002</span></h2>
+        <p class="closing-summary closing-reveal" style="--li:5" data-closing-summary>\u822A\u7EBF\u6B63\u5728\u7B49\u5F85\u4E00\u4EFD\u5B8C\u6574\u7684\u8D77\u70B9\u3002</p>
+        <div class="closing-actions closing-reveal" style="--li:6">
+          <button class="primary" data-closing-postcard type="button">${ICON_POSTCARD} \u4FDD\u5B58\u4E09\u5E74\u5BF9\u6BD4\u660E\u4FE1\u7247 PNG</button>
+          <button data-closing-return type="button">\u56DE\u5230\u5E8F\u5E55</button>
+          <button data-closing-ledger type="button">${ICON_SLIDERS} \u67E5\u770B 36 \u4E2A\u6708\u660E\u7EC6</button>
+        </div>
+        <p class="closing-footer closing-reveal" style="--li:7"><span>One Decision \xB7 \u53E6\u4E00\u6761\u822A\u7EBF</span> <span class="closing-sep" aria-hidden="true">\xB7</span> <span>\u732E\u7ED9\u6BCF\u4E00\u4E2A\u6B63\u5728\u505A\u51B3\u5B9A\u7684\u4EBA</span></p>
+      </div>
+    </section>`;
+    }
+    wireAct6() {
+      const act = this.actEls[6];
+      const postcard = act.querySelector("[data-closing-postcard]");
+      postcard.addEventListener("click", () => void this.savePostcard(postcard));
+      act.querySelector("[data-closing-return]")?.addEventListener("click", () => this.opts.onRestart());
+      act.querySelector("[data-closing-ledger]")?.addEventListener("click", () => this.opts.onOpenLedger());
     }
     async savePostcard(button) {
       if (button.disabled) return;
@@ -4273,7 +4973,7 @@
       if (saved) {
         button.classList.remove("is-generating");
         button.classList.add("is-saved");
-        button.textContent = "\u660E\u4FE1\u7247\u5DF2\u4FDD\u5B58";
+        button.textContent = "\u2713 \u5DF2\u4FDD\u5B58";
         window.setTimeout(() => {
           button.classList.remove("is-saved");
           button.innerHTML = original;
@@ -4286,8 +4986,11 @@
       }
     }
     renderClosing(snap) {
-      const summary = document.querySelector("[data-closing-summary]");
-      if (!summary) return;
+      const act = this.actEls[6];
+      const summary = act?.querySelector("[data-closing-summary]");
+      const postcard = act?.querySelector("[data-closing-postcard]");
+      if (!summary || !postcard) return;
+      postcard.disabled = !snap.comparison;
       if (!snap.comparison) {
         summary.textContent = "\u822A\u7EBF\u4ECD\u5728\u7B49\u5F85\u4E00\u4EFD\u5B8C\u6574\u7684\u8D77\u70B9\u3002";
         return;
@@ -4296,8 +4999,9 @@
       const gap = Math.abs(d) < 500 ? "\u4E09\u5E74\u540E\uFF0C\u5B58\u6B3E\u6253\u5E73\uFF1B\u5DEE\u5F02\u7559\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u91CC\u3002" : `\u4E09\u5E74\u540E\uFF0C${d > 0 ? snap.base[0].routeName : snap.base[1].routeName} \u591A\u7559\u4E0B ${formatIntCNY(Math.abs(d))}\u3002`;
       summary.textContent = `${snap.base[0].routeName} \u4E0E ${snap.base[1].routeName} \xB7 ${gap}`;
     }
-    cuSideHTML(label, s, kind, sideCls) {
+    cuSideHTML(label, s, kind, sideCls, routeName) {
       if (s.status === "even") return "";
+      const sideLetter = sideCls === "side-a" ? "A" : "B";
       const ok = s.status === "ok";
       const delta = ok && s.required !== null ? kind === "income" ? s.required - s.current : s.current - s.required : 0;
       const rawMax = Math.max(s.current, s.required ?? 0, 1) * 1.12;
@@ -4309,34 +5013,36 @@
       const criticalLegend = required !== null ? `<span><i class="legend-critical"></i>\u4E34\u754C ${formatIntCNY(required)}</span>` : "";
       const currentLegend = `<span><i class="legend-current"></i>\u5F53\u524D ${formatIntCNY(s.current)}</span>`;
       const legends = required !== null && required < s.current ? criticalLegend + currentLegend : currentLegend + criticalLegend;
+      const apply = kind === "income" && ok && required !== null ? `<button class="cu-apply-btn" type="button" data-apply-income="${required}" title="\u628A\u822A\u7EBF ${sideLetter} \u8D77\u59CB\u6708\u85AA\u8BBE\u4E3A ${formatIntCNY(required)} \u5E76\u5B9E\u65F6\u91CD\u7B97\uFF0C\u53EF\u4E00\u952E\u6062\u590D">\u8BBE\u4E3A\u822A\u7EBF ${sideLetter} \u6708\u85AA\u8BD5\u7B97 \u2192</button>` : "";
+      const plainMessage = kind === "income" && ok && required !== null ? `\u628A\u300C${routeName}\u300D\u8D77\u85AA\u63D0\u5230 ${formatIntCNY(required)}\uFF08\u540E\u671F\u8C03\u85AA\u540C\u6B65\u4E0A\u6D6E\uFF09\u5373\u53EF\u8FFD\u5E73\uFF1B\u70B9\u4E0A\u65B9\u6309\u94AE\u7ACB\u5373\u6309\u6B64\u6708\u85AA\u91CD\u7B97\u3002` : s.message;
       return `<div class="cu-side ${sideCls}">
       <span class="cu-label">${label}</span>
-      <div class="cu-value num">${value}</div>
+      <div class="cu-value num">${value}${apply}</div>
       ${s.required !== null ? `<div class="cu-legend">${legends}</div>
       <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark" style="left:${markPct.toFixed(1)}%"></i></div>
       <div class="cu-scale"><span>\xA50</span><span>${formatIntCNY(scaleMax)}</span></div>` : ""}
-      <p class="cu-msg">${esc3(s.message)}</p>
+      <p class="cu-msg">${esc3(plainMessage)}</p>
     </div>`;
     }
-    cuReverseHTML(r, sideCls) {
+    cuReverseHTML(r, sideCls, routeName) {
       const rawMax = Math.max(r.current, r.guard, 1) * 1.12;
       const scaleMax = Math.max(5e3, Math.ceil(rawMax / 5e3) * 5e3);
       const fillPct = Math.min(100, r.current / scaleMax * 100);
       const markPct = Math.min(100, r.guard / scaleMax * 100);
       return `<div class="cu-side is-reverse ${sideCls}">
-      <span class="cu-label">\u53CD\u5411\u5B88\u64C2 \xB7 \u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF</span>
+      <span class="cu-label">\u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF</span>
       <div class="cu-value num">${formatIntCNY(r.guard)}<small class="risk-text">\u964D\u81F3\u6B64\u7EBF\u4EE5\u4E0B\u5C06\u88AB\u53CD\u8D85</small></div>
       <div class="cu-legend"><span><i class="legend-critical"></i>\u4E34\u754C ${formatIntCNY(r.guard)}</span><span><i class="legend-current"></i>\u5F53\u524D ${formatIntCNY(r.current)}</span></div>
       <div class="cu-track"><div class="cu-fill" style="width:${fillPct.toFixed(1)}%"></div><i class="cu-mark is-current" style="left:${fillPct.toFixed(1)}%"></i><i class="cu-mark is-risk" style="left:${markPct.toFixed(1)}%"></i></div>
       <div class="cu-scale"><span>\xA50</span><span>${formatIntCNY(scaleMax)}</span></div>
-      <p class="cu-msg">${esc3(r.message)}</p>
+      <p class="cu-msg">\u300C${esc3(routeName)}\u300D\u8D77\u85AA\u8DCC\u7834 ${formatIntCNY(r.guard)} \u5C06\u88AB\u53CD\u8D85</p>
     </div>`;
     }
     tieBreakHTML(snap) {
       const gapActive = this.store.isShockActive("gap3", "A");
       return `<div class="tie-break">
-      <h4>\u65D7\u9F13\u76F8\u5F53 \xB7 \u6253\u7834\u50F5\u5C40</h4>
-      <p class="tie-break-copy">\u4E09\u5E74\u540E\u51E0\u4E4E\u7AD9\u5728\u540C\u4E00\u6761\u7EBF\u4E0A\u3002\u70B9\u4E00\u9879\u5C0F\u53D8\u91CF\uFF0C\u8BA9\u771F\u5B9E\u8D26\u672C\u7EE7\u7EED\u56DE\u7B54\u3002</p>
+      <h4>\u8BD5\u7740\u6253\u7834\u50F5\u5C40</h4>
+      <p class="tie-break-copy">\u70B9\u4E00\u9879\u5C0F\u53D8\u91CF\uFF0C\u8BA9\u771F\u5B9E\u8D26\u672C\u7EE7\u7EED\u56DE\u7B54\u3002</p>
       <div class="probe-list">
         <button class="probe-button side-a" data-probe="income-a" type="button"><strong>\u5982\u679C\u822A\u7EBF A \u6708\u85AA\u591A \xA52,000</strong><span>\u2192</span></button>
         <button class="probe-button side-b" data-probe="expense-b" type="button"><strong>\u5982\u679C\u822A\u7EBF B \u6BCF\u6708\u7701\u4E0B \xA51,000</strong><span>\u2192</span></button>
@@ -4352,11 +5058,19 @@
       const opp = act.querySelector("[data-opp]");
       const cuGap = act.querySelector("[data-cu-gap]");
       const cuSides = act.querySelector("[data-cu-sides]");
+      const undoApply = act.querySelector("[data-apply-undo]");
       const stampText = act.querySelector("[data-stamp-text]");
       const stampName = act.querySelector("[data-stamp-name]");
       const pc = act.querySelector("[data-postcard]");
       const notice = act.querySelector("[data-wind-notice]");
       const windSummary = activeShockSummary(snap.shocks, snap.swan);
+      if (this.appliedCatchUp) {
+        undoApply.hidden = false;
+        undoApply.innerHTML = `<span>\u5DF2\u4E34\u65F6\u5C06\u822A\u7EBF ${this.appliedCatchUp.side === 0 ? "A" : "B"} \u8D77\u85AA\u8BBE\u4E3A ${formatIntCNY(this.appliedCatchUp.targetIncome)} \u91CD\u7B97</span><button type="button" data-undo-apply>\u21BA \u6062\u590D\u539F\u6708\u85AA</button>`;
+      } else {
+        undoApply.hidden = true;
+        undoApply.innerHTML = "";
+      }
       notice.hidden = !windSummary;
       notice.innerHTML = windSummary ? `<span>\u5DF2\u8BA1\u5165\u98CE\u5411\u6D4B\u8BD5\uFF1A${esc3(windSummary)}</span><button type="button" data-clear-wind aria-label="\u6062\u590D\u57FA\u51C6\u5BF9\u6BD4">\xD7 \u6062\u590D\u57FA\u51C6\u5BF9\u6BD4</button>` : "";
       if (!snap.comparison) {
@@ -4370,24 +5084,30 @@
       }
       pc.disabled = false;
       const { verdict, catchUp } = fullDiagnosis(snap.comparison, snap.effective);
-      const even = Math.abs(snap.comparison.differences.finalSavings) < 500;
-      headline.textContent = even ? "\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5B58\u6B3E\u6253\u5E73\uFF08\u5DEE\u989D \xA50\uFF09\uFF0C\u80DC\u8D1F\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u3002" : verdict.headline;
+      const absDiff = Math.abs(snap.comparison.differences.finalSavings);
+      const even = absDiff < 500;
+      headline.textContent = even ? `\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5B58\u6B3E\u6253\u5E73\uFF08\u5DEE\u989D ${formatIntCNY(absDiff)}\uFF09\uFF0C\u80DC\u8D1F\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u3002` : verdict.headline;
       stampText.textContent = verdict.stamp;
       stampName.textContent = verdict.winnerName;
-      const brokeSides = snap.results.map((result, side) => {
-        const first = result?.months.find((month) => month.closingSavings < 0);
-        return first ? `\u822A\u7EBF ${side === 0 ? "A" : "B"} \u5728\u7B2C ${first.month} \u6708\u51FA\u73B0\u8D44\u91D1\u7F3A\u53E3` : "";
+      const cashLines = snap.results.map((result, side) => {
+        if (!result) return "";
+        const min = result.totals.minBalance;
+        return `${side === 0 ? "A" : "B"} ${formatIntCNY(min.amount)}\uFF08\u7B2C${min.atMonth}\u6708\uFF09`;
       }).filter(Boolean);
-      danger.innerHTML = even ? `<p class="danger-item">${brokeSides.length ? brokeSides.join("\uFF1B") : "\u4E24\u6761\u822A\u7EBF\u5168\u7A0B\u90FD\u5B88\u4F4F\u4E86 0 \u5143\u73B0\u91D1\u5E95\u7EBF"}\u3002</p>` : verdict.danger.map((d) => `<p class="danger-item ${d.broke ? "is-broke" : ""}">${d.broke ? "\u25B2" : "\u25C8"} ${esc3(d.message)}</p>`).join("");
-      const page = (name, list, cls) => `
+      const breakLines = snap.results.flatMap((result, side) => {
+        if (!result) return [];
+        const first = result.months.find((month) => month.closingSavings < 0);
+        if (!first) return [];
+        const worst = result.months.reduce((low, month) => month.closingSavings < low.closingSavings ? month : low, first);
+        return [`${side === 0 ? "A" : "B"} \u7B2C${first.month}\u6708\u65AD\u88C2 \xB7 \u7F3A\u53E3 ${formatIntCNY(Math.abs(worst.closingSavings))}\uFF08\u7B2C${worst.month}\u6708\uFF09`];
+      });
+      danger.innerHTML = `<p class="danger-item ${breakLines.length ? "is-broke" : ""}">\u73B0\u91D1\u5E95\u7EBF\uFF1A${cashLines.join(" \xB7 ")}${breakLines.length ? `\uFF1B${breakLines.join("\uFF1B")}` : " \xB7 \u5168\u7A0B\u672A\u65AD\u88C2"}</p>`;
+      const winCol = (name, gained, cls) => `
       <div class="opp-col">
         <h4 class="${cls}">${esc3(name)}</h4>
-        <p class="opp-label">\u5F97\u5230</p>
-        <ul>${list.gained.map((g) => `<li>${esc3(g)}</li>`).join("")}</ul>
-        <p class="opp-label">\u653E\u5F03</p>
-        <ul>${list.gaveUp.map((g) => `<li>${esc3(g)}</li>`).join("")}</ul>
+        <ul>${gained.slice(0, 3).map((g) => `<li>${esc3(g)}</li>`).join("")}</ul>
       </div>`;
-      oppTitle.textContent = even ? "\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F" : "\u673A\u4F1A\u6210\u672C \xB7 \u5F97\u4E0E\u5931";
+      oppTitle.textContent = "\u5404\u81EA\u4F18\u52BF";
       opp.innerHTML = even ? [0, 1].map((side) => {
         const base = snap.base[side];
         const result = snap.results[side];
@@ -4396,34 +5116,44 @@
           <p class="ledger-events">\u73B0\u91D1\u5E95\u7EBF ${formatIntCNY(result.totals.minBalance.amount)}</p>
           <p class="ledger-events">\u6BCF\u6708\u751F\u6D3B\u652F\u51FA ${formatIntCNY(base.monthlyExpense ?? 0)}</p>
         </div>`;
-      }).join("") : page(`\u9009 A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a, "side-a-text") + page(`\u9009 B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b, "side-b-text");
+      }).join("") : winCol(`A \xB7 ${snap.base[0].routeName}`, verdict.opportunity.a.gained, "side-a-text") + winCol(`B \xB7 ${snap.base[1].routeName}`, verdict.opportunity.b.gained, "side-b-text");
       if (!catchUp) {
         cuGap.textContent = "";
         cuSides.innerHTML = "";
         return;
       }
-      cuGap.textContent = catchUp.status === "even" ? `\u4E24\u6761\u822A\u7EBF\u4E09\u5E74\u672B\u5DEE\u989D ${formatIntCNY(Math.abs(catchUp.gap))}` : `\u843D\u540E\u65B9\u89C6\u89D2 \xB7 \u4E09\u5E74\u672B\u5DEE\u989D ${formatIntCNY(Math.abs(catchUp.gap))} \xB7 \u4E8C\u5206\u6CD5\u5B9E\u65F6\u53CD\u63A8`;
+      cuGap.textContent = catchUp.status === "even" ? "\u4E24\u8239\u4E09\u5E74\u672B\u5B58\u6B3E\u5DEE\u989D\u4E0D\u8DB3 \xA5500" : `\u843D\u540E\u65B9\u53CD\u8D85\u6761\u4EF6\uFF08\u5DEE\u989D ${formatIntCNY(Math.abs(catchUp.gap))}\uFF09`;
       const loserCls = snap.comparison.differences.finalSavings > 0 ? "side-b" : "side-a";
       const winnerCls = loserCls === "side-b" ? "side-a" : "side-b";
-      const secondLever = catchUp.reverse ? this.cuReverseHTML(catchUp.reverse, winnerCls) + '<p class="cu-switch-note">\u6CE8\uFF1A\u5355\u7EAF\u538B\u7F29\u843D\u540E\u65B9\u6708\u652F\u51FA\u65E0\u6CD5\u8FFD\u5E73\uFF0C\u5DF2\u81EA\u52A8\u5207\u6362\u4E3A\u9886\u5148\u65B9\u964D\u85AA\u8B66\u6212\u7EBF\u3002</p>' : this.cuSideHTML("\u652F\u51FA\u6760\u6746 \xB7 \u6BCF\u6708\u652F\u51FA\u9700\u538B\u5230", catchUp.expense, "expense", loserCls);
-      cuSides.innerHTML = catchUp.status === "even" ? `<p class="cu-msg good-text">${esc3(catchUp.income.message)}</p>${this.tieBreakHTML(snap)}` : this.cuSideHTML("\u6708\u85AA\u6760\u6746 \xB7 \u8D77\u59CB\u6708\u85AA\u9700\u63D0\u5230", catchUp.income, "income", loserCls) + secondLever;
+      const secondLever = catchUp.reverse ? this.cuReverseHTML(catchUp.reverse, winnerCls, snap.base[winnerCls === "side-a" ? 0 : 1].routeName) : this.cuSideHTML("\u6BCF\u6708\u652F\u51FA\u9700\u538B\u5230", catchUp.expense, "expense", loserCls, snap.base[loserCls === "side-a" ? 0 : 1].routeName);
+      cuSides.innerHTML = catchUp.status === "even" ? `<p class="cu-msg good-text">\u65D7\u9F13\u76F8\u5F53\uFF0C\u65E0\u9700\u8FFD\u8D76\uFF1B\u80DC\u8D1F\u5728\u98CE\u9669\u4E0E\u751F\u6D3B\u8282\u594F\u3002</p>${this.tieBreakHTML(snap)}` : this.cuSideHTML("\u52A0\u85AA\u8FFD\u5E73\u7EBF", catchUp.income, "income", loserCls, snap.base[loserCls === "side-a" ? 0 : 1].routeName) + secondLever;
     }
     /* ================= 动态渲染 / 场景同步 / 美术锚定 ================= */
     renderDynamic(snap, source) {
       const preview = this.actEls[1].querySelector("[data-preview]");
       const previewWrap = this.actEls[1].querySelector("[data-preview-wrap]");
       const previewWarning = this.actEls[1].querySelector("[data-preview-warning]");
-      const netA = snap.base[0].monthlyIncome - snap.base[0].monthlyExpense;
-      const netB = snap.base[1].monthlyIncome - snap.base[1].monthlyExpense;
-      preview.textContent = `A ${formatIntCNY(netA)} / B ${formatIntCNY(netB)} \u6BCF\u6708`;
-      const short = netA < 0 || netB < 0;
-      preview.classList.toggle("risk-text", short);
+      const nets = [0, 1].map((side) => {
+        const res = snap.results[side];
+        return res ? Math.round((res.months[11].closingSavings - (snap.base[side]?.initialSavings ?? 0)) / 12) : 0;
+      });
+      const short = snap.results.every(Boolean) && nets.some((net) => net < 0);
+      preview.innerHTML = [0, 1].map((side) => `<span data-preview-net="${nets[side]}" class="${nets[side] < 0 ? "risk-text" : ""}">${side === 0 ? "A" : "B"} ${formatIntCNY(nets[side])}</span>`).join(" \xB7 ");
+      preview.classList.remove("risk-text");
       previewWrap.classList.toggle("is-short", short);
       previewWarning.hidden = !short;
       if (short) {
-        const sides = [netA < 0 ? "A" : "", netB < 0 ? "B" : ""].filter(Boolean).join(" \u4E0E ");
-        preview.title = `\u822A\u7EBF ${sides} \u5F53\u524D\u6BCF\u6708\u5165\u4E0D\u6577\u51FA\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002`;
-      } else preview.title = "\u6309\u5F53\u524D\u6536\u5165\u4E0E\u5F00\u652F\uFF0C\u5C1A\u672A\u8BA1\u5165\u4EBA\u751F\u4E8B\u4EF6\u3002";
+        const sides = nets.map((net, side) => net < 0 ? side === 0 ? "A" : "B" : "").filter(Boolean).join(" \u4E0E ");
+        preview.title = `\u822A\u7EBF ${sides} \u9996\u5E74\u6708\u5747\u51C0\u589E\u4E3A\u8D1F\uFF0C\u5148\u8C03\u6574\u6536\u5165\u6216\u5F00\u652F\u518D\u542F\u822A\u3002`;
+      } else preview.title = "\u6309\u9996\u5E74\u771F\u5B9E\u8D26\u672C\u8BA1\u7B97\uFF0C\u5305\u542B\u9884\u7F6E\u4E8B\u4EF6\u3001\u5E74\u7EC8\u5956\u4E0E\u8D44\u91D1\u5229\u606F\u3002";
+      for (const side of [0, 1]) {
+        const route = snap.base[side];
+        const events = route.lifeEvents ?? [];
+        const peek = this.actEls[1].querySelector(`[data-card-events="${side}"]`);
+        const summary = `${events.length ? "\u542B" : "\u6682\u65E0"} ${events.length} \u4E2A\u9884\u8BBE\u8282\u70B9 \xB7 \u5E74\u7EC8 ${route.annualBonusMonths ?? 0} \u85AA \xB7 \u7406\u8D22 ${Math.round((route.savingsYieldRate ?? 0) * 1e3) / 10}%`;
+        const editLabel = events.length ? "\u67E5\u770B/\u4FEE\u6539 \u2197" : "\u6DFB\u52A0\u8282\u70B9 \u2197";
+        peek.innerHTML = `<div><span>${summary}</span></div><button type="button" class="peek-edit-btn" data-open-drawer-side="${side}">${editLabel}</button>`;
+      }
       this.renderChart2(snap);
       this.renderKpis2(snap);
       this.renderLedger(snap);
@@ -4473,6 +5203,7 @@
     }
     /** 数据天气 + 小船探查数据 + 连续月份资产序列 + 海面生态。 */
     syncScene(snap) {
+      this.opts.onShockLevel?.(Math.min(4, snap.shocks.length + (snap.swan ? 1 : 0)));
       const deficit = snap.results.some((r) => r !== null && r.months.some((m) => m.closingSavings < 0));
       this.opts.onStorm(deficit);
       const month = CHAPTER_MONTH[this.chapter] ?? 36;
@@ -4495,6 +5226,7 @@
         void stamp.offsetWidth;
         stamp.classList.add("is-stamped");
       }
+      if (i === 4) this.startAct4AutoPlay();
       if (i !== 4 && (this.playing || this.playMonth < 36)) {
         this.playing = false;
         this.playMonth = 36;
@@ -4504,13 +5236,9 @@
       }
       this.syncScene(this.store.snapshot);
     }
-    /** 仅重建视口相关的图表与桅杆，海岸与海面由独立视差层持有。 */
+    /** 仅重建视口相关的图表，海岸与海面由独立视差层持有。 */
     renderArt() {
       if (window.innerWidth <= 900) return;
-      const rope = this.actEls[3].querySelector(".mast-rope");
-      const mw = rope.clientWidth;
-      const mh = rope.clientHeight;
-      if (mw > 0 && mh > 0) rope.innerHTML = mastSVG(mw, mh);
       this.renderChart2(this.store.snapshot);
       this.renderChart4();
     }
@@ -4533,26 +5261,40 @@
     const store = new VoyageStore(presets[0].routes);
     const container = document.getElementById("voyage");
     const mid = container.querySelector(".layer-mid");
-    let night = false;
+    let themeMode = "auto";
+    let currentNight = false;
     let voyageRef = null;
     const drawer = new Drawer(store);
     const acts = new Acts(mid, store, presets, {
       onStart: () => voyageRef?.goTo(1),
       onNext: () => voyageRef?.goTo(2),
-      onOpenDrawer: () => drawer.open(),
+      onOpenDrawer: (side, tab) => drawer.open(side, tab),
+      onOpenLedger: () => {
+        const tab = document.querySelector('.drawer [data-tab="3"]');
+        tab?.click();
+        drawer.open();
+      },
       onRestart: () => voyageRef?.goTo(0),
+      onJump: (i) => voyageRef?.goTo(i),
       onStorm: (on) => voyageRef?.setStorm(on),
       onBoatData: (names, savings, series) => voyageRef?.setBoatData(names, savings, series),
       onSeaData: (data) => voyageRef?.setSeaData(data),
-      onRace: (m, a, b) => voyageRef?.setRace(m, a, b)
+      onRace: (m, a, b) => voyageRef?.setRace(m, a, b),
+      onShockLevel: (n) => voyageRef?.setShockLevel(n),
+      onSwanPulse: () => voyageRef?.pulseBlackSwan()
     });
+    function applyDocumentTheme(night, mode) {
+      currentNight = night;
+      document.documentElement.dataset.theme = night ? "night" : "paper";
+      nav.setTheme(night, mode);
+    }
     const nav = new Nav({
       onToggleTheme: () => {
         const apply = () => {
-          night = !night;
-          document.documentElement.dataset.theme = night ? "night" : "day";
-          nav.setTheme(night);
-          voyageRef?.setTheme(night);
+          const nextNight = !currentNight;
+          themeMode = nextNight ? "night" : "paper";
+          applyDocumentTheme(nextNight, themeMode);
+          voyageRef?.setThemeMode(themeMode);
         };
         if (document.startViewTransition && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           document.startViewTransition(apply);
@@ -4564,6 +5306,8 @@
       onJump: (i) => voyageRef?.goTo(i),
       onReset: () => {
         store.reset("reset");
+        themeMode = "auto";
+        voyageRef?.setThemeMode("auto");
         voyageRef?.goTo(0);
       }
     });
@@ -4574,25 +5318,19 @@
         nav.setChapter(i);
         acts.onChapter(i);
       },
-      onProgress: () => {
-      },
+      onProgress: (p) => nav.setProgress(p),
       onJump: (i) => voyage.goTo(i),
+      onAutoTheme: (isNight) => {
+        if (themeMode === "auto") applyDocumentTheme(isNight, "auto");
+      },
       isDrawerOpen: () => drawer.isOpen
     });
     voyageRef = voyage;
-    nav.setTheme(false);
+    voyage.setThemeMode("auto");
     nav.setChapter(0);
+    nav.setProgress(0);
     acts.syncScene(store.snapshot);
     acts.renderClosing(store.snapshot);
-    document.querySelector("[data-closing-postcard]")?.addEventListener("click", (event) => {
-      void acts.savePostcard(event.currentTarget);
-    });
-    document.querySelector("[data-closing-return]")?.addEventListener("click", () => voyage.goTo(0));
-    document.querySelector("[data-closing-ledger]")?.addEventListener("click", () => {
-      const tab = document.querySelector('.drawer [data-tab="3"]');
-      tab?.click();
-      drawer.open();
-    });
     window.addEventListener("resize", () => acts.renderArt());
     requestAnimationFrame(() => acts.renderArt());
     window.addEventListener("keydown", (e) => {

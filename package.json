@@ -12,6 +12,8 @@
     "build:site": "esbuild src/site/main.ts --bundle --format=iife --outfile=dist/voyage.js",
     "build:analysis": "esbuild src/site/analysis.ts --bundle --format=iife --global-name=OneDecisionAnalysis --outfile=dist/analysis.js && esbuild src/site/store.ts --bundle --format=iife --global-name=OneDecisionStore --outfile=dist/voyage-store.js",
     "build:static": "node scripts/build-static.mjs",
+    "verify:voyage": "node scripts/verify-voyage.mjs --launch-chrome",
+    "verify:voyage:update": "node scripts/verify-voyage.mjs --launch-chrome --update",
     "build:trial": "node scripts/build-trial.mjs",
     "dev": "node server/index.mjs"
   },
