@@ -61,8 +61,8 @@ export function effectiveIncomeAt(route: RouteInput, month: number, unemployed: 
 function buildYearlySnapshots(months: MonthRecord[]): YearlySnapshot[] {
   return SNAPSHOT_MONTHS.map((atMonth) => {
     const slice = months.slice(0, atMonth);
-    const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome, 0));
-    const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense, 0));
+    const cumulativeIncome = round2(slice.reduce((s, r) => s + r.effectiveIncome + r.bonusIncome + Math.max(0, r.interestDelta), 0));
+    const cumulativeExpense = round2(slice.reduce((s, r) => s + r.livingExpense + r.extraExpense + Math.max(0, -r.interestDelta), 0));
     const rec = months[atMonth - 1];
     const savings = rec ? rec.closingSavings : 0;
     return {
@@ -276,7 +276,7 @@ function applyEvent(state: SimState, e: LifeEvent, month: number, acc: MonthAccu
 /**
  * 事件驱动的 36 个月模拟。处理规则：
  * 1. 事件按（月份, 优先级, 输入顺序）处理：职业/考试状态 → 支出水平 → 一次性支出；
- * 2. 第 13/25 月先对工资基数做年度调薪（备考/读研期间冻结），再处理当月事件（事件设定的收入为绝对值）；
+ * 2. 第 13/25 月仅对在职工资基数做年度调薪，再处理当月事件；生活支出按年通胀；
  * 3. 失业/空窗期收入归零，优先级高于备考/读研收入；备考与读研收入为用户设定，不参与年度调薪；
  * 4. 一次性支出只在事件月份扣除一次；旧版 unemploymentEvents/majorExpenses 归一化后进入同一管线。
  */
@@ -284,6 +284,10 @@ export function simulateRoute(input: unknown): RouteResult {
   assertValidRouteInput(input);
   const route = input as RouteInput;
 
+  const savingsYieldRate = route.savingsYieldRate ?? 0;
+  const debtInterestRate = route.debtInterestRate ?? 0;
+  const expenseInflationRate = route.expenseInflationRate ?? 0;
+  const annualBonusMonths = route.annualBonusMonths ?? 0;
   const events = collectEvents(route);
   const byMonth = groupEventsByMonth(events);
   const legacyUnemploymentMonths = buildUnemploymentMonthSet(route.unemploymentEvents);
@@ -304,18 +308,19 @@ export function simulateRoute(input: unknown): RouteResult {
   let balance = route.initialSavings;
   let minBalance = Infinity;
   let minBalanceMonth = 1;
+  let employedMonthsInYear = 0;
 
   for (let m = 1; m <= SIMULATION_MONTHS; m++) {
+    if ((m - 1) % RAISE_INTERVAL_MONTHS === 0) employedMonthsInYear = 0;
     if (state.pendingJob && m >= state.pendingJob.fromMonth) {
       state.baseIncome = state.pendingJob.income;
       state.pendingJob = null;
       state.zeroUntil = null;
     }
-    // 年度调薪作用于工资基数：失业/空窗期照常累计（恢复工作时含累计调薪，与旧引擎一致）；
-    // 备考/读研期间基数冻结，其收入为用户设定值。
     const statusBeforeRaise = statusOf(state, m);
-    if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1 && statusBeforeRaise !== 'exam_prep' && statusBeforeRaise !== 'student') {
-      state.baseIncome *= 1 + route.incomeGrowthRate;
+    if ((m - 1) % RAISE_INTERVAL_MONTHS === 0 && m > 1) {
+      if (statusBeforeRaise === 'employed') state.baseIncome *= 1 + route.incomeGrowthRate;
+      if (expenseInflationRate !== 0) state.livingExpense *= 1 + expenseInflationRate;
     }
 
     const acc: MonthAccumulator = { extra: 0, labels: [], appliedEventIds: [], timeline: [] };
@@ -329,8 +334,17 @@ export function simulateRoute(input: unknown): RouteResult {
     const income = round2(unemployed ? 0 : incomeLevelOf(state));
     const living = round2(livingTotalOf(state));
     const extra = round2(acc.extra);
+    if (status === 'employed') employedMonthsInYear += 1;
+    const bonusIncome = m % 12 === 0 && annualBonusMonths > 0 && status === 'employed' && employedMonthsInYear > 0
+      ? round2(state.baseIncome * annualBonusMonths * (employedMonthsInYear / 12))
+      : 0;
     const opening = round2(balance);
-    balance = opening + income - living - extra;
+    const interestDelta = opening > 0
+      ? round2(opening * (savingsYieldRate / 12))
+      : opening < 0
+        ? round2(opening * (debtInterestRate / 12))
+        : 0;
+    balance = opening + income + bonusIncome - living - extra + interestDelta;
 
     if (!Number.isFinite(balance)) {
       throw new Error(`第 ${m} 月出现非有限余额，输入超出可计算范围。`);
@@ -341,6 +355,8 @@ export function simulateRoute(input: unknown): RouteResult {
       month: m,
       openingSavings: opening,
       effectiveIncome: income,
+      bonusIncome,
+      interestDelta,
       livingExpense: living,
       extraExpense: extra,
       closingSavings: closing,
@@ -384,9 +400,13 @@ export function simulateRoute(input: unknown): RouteResult {
     });
   }
 
-  const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0));
+  const totalBonus = round2(months.reduce((s, r) => s + r.bonusIncome, 0));
+  const totalInterestEarned = round2(months.reduce((s, r) => s + Math.max(0, r.interestDelta), 0));
+  const totalDebtInterest = round2(months.reduce((s, r) => s + Math.max(0, -r.interestDelta), 0));
+  const totalIncome = round2(months.reduce((s, r) => s + r.effectiveIncome, 0) + totalBonus + totalInterestEarned);
   const totalLivingExpense = round2(months.reduce((s, r) => s + r.livingExpense, 0));
   const totalExtraExpense = round2(months.reduce((s, r) => s + r.extraExpense, 0));
+  const totalExpense = round2(totalLivingExpense + totalExtraExpense + totalDebtInterest);
   const last = months[months.length - 1]!;
   const finalSavings = last.closingSavings;
 
@@ -399,7 +419,10 @@ export function simulateRoute(input: unknown): RouteResult {
       totalIncome,
       totalLivingExpense,
       totalExtraExpense,
-      totalExpense: round2(totalLivingExpense + totalExtraExpense),
+      totalExpense,
+      totalBonus,
+      totalInterestEarned,
+      totalDebtInterest,
       finalSavings,
       minBalance: { amount: round2(minBalance), atMonth: minBalanceMonth },
     },

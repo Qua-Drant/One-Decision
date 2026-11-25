@@ -53,6 +53,22 @@ export function validateRouteInput(input: unknown): ValidationResult {
     );
   }
 
+  const financialChecks: Array<[string, number, number, string]> = [
+    ['savingsYieldRate', 0, 0.25, '理财年化收益率'],
+    ['debtInterestRate', 0, 0.36, '透支借款年化利率'],
+    ['expenseInflationRate', -0.2, 0.3, '生活支出年通胀率'],
+    ['annualBonusMonths', 0, 12, '年终奖月薪倍数'],
+  ];
+  for (const [key, min, max, label] of financialChecks) {
+    const value = obj[key];
+    if (value === undefined) continue;
+    if (!isFiniteNumber(value)) {
+      errors.push(`字段 ${key}（${label}）必须是有限数字（不允许 NaN/Infinity）。`);
+    } else if (value < min || value > max) {
+      errors.push(`字段 ${key}（${label}）必须在 ${min} 到 ${max} 之间（当前 ${value}）。`);
+    }
+  }
+
   const ue = obj.unemploymentEvents;
   if (!Array.isArray(ue)) {
     errors.push('字段 unemploymentEvents 必须是数组（可为空）。');

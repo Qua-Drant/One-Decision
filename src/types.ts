@@ -155,8 +155,16 @@ export interface RouteInput {
   monthlyIncome: number;
   /** 每月生活支出，人民币元，>=0 */
   monthlyExpense: number;
-  /** 年度调薪幅度，0.05 = 每年涨 5%，在第 12/24 月末生效；范围 -0.9 到 1.0 */
+  /** 年度调薪幅度，0.05 = 每年涨 5%，在第 13/25 月生效；范围 -0.9 到 1.0 */
   incomeGrowthRate: number;
+  /** 正余额年化理财收益率（如 0.022 = 2.2%），默认 0；范围 0 到 0.25 */
+  savingsYieldRate?: number;
+  /** 负余额透支/借款年化利率（如 0.08 = 8%），默认 0；范围 0 到 0.36 */
+  debtInterestRate?: number;
+  /** 生活支出年通胀率（如 0.025 = 2.5%，第 13/25 月生效），默认 0；范围 -0.2 到 0.3 */
+  expenseInflationRate?: number;
+  /** 每年年终奖/绩效折合月数（第 12/24/36 月按当年在职月比例发放），默认 0；范围 0 到 12 */
+  annualBonusMonths?: number;
   unemploymentEvents: UnemploymentEventInput[];
   majorExpenses: MajorExpenseInput[];
   /** 人生事件（可选）。与旧版 unemploymentEvents/majorExpenses 可共存，统一进入事件管线 */
@@ -169,6 +177,10 @@ export interface MonthRecord {
   openingSavings: number;
   /** 当月实际入账收入（失业期为 0） */
   effectiveIncome: number;
+  /** 当月年终奖/绩效入账（第 12/24/36 月发放，其余月为 0） */
+  bonusIncome: number;
+  /** 当月资金利息变动（正余额理财收益为正，负余额透支借款利息为负） */
+  interestDelta: number;
   /** 当月生活支出 */
   livingExpense: number;
   /** 当月大额支出合计 */
@@ -209,6 +221,12 @@ export interface RouteTotals {
   totalLivingExpense: number;
   totalExtraExpense: number;
   totalExpense: number;
+  /** 三年累计年终奖/绩效入账 */
+  totalBonus: number;
+  /** 三年累计理财收益（>=0） */
+  totalInterestEarned: number;
+  /** 三年累计透支借贷利息成本（>=0） */
+  totalDebtInterest: number;
   finalSavings: number;
   minBalance: { amount: number; atMonth: number };
 }

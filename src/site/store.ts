@@ -4,7 +4,7 @@
  * 刷新页面即还原初始演示。所有数值来自真实引擎。
  */
 import { simulateRoute, compareRoutes, formatCNY } from './engine-api';
-import { applyShocks, rollBlackSwan, SHOCKS, type ActiveShock, type ShockTarget, type SwanOutcome } from './analysis';
+import { applyFirstYearRhythm, applyShocks, rollBlackSwan, SHOCKS, type ActiveShock, type FirstYearRhythm, type ShockTarget, type SwanOutcome } from './analysis';
 import type { ComparisonResult, RouteInput, RouteResult } from '../types';
 
 export type Side = 0 | 1;
@@ -20,6 +20,7 @@ export interface SwanState {
 
 export interface VoyageSnapshot {
   base: [RouteInput, RouteInput];
+  rhythm: FirstYearRhythm;
   effective: [RouteInput, RouteInput];
   results: [RouteResult | null, RouteResult | null];
   comparison: ComparisonResult | null;
@@ -33,6 +34,7 @@ type Listener = (snap: VoyageSnapshot, source: string) => void;
 export class VoyageStore {
   private _base: [RouteInput, RouteInput];
   private _initial: [RouteInput, RouteInput];
+  private _rhythm: FirstYearRhythm = 'base';
   private _shocks: ActiveShock[] = [];
   private _swan: SwanState | null = null;
   private _listeners: Listener[] = [];
@@ -49,7 +51,7 @@ export class VoyageStore {
   }
 
   get isDirty(): boolean {
-    return this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
+    return this._rhythm !== 'base' || this._shocks.length > 0 || this._swan !== null || JSON.stringify(this._base) !== JSON.stringify(this._initial);
   }
 
   subscribe(fn: Listener): () => void {
@@ -60,7 +62,7 @@ export class VoyageStore {
   }
 
   private compute(): VoyageSnapshot {
-    const effective = applyShocks(this._base, this._shocks);
+    const effective = applyShocks(applyFirstYearRhythm(this._base, this._rhythm), this._shocks);
     if (this._swan) {
       for (const i of [0, 1] as const) {
         const side = i === 0 ? 'A' : 'B';
@@ -81,6 +83,7 @@ export class VoyageStore {
     const comparison = results[0] && results[1] ? compareRoutes(effective[0], effective[1]) : null;
     return {
       base: clone(this._base),
+      rhythm: this._rhythm,
       effective,
       results,
       comparison,
@@ -100,9 +103,16 @@ export class VoyageStore {
     this.emit(source);
   }
 
+  setRhythm(rhythm: FirstYearRhythm, source: string): void {
+    if (rhythm === this._rhythm) return;
+    this._rhythm = rhythm;
+    this.emit(source);
+  }
+
   applyPreset(routes: [RouteInput, RouteInput], source: string): void {
     this._initial = clone(routes);
     this._base = clone(routes);
+    this._rhythm = 'base';
     this._shocks = [];
     this._swan = null;
     this.emit(source);

@@ -16,15 +16,25 @@ function oracleMonths(route) {
   const extra = {};
   for (const e of route.majorExpenses) extra[e.month] = (extra[e.month] || 0) + e.amount;
   let bal = route.initialSavings;
+  let baseIncome = route.monthlyIncome;
+  let livingExpense = route.monthlyExpense;
+  let employedMonthsInYear = 0;
   const months = [];
   for (let m = 1; m <= 36; m++) {
-    const raises = Math.floor((m - 1) / 12);
-    const inc = un.has(m) ? 0 : r2(route.monthlyIncome * Math.pow(1 + route.incomeGrowthRate, raises));
-    const liv = r2(route.monthlyExpense);
+    if ((m - 1) % 12 === 0) employedMonthsInYear = 0;
+    if ((m === 13 || m === 25) && !un.has(m)) baseIncome *= 1 + route.incomeGrowthRate;
+    if (m === 13 || m === 25) livingExpense *= 1 + (route.expenseInflationRate ?? 0);
+    const inc = un.has(m) ? 0 : r2(baseIncome);
+    const liv = r2(livingExpense);
     const ex = r2(extra[m] || 0);
+    if (!un.has(m)) employedMonthsInYear += 1;
+    const bonusIncome = m % 12 === 0 && !un.has(m) && (route.annualBonusMonths ?? 0) > 0
+      ? r2(baseIncome * route.annualBonusMonths * employedMonthsInYear / 12) : 0;
     const open = r2(bal);
-    bal = open + inc - liv - ex;
-    months.push({ month: m, openingSavings: open, effectiveIncome: inc, livingExpense: liv, extraExpense: ex, closingSavings: r2(bal) });
+    const interestDelta = open > 0 ? r2(open * ((route.savingsYieldRate ?? 0) / 12))
+      : open < 0 ? r2(open * ((route.debtInterestRate ?? 0) / 12)) : 0;
+    bal = open + inc + bonusIncome - liv - ex + interestDelta;
+    months.push({ month: m, openingSavings: open, effectiveIncome: inc, bonusIncome, interestDelta, livingExpense: liv, extraExpense: ex, closingSavings: r2(bal) });
   }
   return months;
 }
@@ -32,8 +42,11 @@ function oracleMonths(route) {
 function oracleSummary(route) {
   const months = oracleMonths(route);
   const sum = (f) => r2(months.reduce((s, m) => s + f(m), 0));
-  const totalIncome = sum((m) => m.effectiveIncome);
-  const totalExpense = sum((m) => m.livingExpense + m.extraExpense);
+  const totalIncome = sum((m) => m.effectiveIncome + m.bonusIncome + Math.max(0, m.interestDelta));
+  const totalExpense = sum((m) => m.livingExpense + m.extraExpense + Math.max(0, -m.interestDelta));
+  const totalBonus = sum((m) => m.bonusIncome);
+  const totalInterestEarned = sum((m) => Math.max(0, m.interestDelta));
+  const totalDebtInterest = sum((m) => Math.max(0, -m.interestDelta));
   let min = Infinity, minMonth = 1;
   for (const m of months) if (m.closingSavings < min) { min = m.closingSavings; minMonth = m.month; }
   const final = months[35].closingSavings;
@@ -44,12 +57,12 @@ function oracleSummary(route) {
     return {
       atMonth: at,
       savings: sav,
-      cumulativeIncome: r2(slice.reduce((s, m) => s + m.effectiveIncome, 0)),
-      cumulativeExpense: r2(slice.reduce((s, m) => s + m.livingExpense + m.extraExpense, 0)),
+      cumulativeIncome: r2(slice.reduce((s, m) => s + m.effectiveIncome + m.bonusIncome + Math.max(0, m.interestDelta), 0)),
+      cumulativeExpense: r2(slice.reduce((s, m) => s + m.livingExpense + m.extraExpense + Math.max(0, -m.interestDelta), 0)),
       safetyBufferMonths: route.monthlyExpense > 0 ? (sav > 0 ? r1(sav / route.monthlyExpense) : 0) : null,
     };
   });
-  return { months, totalIncome, totalExpense, final, min: r2(min), minMonth, buffer, snapshots };
+  return { months, totalIncome, totalExpense, totalBonus, totalInterestEarned, totalDebtInterest, final, min: r2(min), minMonth, buffer, snapshots };
 }
 
 function route(overrides = {}) {
@@ -66,13 +79,16 @@ function assertFullMatch(result, input, label) {
   assert.equal(result.months.length, 36, label);
   for (let i = 0; i < 36; i++) {
     const got = result.months[i], want = o.months[i];
-    for (const k of ['month', 'openingSavings', 'effectiveIncome', 'livingExpense', 'extraExpense', 'closingSavings']) {
+    for (const k of ['month', 'openingSavings', 'effectiveIncome', 'bonusIncome', 'interestDelta', 'livingExpense', 'extraExpense', 'closingSavings']) {
       assert.equal(got[k], want[k], `${label} 第${i + 1}月 ${k}: got ${got[k]} want ${want[k]}`);
     }
   }
   assert.deepEqual(result.yearlySnapshots, o.snapshots, `${label} 快照`);
   assert.equal(result.totals.totalIncome, o.totalIncome, `${label} 累计收入`);
   assert.equal(result.totals.totalExpense, o.totalExpense, `${label} 累计支出`);
+  assert.equal(result.totals.totalBonus, o.totalBonus, `${label} 累计年终奖`);
+  assert.equal(result.totals.totalInterestEarned, o.totalInterestEarned, `${label} 累计理财收益`);
+  assert.equal(result.totals.totalDebtInterest, o.totalDebtInterest, `${label} 累计透支利息`);
   assert.equal(result.totals.finalSavings, o.final, `${label} 最终存款`);
   assert.equal(result.totals.minBalance.amount, o.min, `${label} 最低余额`);
   assert.equal(result.totals.minBalance.atMonth, o.minMonth, `${label} 最低余额月份`);

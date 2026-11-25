@@ -18,6 +18,71 @@ export function formatIntCNY(n: number): string {
   return `${rounded < 0 ? '-' : ''}¥${Math.abs(rounded).toLocaleString('zh-CN')}`;
 }
 
+export function salarySprintIncome(route: RouteInput): number {
+  const baseM6 = simulateRoute(route).months[5]!.effectiveIncome;
+  const base = baseM6 === 0 ? Math.max(route.monthlyIncome, 8000) : baseM6;
+  return Math.round(base * 1.15 / 100) * 100;
+}
+
+export function upskillNextYearIncome(route: RouteInput): number {
+  const month13Income = simulateRoute(route).months[12]!.effectiveIncome;
+  const base = month13Income === 0 ? Math.max(route.monthlyIncome, 8000) : month13Income;
+  return Math.round(base * 1.15 / 100) * 100;
+}
+
+export type FirstYearRhythm = 'base' | 'frugal' | 'upskill';
+
+function premiumIncome(value: number): number {
+  return Math.round(value * 1.15 / 100) * 100;
+}
+
+export function applyFirstYearRhythm(
+  base: [RouteInput, RouteInput],
+  rhythm: FirstYearRhythm,
+): [RouteInput, RouteInput] {
+  return base.map((input) => {
+    if (rhythm === 'base') return structuredClone(input);
+    const route = clone(input);
+    const events = (route.lifeEvents ?? []).filter((event) => !event.eventId.startsWith('rhythm-'));
+    route.lifeEvents = events;
+    if (rhythm === 'frugal') {
+      const baseExpense = route.monthlyExpense;
+      events.push({
+        eventId: 'rhythm-frugal-start', eventType: 'rent_change', month: 1,
+        title: '首年主动节流 −15%', description: '第一年主动压缩日常开支。',
+        financialImpact: { kind: 'expense_change', newMonthlyExpense: Math.round(baseExpense * 0.85 / 50) * 50 },
+      }, {
+        eventId: 'rhythm-frugal-end', eventType: 'rent_change', month: 13,
+        title: '节流期结束，恢复原支出', description: '第一年节奏选择结束，恢复原生活支出。',
+        financialImpact: { kind: 'expense_change', newMonthlyExpense: baseExpense },
+      });
+      return route;
+    }
+    const studyGainIncome = upskillNextYearIncome(route);
+    for (const event of events) {
+      if (event.month < 13) continue;
+      const impact = event.financialImpact;
+      if (impact.kind === 'income_change' || impact.kind === 'job_change') {
+        impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+      } else if (impact.kind === 'income_resume' && impact.monthlyIncome !== null) {
+        impact.monthlyIncome = premiumIncome(impact.monthlyIncome);
+      } else if (impact.kind === 'exam_failure' && impact.newMonthlyIncome !== undefined) {
+        impact.newMonthlyIncome = premiumIncome(impact.newMonthlyIncome);
+      }
+    }
+    events.push({
+      eventId: 'rhythm-study-cost', eventType: 'major_purchase', month: 6,
+      title: '第 6 月技能深造 ¥18,000', description: '第一年节奏选择：一次性技能深造投入。',
+      financialImpact: { kind: 'one_time_expense', amount: 18_000 },
+    }, {
+      eventId: 'rhythm-study-gain', eventType: 'pay_raise', month: 13,
+      title: '技能深造后月薪 +15%', description: '以干净路线第 13 月真实月薪为基数上调 15%。',
+      financialImpact: { kind: 'income_change', newMonthlyIncome: studyGainIncome },
+    });
+    return route;
+  }) as [RouteInput, RouteInput];
+}
+
 /* ============ 功能 A · 真实输入与校验适配层 ============ */
 
 const FIELD_LABELS: Record<string, string> = {
@@ -29,9 +94,14 @@ const FIELD_LABELS: Record<string, string> = {
   monthlyIncome: '税后月薪',
   monthlyExpense: '每月支出',
   incomeGrowthRate: '年薪涨幅',
+  savingsYieldRate: '理财年化',
+  debtInterestRate: '透支利率',
+  expenseInflationRate: '支出通胀',
+  annualBonusMonths: '年终奖月数',
 };
 
-const NUMERIC_FIELDS = ['initialSavings', 'monthlyIncome', 'monthlyExpense', 'incomeGrowthRate'] as const;
+const NUMERIC_FIELDS = ['initialSavings', 'monthlyIncome', 'monthlyExpense', 'incomeGrowthRate', 'savingsYieldRate', 'debtInterestRate', 'expenseInflationRate', 'annualBonusMonths'] as const;
+const PERCENT_FIELDS = new Set(['incomeGrowthRate', 'savingsYieldRate', 'debtInterestRate', 'expenseInflationRate']);
 
 export interface AdaptResult {
   input: RouteInput | null;
@@ -44,7 +114,7 @@ export function adaptRouteInput(base: RouteInput, draft: Record<string, unknown>
   const candidate = clone(base);
   const parseErrors: string[] = [];
   for (const [key, raw] of Object.entries(draft)) {
-    if (!(key in candidate)) continue;
+    if (!(key in FIELD_LABELS)) continue;
     if ((NUMERIC_FIELDS as readonly string[]).includes(key)) {
       if (raw === '' || raw === null || raw === undefined) {
         parseErrors.push(`「${FIELD_LABELS[key] ?? key}」不能为空，请填写数字。`);
@@ -56,7 +126,7 @@ export function adaptRouteInput(base: RouteInput, draft: Record<string, unknown>
         parseErrors.push(`「${FIELD_LABELS[key] ?? key}」必须是数字（当前「${String(raw)}」无法解析）。`);
         continue;
       }
-      (candidate as unknown as Record<string, unknown>)[key] = key === 'incomeGrowthRate' && typeof raw === 'string' && raw.includes('%') ? n / 100 : n;
+      (candidate as unknown as Record<string, unknown>)[key] = PERCENT_FIELDS.has(key) && typeof raw === 'string' && raw.includes('%') ? n / 100 : n;
     } else if (typeof raw === 'string') {
       (candidate as unknown as Record<string, unknown>)[key] = raw.trim();
     }
@@ -488,6 +558,6 @@ export function activeShockSummary(
 
 if (typeof globalThis !== 'undefined') {
   (globalThis as unknown as Record<string, unknown>).OneDecisionAnalysis = {
-    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, formatIntCNY, SURVIVAL_FLOOR, compareRoutes, activeShockSummary,
+    adaptRouteInput, SHOCKS, applyShocks, rollBlackSwan, findCatchUp, linkedIncomeRoute, verdictOf, fullDiagnosis, formatIntCNY, salarySprintIncome, upskillNextYearIncome, applyFirstYearRhythm, SURVIVAL_FLOOR, compareRoutes, activeShockSummary,
   };
 }

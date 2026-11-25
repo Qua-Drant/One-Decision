@@ -328,7 +328,7 @@ test('考试失败是显式情景：work 按设定收入就业，continue_prep �
   }
 });
 
-test('年度调薪与事件交互：升职后新基数参与调薪；失业跨调薪月恢复后含累计调薪', () => {
+test('年度调薪与事件交互：升职后新基数参与调薪；失业跨调薪月不累计调薪', () => {
   const promo = OD.simulateRoute(baseRoute({
     incomeGrowthRate: 0.1,
     lifeEvents: [ev('promotion', 6, { kind: 'income_change', newMonthlyIncome: 6000 })],
@@ -342,8 +342,8 @@ test('年度调薪与事件交互：升职后新基数参与调薪；失业跨�
     lifeEvents: [ev('unemployment', 12, { kind: 'income_pause', durationMonths: 3 })],
   }));
   assert.equal(unemp.months[11].effectiveIncome, 0);
-  assert.equal(unemp.months[14].effectiveIncome, 5500);
-  assert.equal(unemp.months[24].effectiveIncome, 6050);
+  assert.equal(unemp.months[14].effectiveIncome, 5000);
+  assert.equal(unemp.months[24].effectiveIncome, 5500);
 });
 
 test('租金变化与城市迁移：当月起调整月支出，搬迁费只扣一次', () => {
@@ -511,25 +511,23 @@ function oracleApply(s, e, m) {
 }
 
 function oracleMonths(route) {
-  const ops = oracleOps(route);
   const byMonth = new Map();
-  for (const e of ops) {
+  for (const e of oracleOps(route)) {
     if (!byMonth.has(e.month)) byMonth.set(e.month, []);
     byMonth.get(e.month).push(e);
   }
-  const g = route.incomeGrowthRate;
-  const months = [];
+  let s = { base: route.monthlyIncome, living: route.monthlyExpense, pauseEnd: 0, pauseKind: 'unemployed', pending: null, prep: null, student: null };
   let bal = route.initialSavings;
+  let employedMonthsInYear = 0;
+  const months = [];
   for (let m = 1; m <= 36; m++) {
-    let s = { base: route.monthlyIncome, living: route.monthlyExpense, pauseEnd: 0, pauseKind: 'unemployed', pending: null, prep: null, student: null };
-    for (let mm = 1; mm <= m; mm++) {
-      if (s.pending && mm >= s.pending.from) s = { ...s, base: s.pending.income, pending: null, pauseEnd: 0 };
-      if (mm === 13 || mm === 25) {
-        const mode = oracleMode(s, mm);
-        if (mode !== 'exam_prep' && mode !== 'student') s = { ...s, base: s.base * (1 + g) };
-      }
-      for (const e of byMonth.get(mm) ?? []) s = oracleApply(s, e, mm);
+    if ((m - 1) % 12 === 0) employedMonthsInYear = 0;
+    if (s.pending && m >= s.pending.from) s = { ...s, base: s.pending.income, pending: null, pauseEnd: 0 };
+    if (m === 13 || m === 25) {
+      if (oracleMode(s, m) === 'employed') s = { ...s, base: s.base * (1 + route.incomeGrowthRate) };
+      s = { ...s, living: s.living * (1 + (route.expenseInflationRate ?? 0)) };
     }
+    for (const e of byMonth.get(m) ?? []) s = oracleApply(s, e, m);
     const mode = oracleMode(s, m);
     const paused = mode === 'unemployed' || mode === 'job_gap';
     const inc = r2(paused ? 0 : s.prep ? s.prep.income : s.student ? s.student.income : s.base);
@@ -542,9 +540,14 @@ function oracleMonths(route) {
       if (fi.oneTimeCost !== undefined && (e.eventType === 'postgrad_success' || e.eventType === 'city_migration')) { extra += fi.oneTimeCost; labels.push(e.title); }
     }
     extra = r2(extra);
+    if (mode === 'employed') employedMonthsInYear += 1;
+    const bonusIncome = m % 12 === 0 && (route.annualBonusMonths ?? 0) > 0 && mode === 'employed'
+      ? r2(s.base * route.annualBonusMonths * employedMonthsInYear / 12) : 0;
     const open = r2(bal);
-    bal = open + inc - liv - extra;
-    months.push({ month: m, openingSavings: open, effectiveIncome: inc, livingExpense: liv, extraExpense: extra, closingSavings: r2(bal), unemployed: paused, careerStatus: mode, majorExpenseLabels: labels });
+    const interestDelta = open > 0 ? r2(open * ((route.savingsYieldRate ?? 0) / 12))
+      : open < 0 ? r2(open * ((route.debtInterestRate ?? 0) / 12)) : 0;
+    bal = open + inc + bonusIncome - liv - extra + interestDelta;
+    months.push({ month: m, openingSavings: open, effectiveIncome: inc, bonusIncome, interestDelta, livingExpense: liv, extraExpense: extra, closingSavings: r2(bal), unemployed: paused, careerStatus: mode, majorExpenseLabels: labels });
   }
   return months;
 }
@@ -553,14 +556,17 @@ function assertMatchesOracle(route, label) {
   const got = OD.simulateRoute(route);
   const want = oracleMonths(route);
   for (let i = 0; i < 36; i++) {
-    for (const k of ['month', 'openingSavings', 'effectiveIncome', 'livingExpense', 'extraExpense', 'closingSavings', 'unemployed', 'careerStatus']) {
+    for (const k of ['month', 'openingSavings', 'effectiveIncome', 'bonusIncome', 'interestDelta', 'livingExpense', 'extraExpense', 'closingSavings', 'unemployed', 'careerStatus']) {
       assert.equal(got.months[i][k], want[i][k], `${label} 第${i + 1}月 ${k}: got ${got.months[i][k]} want ${want[i][k]}`);
     }
     assert.deepEqual(got.months[i].majorExpenseLabels, want[i].majorExpenseLabels, `${label} 第${i + 1}月 labels`);
   }
   const sum = (f) => r2(want.reduce((s, x) => s + f(x), 0));
-  assert.equal(got.totals.totalIncome, sum((x) => x.effectiveIncome), `${label} totalIncome`);
-  assert.equal(got.totals.totalExpense, sum((x) => x.livingExpense + x.extraExpense), `${label} totalExpense`);
+  assert.equal(got.totals.totalIncome, sum((x) => x.effectiveIncome + x.bonusIncome + Math.max(0, x.interestDelta)), `${label} totalIncome`);
+  assert.equal(got.totals.totalExpense, sum((x) => x.livingExpense + x.extraExpense + Math.max(0, -x.interestDelta)), `${label} totalExpense`);
+  assert.equal(got.totals.totalBonus, sum((x) => x.bonusIncome), `${label} totalBonus`);
+  assert.equal(got.totals.totalInterestEarned, sum((x) => Math.max(0, x.interestDelta)), `${label} totalInterestEarned`);
+  assert.equal(got.totals.totalDebtInterest, sum((x) => Math.max(0, -x.interestDelta)), `${label} totalDebtInterest`);
   assert.equal(got.totals.finalSavings, want[35].closingSavings, `${label} finalSavings`);
   let min = Infinity, minMonth = 1;
   for (const x of want) if (x.closingSavings < min) { min = x.closingSavings; minMonth = x.month; }
@@ -626,6 +632,10 @@ test('独立 oracle： seeded 随机事件组合 60 条路线逐月核对', () =
       monthlyIncome: int(0, 25000),
       monthlyExpense: int(1000, 15000),
       incomeGrowthRate: pick([0, 0.05, 0.1, -0.2]),
+      savingsYieldRate: pick([0, 0.022, 0.12]),
+      debtInterestRate: pick([0, 0.08, 0.36]),
+      expenseInflationRate: pick([-0.2, 0, 0.02, 0.3]),
+      annualBonusMonths: pick([0, 1, 2.5, 12]),
       unemploymentEvents: rand() < 0.3 ? [{ startMonth: int(1, 36), durationMonths: int(1, 5) }] : [],
       majorExpenses: rand() < 0.3 ? [{ month: int(1, 36), amount: int(1, 30000), label: '随机支出' }] : [],
       lifeEvents,
@@ -634,4 +644,53 @@ test('独立 oracle： seeded 随机事件组合 60 条路线逐月核对', () =
     assertMatchesOracle(route, `随机路线${i}`);
     assertNoBadNumbers(OD.simulateRoute(route));
   }
+});
+
+test('金融：正余额按月初余额计提理财，收益计入收入', () => {
+  const r = OD.simulateRoute(baseRoute({ initialSavings: 120000, savingsYieldRate: 0.12 }));
+  assert.equal(r.months[0].interestDelta, 1200);
+  assert.equal(r.months[1].interestDelta, 1232);
+  assert.equal(r.totals.totalInterestEarned, r2(r.months.reduce((sum, month) => sum + month.interestDelta, 0)));
+  assert.equal(r.totals.totalDebtInterest, 0);
+  assert.equal(r.totals.totalIncome, 180000 + r.totals.totalInterestEarned);
+});
+
+test('金融：负余额按月初余额计提透支利息，利息计入支出', () => {
+  const r = OD.simulateRoute(baseRoute({ initialSavings: 0, monthlyIncome: 1000, monthlyExpense: 3000, debtInterestRate: 0.12 }));
+  assert.equal(r.months[0].interestDelta, 0);
+  assert.equal(r.months[1].interestDelta, -20);
+  assert.equal(r.totals.totalDebtInterest, 14153.75);
+  assert.equal(r.totals.totalInterestEarned, 0);
+  assert.equal(r.totals.totalExpense, 108000 + 14153.75);
+});
+
+test('金融：第 13/25 月支出通胀，后续事件支出以通胀后为基准', () => {
+  const r = OD.simulateRoute(baseRoute({ expenseInflationRate: 0.1 }));
+  assert.equal(r.months[11].livingExpense, 3000);
+  assert.equal(r.months[12].livingExpense, 3300);
+  assert.equal(r.months[24].livingExpense, 3630);
+  const changed = OD.simulateRoute(baseRoute({ expenseInflationRate: 0.1, lifeEvents: [ev('rent_change', 26, { kind: 'expense_change', newMonthlyExpense: 4000 })] }));
+  assert.equal(changed.months[24].livingExpense, 3630);
+  assert.equal(changed.months[25].livingExpense, 4000);
+});
+
+test('金融：年终奖全年、2 月空窗按 10/12、年底失业不发', () => {
+  const full = OD.simulateRoute(baseRoute({ annualBonusMonths: 1 }));
+  for (const month of [12, 24, 36]) assert.equal(full.months[month - 1].bonusIncome, 5000);
+  assert.equal(full.totals.totalBonus, 15000);
+  const gap = OD.simulateRoute(baseRoute({ annualBonusMonths: 1, lifeEvents: [ev('unemployment', 1, { kind: 'income_pause', durationMonths: 2 })] }));
+  assert.equal(gap.months[11].bonusIncome, r2(5000 * 10 / 12));
+  const yearEnd = OD.simulateRoute(baseRoute({ annualBonusMonths: 1, lifeEvents: [ev('unemployment', 12, { kind: 'income_pause', durationMonths: 1 })] }));
+  assert.equal(yearEnd.months[11].bonusIncome, 0);
+});
+
+test('金融：失业、跳槽空窗、备考与读研冻结年度调薪', () => {
+  const unemp = OD.simulateRoute(baseRoute({ incomeGrowthRate: 0.1, unemploymentEvents: [{ startMonth: 12, durationMonths: 2 }] }));
+  assert.equal(unemp.months[13].effectiveIncome, 5000);
+  const gap = OD.simulateRoute(baseRoute({ incomeGrowthRate: 0.1, lifeEvents: [ev('job_change', 12, { kind: 'job_change', newMonthlyIncome: 8000, gapMonths: 2 })] }));
+  assert.equal(gap.months[13].effectiveIncome, 8000);
+  const prep = OD.simulateRoute(baseRoute({ incomeGrowthRate: 0.1, lifeEvents: [ev('civil_prep', 13, { kind: 'exam_prep', monthlyIncome: 2000, prepCostPerMonth: 0 })] }));
+  assert.equal(prep.months[12].effectiveIncome, 2000);
+  const student = OD.simulateRoute(baseRoute({ incomeGrowthRate: 0.1, lifeEvents: [ev('postgrad_prep', 2, { kind: 'exam_prep', monthlyIncome: 0, prepCostPerMonth: 0 }), ev('postgrad_success', 13, { kind: 'income_change', newMonthlyIncome: 1500 })] }));
+  assert.equal(student.months[12].effectiveIncome, 1500);
 });

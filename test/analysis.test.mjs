@@ -35,6 +35,58 @@ test('金额：全局展示四舍五入至整元并保留负号与千分位', ()
   assert.equal(AN.formatIntCNY(-25_000), '-¥25,000');
 });
 
+test('薪资冲刺：以真实第 6 月月薪为基数，追加在既有加薪之后', () => {
+  const base = clone(OD.EXAMPLE_ROUTES[0]);
+  const before = clone(base);
+  const baseResult = OD.simulateRoute(base);
+  assert.equal(baseResult.months[5].effectiveIncome, 26_000);
+  assert.equal(AN.salarySprintIncome(base), 29_900);
+
+  const sprint = clone(base);
+  sprint.lifeEvents.push({
+    eventId: 'rhythm-sprint', eventType: 'pay_raise', month: 6,
+    title: '第 6 月薪资冲刺 +15%',
+    financialImpact: { kind: 'income_change', newMonthlyIncome: AN.salarySprintIncome(sprint) },
+  });
+  const result = OD.simulateRoute(sprint);
+  assert.equal(result.months[5].effectiveIncome, 29_900);
+  assert.ok(result.months[11].closingSavings > 228_000, `一年末 ${result.months[11].closingSavings}`);
+  assert.ok(result.totals.finalSavings > 593_700, `三年末 ${result.totals.finalSavings}`);
+  const month6Events = result.eventTimeline.filter((e) => e.month === 6);
+  assert.equal(month6Events.at(-1).eventId, 'rhythm-sprint');
+  assert.deepEqual(base, before);
+});
+
+test('薪资冲刺：第 6 月零收入时回退至初始月薪与 ¥8,000 的较大值', () => {
+  const lowIncome = route({
+    monthlyIncome: 3_000,
+    unemploymentEvents: [{ startMonth: 1, durationMonths: 6 }],
+  });
+  assert.equal(OD.simulateRoute(lowIncome).months[5].effectiveIncome, 0);
+  assert.equal(AN.salarySprintIncome(lowIncome), 9_200);
+  assert.equal(AN.salarySprintIncome(route({
+    monthlyIncome: 12_000,
+    unemploymentEvents: [{ startMonth: 1, durationMonths: 6 }],
+  })), 13_800);
+});
+
+test('技能深造：以真实第 13 月收入 +15% 并规整至百元', () => {
+  const base = route({ monthlyIncome: 10_000, incomeGrowthRate: 0.05 });
+  assert.equal(OD.simulateRoute(base).months[12].effectiveIncome, 10_500);
+  assert.equal(AN.upskillNextYearIncome(base), 12_100);
+});
+
+test('技能深造：第 13 月零收入时回退至初始月薪与 ¥8,000 的较大值', () => {
+  assert.equal(AN.upskillNextYearIncome(route({
+    monthlyIncome: 3_000,
+    unemploymentEvents: [{ startMonth: 1, durationMonths: 13 }],
+  })), 9_200);
+  assert.equal(AN.upskillNextYearIncome(route({
+    monthlyIncome: 12_000,
+    unemploymentEvents: [{ startMonth: 1, durationMonths: 13 }],
+  })), 13_800);
+});
+
 /* ============ A · adaptRouteInput ============ */
 
 test('adapt：解析 ¥/千分位/元/% 字符串', () => {
@@ -44,6 +96,39 @@ test('adapt：解析 ¥/千分位/元/% 字符串', () => {
   assert.equal(res.input.incomeGrowthRate, 0.08);
   assert.equal(res.input.initialSavings, 60_000);
   assert.deepEqual(res.errors, []);
+});
+
+test('adapt：四个金融字段支持数字与显式百分比字符串', () => {
+  const res = AN.adaptRouteInput(route(), {
+    savingsYieldRate: '2.2%', debtInterestRate: '8%', expenseInflationRate: '-2%', annualBonusMonths: '1.5',
+  });
+  assert.deepEqual(res.errors, []);
+  assert.ok(Math.abs(res.input.savingsYieldRate - 0.022) < 1e-12);
+  assert.ok(Math.abs(res.input.debtInterestRate - 0.08) < 1e-12);
+  assert.ok(Math.abs(res.input.expenseInflationRate + 0.02) < 1e-12);
+  assert.equal(res.input.annualBonusMonths, 1.5);
+  const numeric = AN.adaptRouteInput(route(), {
+    savingsYieldRate: 0.022, debtInterestRate: 0.08, expenseInflationRate: -0.02, annualBonusMonths: 1.5,
+  });
+  assert.deepEqual(numeric.errors, []);
+  assert.equal(numeric.input.savingsYieldRate, 0.022);
+  assert.equal(numeric.input.debtInterestRate, 0.08);
+  assert.equal(numeric.input.expenseInflationRate, -0.02);
+  assert.equal(numeric.input.annualBonusMonths, 1.5);
+});
+
+test('adapt：四个金融字段保持缺省，越界返回中文错误', () => {
+  const base = route();
+  for (const key of ['savingsYieldRate', 'debtInterestRate', 'expenseInflationRate', 'annualBonusMonths']) {
+    assert.equal(AN.adaptRouteInput(base, {})?.input[key], undefined);
+  }
+  for (const [key, label, value] of [
+    ['savingsYieldRate', '理财年化', 0.251], ['debtInterestRate', '透支利率', -0.01], ['expenseInflationRate', '支出通胀', 0.301], ['annualBonusMonths', '年终奖月数', 13],
+  ]) {
+    const res = AN.adaptRouteInput(base, { [key]: value });
+    assert.equal(res.input, null);
+    assert.ok(res.errors.some((error) => error.includes(`「${label}」`)));
+  }
 });
 
 test('adapt：非法输入返回中文错误且不产出 input', () => {
@@ -362,4 +447,49 @@ test('默认剧本：临界点给出两条可验证的真实反转数字', () =>
     assert.ok(catchUp.reverse);
     assert.ok(/¥[\d,]+/.test(catchUp.reverse.message));
   }
+});
+
+test('首年节奏：技能深造等比保护后期收入，切回 base 与节流恢复均无损', () => {
+  const events = [
+    { eventId: 'later-job', eventType: 'job_change', month: 19, title: '后期跳槽', financialImpact: { kind: 'job_change', newMonthlyIncome: 20_000, gapMonths: 1 } },
+    { eventId: 'later-raise', eventType: 'pay_raise', month: 20, title: '后期定级', financialImpact: { kind: 'income_change', newMonthlyIncome: 24_000 } },
+    { eventId: 'later-fail', eventType: 'postgrad_failure', month: 21, title: '后期求职', financialImpact: { kind: 'exam_failure', plan: 'work', newMonthlyIncome: 18_000 } },
+    { eventId: 'later-resume', eventType: 'reemployment', month: 22, title: '后期复职', financialImpact: { kind: 'income_resume', monthlyIncome: null } },
+  ];
+  const base = [route({ lifeEvents: clone(events) }), route({ routeId: 'b', monthlyIncome: 9_000 })];
+  const before = clone(base);
+
+  const unchanged = AN.applyFirstYearRhythm(base, 'base');
+  assert.deepEqual(unchanged, base);
+  assert.notEqual(unchanged[0], base[0]);
+
+  const upskill = AN.applyFirstYearRhythm(base, 'upskill');
+  for (const routeResult of upskill) {
+    assert.equal(routeResult.lifeEvents.find((e) => e.eventId === 'rhythm-study-cost').financialImpact.amount, 18_000);
+    assert.equal(routeResult.lifeEvents.find((e) => e.eventId === 'rhythm-study-cost').month, 6);
+    assert.equal(routeResult.lifeEvents.find((e) => e.eventId === 'rhythm-study-gain').month, 13);
+  }
+  const later = (id) => upskill[0].lifeEvents.find((e) => e.eventId === id).financialImpact;
+  assert.equal(later('later-job').newMonthlyIncome, 23_000);
+  assert.equal(later('later-raise').newMonthlyIncome, 27_600);
+  assert.equal(later('later-fail').newMonthlyIncome, 20_700);
+  assert.equal(later('later-resume').monthlyIncome, null);
+
+  const frugal = AN.applyFirstYearRhythm(base, 'frugal');
+  assert.equal(frugal[0].lifeEvents.find((e) => e.eventId === 'rhythm-frugal-start').financialImpact.newMonthlyExpense, 5_100);
+  assert.equal(frugal[0].lifeEvents.find((e) => e.eventId === 'rhythm-frugal-end').financialImpact.newMonthlyExpense, 6_000);
+  assert.deepEqual(base, before);
+
+  const store = new VoyageStore(base);
+  const baseline = store.snapshot.results;
+  store.setRhythm('upskill', 'test');
+  assert.equal(store.snapshot.rhythm, 'upskill');
+  assert.equal(store.isDirty, true);
+  store.setRhythm('base', 'test');
+  assert.equal(store.isDirty, false);
+  assert.deepEqual(store.snapshot.results, baseline);
+  store.setRhythm('frugal', 'test');
+  store.applyPreset([route({ routeId: 'next-a' }), route({ routeId: 'next-b' })], 'test');
+  assert.equal(store.snapshot.rhythm, 'base');
+  assert.equal(store.isDirty, false);
 });
