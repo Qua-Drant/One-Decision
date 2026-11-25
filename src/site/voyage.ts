@@ -3,23 +3,44 @@ import {
   SEA_RATIO, PROLOGUE_SEA_RATIO, type SeaEcologyData,
 } from './art';
 
+export type ThemeMode = 'auto' | 'paper' | 'night';
+
 export interface VoyageOpts {
   onChapter(index: number): void;
   onProgress(p: number): void;
   onJump(index: number): void;
+  onAutoTheme?(night: boolean): void;
   isDrawerOpen?(): boolean;
 }
 
-const ACT_COUNT = 6;
-const WORLD_VW = 6.2;
-const FG_VW = 7.75;
-const LAMBDA = 4.5;
-const MAGNET_IDLE_MS = 240;
-const MAGNET_GLIDE_MS = 420;
-const JUMP_GLIDE_MS = 640;
-const SCALE_LABELS = ['00 序幕', '01 设定', '02 第一年', '03 季风', '04 曲线', '05 判决'];
+const ACT_COUNT = 7;
+const TRAVEL_VW = ACT_COUNT - 1;
+const WORLD_VW = 7.24;
+const MID_VW = ACT_COUNT;
+const BG_PARALLAX = 0.25;
+const COAST_VW = 4.6;
+const COAST_TRAVEL_VW = 3.6;
+const FG_PARALLAX = 1.35;
+const BG_VW = WORLD_VW + TRAVEL_VW * BG_PARALLAX;
+const FG_VW = WORLD_VW + TRAVEL_VW * FG_PARALLAX;
+const LAMBDA = 6.8;
+const JUMP_GLIDE_MS = 780;
+const SCALE_NAMES = ['序幕', '设定', '第一年', '季风', '曲线', '结论', '终章'];
 
-/** 六幕天色关键帧：静默黎明 → 清晨暖雾 → 清朗白昼 → 季风青灰 → 暖金午后 → 灯塔微霞 */
+/** 七幕天色关键帧：静默黎明 → 清晨暖雾 → 清朗白昼 → 季风青灰 → 琥珀落日 → 暮紫霞 → 深夜星港 */
+const SKY_JOURNEY: Array<[number[], number[]]> = [
+  [[228, 217, 205], [244, 238, 226]],
+  [[232, 224, 212], [244, 239, 228]],
+  [[218, 229, 232], [242, 241, 233]],
+  [[196, 207, 211], [228, 231, 226]],
+  [[216, 189, 162], [238, 218, 194]],
+  [[154, 138, 162], [208, 182, 182]],
+  [[14, 21, 32], [14, 21, 32]],
+];
+const SKY_TWILIGHT_MID: [number[], number[]] = [[66, 70, 102], [60, 68, 96]];
+const SEA_DAY: [number[], number[]] = [[227, 231, 228], [213, 220, 217]];
+const SEA_DUSK: [number[], number[]] = [[194, 192, 198], [176, 178, 186]];
+const SEA_NIGHT: [number[], number[]] = [[22, 32, 46], [18, 26, 38]];
 const SKY_DAY: Array<[number[], number[]]> = [
   [[227, 216, 204], [244, 238, 226]],
   [[232, 223, 210], [244, 239, 228]],
@@ -27,6 +48,7 @@ const SKY_DAY: Array<[number[], number[]]> = [
   [[201, 212, 214], [232, 234, 228]],
   [[234, 217, 190], [244, 236, 220]],
   [[227, 198, 192], [240, 226, 214]],
+  [[239, 234, 225], [234, 227, 215]],
 ];
 const SKY_NIGHT: Array<[number[], number[]]> = [
   [[13, 20, 31], [12, 18, 27]],
@@ -35,6 +57,7 @@ const SKY_NIGHT: Array<[number[], number[]]> = [
   [[18, 32, 44], [16, 24, 35]],
   [[26, 34, 48], [19, 26, 38]],
   [[36, 36, 56], [22, 26, 40]],
+  [[14, 21, 32], [14, 21, 32]],
 ];
 const STORM_DAY: [number[], number[]] = [[164, 174, 180], [206, 210, 205]];
 const STORM_NIGHT: [number[], number[]] = [[9, 15, 25], [11, 17, 27]];
@@ -57,9 +80,9 @@ function rgb(c: number[]): string {
 }
 
 /**
- * sticky 纵向驱动横向航海：单一 rAF + 帧率无关指数阻尼（dt≤50ms，λ=4.5）。
- * 停滚 240ms 渐进磁吸整幕；goTo 亦走同一 glide 通道。任何输入立即取消磁吸与 glide。
- * 场景微交互：海面涟漪 / 连续月份帆船身位 / 漂流瓶与年度浮标 / 灯塔光束 / 六站刻度 / 数据天气。
+ * 单一 sticky 纵向驱动横向七幕航海：一线性映射 + 帧率无关指数阻尼（λ=6.8）。
+ * 只有显式导航使用可中断 glide；滚轮、触摸与指针输入立即交还滚动控制。
+ * 场景微交互：海面涟漪 / 连续月份帆船身位 / 漂流瓶与年度浮标 / 灯塔光束 / 七站刻度 / 数据天气。
  */
 export class Voyage {
   private container: HTMLElement;
@@ -70,7 +93,6 @@ export class Voyage {
   private fg: HTMLElement;
   private seaHost: HTMLElement;
   private destination: HTMLElement;
-  private wayfinding: HTMLElement;
   private boatA: HTMLElement;
   private boatB: HTMLElement;
   private wakeA: HTMLElement;
@@ -78,6 +100,7 @@ export class Voyage {
   private boatNote: HTMLElement;
   private seaFx: HTMLElement;
   private seaLife: HTMLElement;
+  private seaHint: HTMLElement;
   private reflection: SVGGElement | null = null;
   private scaleBoat: HTMLElement;
   private scaleStops: HTMLElement[] = [];
@@ -87,19 +110,22 @@ export class Voyage {
   private cur = 0;
   private raf = 0;
   private lastT = 0;
-  private lastInputT = 0;
   private glide: { from: number; to: number; start: number; dur: number } | null = null;
   private glideExpectedY = 0;
   private heel = 0;
+  private wakeLevel: [number, number] = [0, 0];
   private chapter = -1;
-  private night = false;
+  private themeMode: ThemeMode = 'auto';
+  private resolvedNight = false;
   private lastSky = '';
   private storm = false;
   private stormK = 0;
+  private shockLevel = 0;
+  private swanTimer = 0;
   private activeSkyP = -1;
   private W = 0;
   private H = 0;
-  private range = 1;
+  private shortViewport = false;
   mobile = false;
   private reduced = false;
   private acts: HTMLElement[] = [];
@@ -113,6 +139,7 @@ export class Voyage {
   private race: { month: number; a: number; b: number } | null = null;
   private noteSide: 0 | 1 | null = null;
   private curLeadPx = 0;
+  private targetLeadPx = 0;
   private seaRatio = SEA_RATIO;
 
   constructor(container: HTMLElement, opts: VoyageOpts) {
@@ -148,22 +175,25 @@ export class Voyage {
     this.destination.setAttribute('aria-hidden', 'true');
     this.stage.appendChild(this.destination);
 
-    this.wayfinding = document.createElement('div');
-    this.wayfinding.className = 'wayfinding';
-    this.wayfinding.setAttribute('aria-hidden', 'true');
-    this.wayfinding.innerHTML = `<i></i><i></i><span>01 · 装船起航</span>`;
-    this.stage.appendChild(this.wayfinding);
-
     this.seaLife = document.createElement('div');
     this.seaLife.className = 'sea-life';
     this.stage.appendChild(this.seaLife);
     this.seaLife.addEventListener('click', this.onSeaLifeClick);
 
+    this.seaHint = document.createElement('p');
+    this.seaHint.className = 'sea-hint';
+    this.seaHint.setAttribute('aria-hidden', 'true');
+    this.seaHint.textContent = '海面可互动 · 点击起涟漪 · 悬停小船 / 浮标 / 漂流瓶查实时账本';
+    this.stage.appendChild(this.seaHint);
+
     const scale = document.createElement('div');
     scale.className = 'voyage-scale';
-    scale.setAttribute('aria-label', '六站航程刻度');
+    scale.setAttribute('aria-label', '七站航程刻度');
     scale.innerHTML = `<div class="scale-track">
-      ${SCALE_LABELS.map((s, i) => `<button class="scale-stop" data-stop="${i}" type="button" style="left:${(i / (ACT_COUNT - 1)) * 100}%" title="${s}">${s.slice(0, 2)}</button>`).join('')}
+      ${SCALE_NAMES.map((name, i) => {
+    const num = String(i).padStart(2, '0');
+    return `<button class="scale-stop" data-stop="${i}" type="button" style="left:${(i / (ACT_COUNT - 1)) * 100}%" title="跳转至 ${num} ${name}"><span class="scale-num">${num}</span><span class="scale-name">${name}</span></button>`;
+  }).join('')}
       <span class="scale-boat">${miniBoatSVG()}</span>
     </div>`;
     this.stage.appendChild(scale);
@@ -197,12 +227,10 @@ export class Voyage {
     this.layout();
     this.onScroll();
     this.lastT = performance.now();
-    this.lastInputT = this.lastT;
     this.raf = requestAnimationFrame(this.tick);
   }
 
   private markInput = (): void => {
-    this.lastInputT = performance.now();
     this.glide = null;
   };
 
@@ -216,17 +244,60 @@ export class Voyage {
     }
   };
 
-  setTheme(night: boolean): void {
-    this.night = night;
+  get mode(): ThemeMode {
+    return this.themeMode;
+  }
+
+  get isNight(): boolean {
+    return this.resolvedNight;
+  }
+
+  setThemeMode(mode: ThemeMode): void {
+    this.themeMode = mode;
     this.lastSky = '';
     this.activeSkyP = -1;
+    if (mode !== 'auto') {
+      for (const root of [document.documentElement, this.stage]) {
+        root.style.removeProperty('--od-sea');
+        root.style.removeProperty('--od-sea-deep');
+        root.style.removeProperty('--od-star-op');
+      }
+      this.resolvedNight = mode === 'night';
+    } else {
+      this.resolvedNight = this.mobile ? this.chapter >= 6 : this.cur >= 0.905;
+    }
+    this.paintSky(this.cur, 0);
+    this.opts.onAutoTheme?.(this.resolvedNight);
+  }
+
+  setTheme(night: boolean): void {
+    this.setThemeMode(night ? 'night' : 'paper');
+  }
+
+  private isStormActive(p = this.cur): boolean {
+    return this.storm && p >= 0.25 && p <= 0.78;
+  }
+
+  setShockLevel(level: number): void {
+    this.shockLevel = Math.max(0, Math.min(4, Math.round(level)));
+    this.stage.dataset.shockLevel = String(this.mobile ? this.shockLevel : (this.cur >= 0.25 && this.cur <= 0.78 ? this.shockLevel : 0));
+  }
+
+  pulseBlackSwan(): void {
+    if (this.reduced || this.mobile) return;
+    window.clearTimeout(this.swanTimer);
+    this.stage.classList.remove('is-swan-pulse');
+    void this.stage.offsetWidth;
+    this.stage.classList.add('is-swan-pulse');
+    this.swanTimer = window.setTimeout(() => this.stage.classList.remove('is-swan-pulse'), 850);
   }
 
   /** 赤字风暴：天空转沉 + 海面浪速加快 */
   setStorm(on: boolean): void {
     if (this.storm === on) return;
     this.storm = on;
-    this.stage.classList.toggle('is-storm', on);
+    this.stage.classList.toggle('is-storm', this.mobile ? on : this.isStormActive(this.cur));
+    if (this.mobile) this.stormK = on ? 1 : 0;
     this.lastSky = '';
     this.activeSkyP = -1;
   }
@@ -252,6 +323,7 @@ export class Voyage {
     const trigger = (e.target as HTMLElement).closest<HTMLElement>('[data-bottle], [data-buoy]');
     if (!trigger) return;
     const open = !trigger.classList.contains('is-open');
+    this.seaHint.classList.add('is-discovered');
     this.seaLife.querySelectorAll<HTMLElement>('[data-bottle], [data-buoy]').forEach((el) => {
       el.classList.remove('is-open');
       el.setAttribute('aria-expanded', 'false');
@@ -278,6 +350,7 @@ export class Voyage {
   }
 
   private showBoatNote(side: 0 | 1): void {
+    this.seaHint.classList.add('is-discovered');
     this.noteSide = side;
     this.fillBoatNote(side);
     this.boatNote.hidden = false;
@@ -314,6 +387,7 @@ export class Voyage {
     const seaY = this.H * this.seaRatio;
     if (e.clientY < seaY + 2) return;
     if ((e.target as HTMLElement).closest('button, input, select, a, .boat')) return;
+    this.seaHint.classList.add('is-discovered');
     const rip = document.createElement('div');
     rip.className = 'sea-ripple';
     rip.style.left = `${e.clientX}px`;
@@ -350,9 +424,10 @@ export class Voyage {
   layout = (): void => {
     this.W = window.innerWidth;
     this.H = window.innerHeight;
-    this.mobile = this.W <= 900;
-    this.container.classList.toggle('is-mobile', this.mobile);
-    this.range = Math.max(1, this.container.offsetHeight - this.H);
+    this.shortViewport = this.W > 900 && this.H < 680;
+    this.mobile = this.W <= 900 || this.H < 680;
+    this.container.classList.toggle('is-mobile', this.W <= 900);
+    this.container.classList.toggle('is-vertical', this.mobile);
 
     if (this.mobile) {
       this.bg.style.width = '100%';
@@ -374,17 +449,23 @@ export class Voyage {
         a.inert = false;
         a.removeAttribute('aria-hidden');
       });
+      this.acts[6]?.classList.add('is-entered');
       this.bg.style.transform = '';
       this.terrain.style.transform = '';
       this.mid.style.transform = '';
       this.seaLife.style.transform = '';
       this.fg.style.transform = '';
+      this.glide = null;
+      this.heel = 0;
+      this.curLeadPx = this.targetLeadPx = 0;
+      this.stormK = this.storm ? 1 : 0;
+      this.syncAutoMobileTheme();
       return;
     }
 
-    this.bg.style.width = `${this.W * WORLD_VW}px`;
-    this.terrain.style.width = `${this.W * WORLD_VW}px`;
-    this.mid.style.width = `${this.W * WORLD_VW}px`;
+    this.bg.style.width = `${this.W * BG_VW}px`;
+    this.terrain.style.width = `${this.W * COAST_VW}px`;
+    this.mid.style.width = `${this.W * MID_VW}px`;
     this.seaLife.style.width = `${this.W * WORLD_VW}px`;
     this.seaLife.style.height = `${this.H}px`;
     this.fg.style.width = `${this.W * FG_VW}px`;
@@ -392,8 +473,8 @@ export class Voyage {
     this.terrain.style.height = `${this.H}px`;
     this.mid.style.height = `${this.H}px`;
     this.fg.style.height = `${this.H}px`;
-    this.bg.innerHTML = bgLayer(this.W * WORLD_VW, this.H);
-    this.terrain.innerHTML = terrainLayer(this.W * WORLD_VW, this.H);
+    this.bg.innerHTML = bgLayer(this.W * BG_VW, this.H);
+    this.terrain.innerHTML = terrainLayer(this.W * COAST_VW, this.H);
     this.seaHost.innerHTML = seaLayer(this.W * WORLD_VW, this.H);
     this.reflection = this.seaHost.querySelector<SVGGElement>('.od-reflection');
     this.fg.innerHTML = fgLayer(this.W * FG_VW, this.H);
@@ -405,6 +486,23 @@ export class Voyage {
     });
   };
 
+  private progressAt(y: number): number {
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    return Math.min(1, Math.max(0, y / maxScroll));
+  }
+
+  private syncAutoMobileTheme(): void {
+    if (!this.mobile || this.themeMode !== 'auto') return;
+    const nextNight = this.chapter >= 6;
+    if (nextNight !== this.resolvedNight) {
+      this.resolvedNight = nextNight;
+      this.opts.onAutoTheme?.(nextNight);
+    }
+    document.documentElement.style.removeProperty('--od-sky-top');
+    document.documentElement.style.removeProperty('--od-sky-bottom');
+    this.paintSky(this.cur, 0);
+  }
+
   private onScroll = (): void => {
     this.hideBoatNote();
     if (this.mobile) {
@@ -415,15 +513,15 @@ export class Voyage {
         if (a && a.offsetTop - this.H * 0.4 <= y) idx = i;
       }
       this.setChapter(idx);
-      this.opts.onProgress(idx / (ACT_COUNT - 1));
+      this.target = this.cur = idx / (ACT_COUNT - 1);
+      this.opts.onProgress(this.cur);
+      this.syncAutoMobileTheme();
       return;
     }
     if (this.glide && Math.abs(window.scrollY - this.glideExpectedY) > 3) {
       this.glide = null;
-      this.lastInputT = performance.now();
     }
-    const top = this.container.offsetTop;
-    this.target = Math.min(1, Math.max(0, (window.scrollY - top) / this.range));
+    this.target = this.progressAt(window.scrollY);
   };
 
   private setChapter(i: number): void {
@@ -437,7 +535,7 @@ export class Voyage {
   private startGlide(toY: number, dur: number): void {
     if (this.reduced) {
       window.scrollTo(0, toY);
-      this.target = Math.min(1, Math.max(0, (toY - this.container.offsetTop) / this.range));
+      this.target = this.progressAt(toY);
       return;
     }
     this.glide = { from: window.scrollY, to: toY, start: performance.now(), dur };
@@ -445,18 +543,76 @@ export class Voyage {
   }
 
   private paintSky(p: number, dt: number): void {
-    if (Math.abs(p - this.activeSkyP) < 0.0005 && !this.storm) return;
+    const stormOn = this.isStormActive(p);
+    this.stage.classList.toggle('is-storm', stormOn);
+    const activeShock = p >= 0.25 && p <= 0.78 ? this.shockLevel : 0;
+    if (this.stage.dataset.shockLevel !== String(activeShock)) this.stage.dataset.shockLevel = String(activeShock);
+    const stormTarget = stormOn ? 1 : 0;
+    if (this.reduced) this.stormK = stormTarget;
+    else this.stormK += (stormTarget - this.stormK) * (1 - Math.exp(-3 * dt));
+    if (Math.abs(stormTarget - this.stormK) < 0.001) this.stormK = stormTarget;
+
+    if (this.themeMode === 'auto') {
+      const nextNight = this.mobile
+        ? this.chapter >= 6
+        : this.reduced ? p >= 0.905 : (this.resolvedNight ? p > 0.865 : p >= 0.905);
+      if (nextNight !== this.resolvedNight) {
+        this.resolvedNight = nextNight;
+        this.opts.onAutoTheme?.(nextNight);
+      }
+      let seaTop: number[];
+      let seaDeep: number[];
+      if (p <= 0.68) {
+        [seaTop, seaDeep] = SEA_DAY;
+      } else if (p <= 0.833) {
+        const u = (p - 0.68) / (0.833 - 0.68);
+        const su = u * u * (3 - 2 * u);
+        seaTop = lerpColor(SEA_DAY[0], SEA_DUSK[0], su);
+        seaDeep = lerpColor(SEA_DAY[1], SEA_DUSK[1], su);
+      } else {
+        const u = Math.min(1, (p - 0.833) / 0.167);
+        const su = u * u * (3 - 2 * u);
+        seaTop = lerpColor(SEA_DUSK[0], SEA_NIGHT[0], su);
+        seaDeep = lerpColor(SEA_DUSK[1], SEA_NIGHT[1], su);
+      }
+      const starOp = p < 0.68
+        ? 0
+        : p < 0.833 ? ((p - 0.68) / 0.153) * 0.20 : 0.20 + Math.min(1, (p - 0.833) / 0.147) * 0.65;
+      this.stage.style.setProperty('--od-sea', rgb(seaTop));
+      this.stage.style.setProperty('--od-sea-deep', rgb(seaDeep));
+      this.stage.style.setProperty('--od-star-op', starOp.toFixed(3));
+    }
+
+    if (Math.abs(p - this.activeSkyP) < 0.0005 && this.stormK === stormTarget) return;
     this.activeSkyP = p;
-    const kf = this.night ? SKY_NIGHT : SKY_DAY;
-    const f = Math.min(kf.length - 1 - 0.001, Math.max(0, p * (ACT_COUNT - 1)));
+    const f = Math.min(SKY_JOURNEY.length - 1 - 0.001, Math.max(0, p * (ACT_COUNT - 1)));
     const i = Math.floor(f);
     const t = f - i;
-    let top = lerpColor(kf[i]![0], kf[i + 1]![0], t);
-    let bottom = lerpColor(kf[i]![1], kf[i + 1]![1], t);
-    const stormTarget = this.storm ? 1 : 0;
-    this.stormK += (stormTarget - this.stormK) * (1 - Math.exp(-3 * dt));
+    let top: number[];
+    let bottom: number[];
+    if (this.themeMode === 'auto') {
+      if (i < 5) {
+        top = lerpColor(SKY_JOURNEY[i]![0], SKY_JOURNEY[i + 1]![0], t);
+        bottom = lerpColor(SKY_JOURNEY[i]![1], SKY_JOURNEY[i + 1]![1], t);
+      } else {
+        const s = t * t * (3 - 2 * t);
+        if (s < 0.55) {
+          const u = s / 0.55;
+          top = lerpColor(SKY_JOURNEY[5]![0], SKY_TWILIGHT_MID[0], u);
+          bottom = lerpColor(SKY_JOURNEY[5]![1], SKY_TWILIGHT_MID[1], u);
+        } else {
+          const u = (s - 0.55) / 0.45;
+          top = lerpColor(SKY_TWILIGHT_MID[0], SKY_JOURNEY[6]![0], u);
+          bottom = lerpColor(SKY_TWILIGHT_MID[1], SKY_JOURNEY[6]![1], u);
+        }
+      }
+    } else {
+      const kf = this.resolvedNight ? SKY_NIGHT : SKY_DAY;
+      top = lerpColor(kf[i]![0], kf[i + 1]![0], t);
+      bottom = lerpColor(kf[i]![1], kf[i + 1]![1], t);
+    }
     if (this.stormK > 0.005) {
-      const sk = this.night ? STORM_NIGHT : STORM_DAY;
+      const sk = this.resolvedNight ? STORM_NIGHT : STORM_DAY;
       top = lerpColor(top, sk[0], this.stormK * 0.55);
       bottom = lerpColor(bottom, sk[1], this.stormK * 0.55);
     }
@@ -465,8 +621,13 @@ export class Voyage {
     this.lastSky = key;
     this.stage.style.setProperty('--od-sky-top', rgb(top));
     this.stage.style.setProperty('--od-sky-bottom', rgb(bottom));
-    document.documentElement.style.setProperty('--od-sky-top', rgb(top));
-    document.documentElement.style.setProperty('--od-sky-bottom', rgb(bottom));
+    if (this.mobile) {
+      document.documentElement.style.removeProperty('--od-sky-top');
+      document.documentElement.style.removeProperty('--od-sky-bottom');
+    } else {
+      document.documentElement.style.setProperty('--od-sky-top', rgb(top));
+      document.documentElement.style.setProperty('--od-sky-bottom', rgb(bottom));
+    }
   }
 
   private tick = (t: number): void => {
@@ -475,35 +636,29 @@ export class Voyage {
     this.lastT = t;
     if (this.mobile) return;
 
-    if (!this.reduced && !this.glide && t - this.lastInputT > MAGNET_IDLE_MS && !this.opts.isDrawerOpen?.()) {
-      const nearest = Math.round(this.target * (ACT_COUNT - 1)) / (ACT_COUNT - 1);
-      if (Math.abs(this.target - nearest) > 0.002) {
-        this.startGlide(this.container.offsetTop + nearest * this.range, MAGNET_GLIDE_MS);
-      }
-    }
-
     if (this.glide) {
       const k = Math.min(1, (t - this.glide.start) / this.glide.dur);
       const y = this.glide.from + (this.glide.to - this.glide.from) * easeInOutCubic(k);
       this.glideExpectedY = y;
       window.scrollTo(0, y);
-      this.target = Math.min(1, Math.max(0, (y - this.container.offsetTop) / this.range));
+      this.target = this.progressAt(y);
       if (k >= 1) this.glide = null;
     }
 
     if (this.reduced) this.cur = this.target;
     else {
       this.cur += (this.target - this.cur) * (1 - Math.exp(-LAMBDA * dt));
-      if (Math.abs(this.target - this.cur) < 0.0004) this.cur = this.target;
     }
 
     const p = this.cur;
     const travel = (ACT_COUNT - 1) * this.W;
-    this.bg.style.transform = `translate3d(${-p * travel * 0.25}px,0,0)`;
-    this.terrain.style.transform = `translate3d(${-p * travel * 0.6}px,0,0)`;
+    this.bg.style.transform = `translate3d(${-p * travel * BG_PARALLAX}px,0,0)`;
+    this.terrain.style.transform = `translate3d(${-p * this.W * COAST_TRAVEL_VW}px,0,0)`;
+    const destinationReveal = Math.min(1, Math.max(0, (p - 0.8) / 0.2));
+    this.destination.style.transform = `translate3d(${(1 - destinationReveal) * this.W * 0.24}px,0,0)`;
     this.mid.style.transform = `translate3d(${-p * travel}px,0,0)`;
     this.seaLife.style.transform = `translate3d(${-p * travel}px,0,0)`;
-    this.fg.style.transform = `translate3d(${-p * travel * 1.35}px,0,0)`;
+    this.fg.style.transform = `translate3d(${-p * travel * FG_PARALLAX}px,0,0)`;
 
     this.paintSky(p, dt);
     this.placeSky(p);
@@ -531,31 +686,39 @@ export class Voyage {
       const act = this.acts[i]!;
       const center = i / (ACT_COUNT - 1);
       const d = Math.abs(p - center);
-      const raw = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
-      const reveal = 1 - Math.pow(1 - raw, 3);
-      act.style.opacity = (0.15 + 0.85 * reveal).toFixed(4);
-      act.style.transform = `translate3d(0, ${((1 - reveal) * 18).toFixed(2)}px, 0)`;
+      const raw = this.reduced ? 1 : i === 6
+        ? Math.min(1, Math.max(0, (p - 0.84) / 0.04))
+        : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
+      const reveal = i === 6 ? raw : 1 - Math.pow(1 - raw, 3);
+      act.style.opacity = (i === 6 ? reveal : 0.15 + 0.85 * reveal).toFixed(4);
+      act.style.transform = i === 6 ? 'none' : `translate3d(0, ${((1 - reveal) * 18).toFixed(2)}px, 0)`;
+      if (i === 6) {
+        if (this.reduced || p >= 0.915) act.classList.add('is-entered');
+        else if (p < 0.80) act.classList.remove('is-entered');
+      }
       const active = Math.round(p * (ACT_COUNT - 1)) === i;
       act.inert = !active;
       act.setAttribute('aria-hidden', String(!active));
     }
     const waypoint = Math.round(p * (ACT_COUNT - 1));
-    const labels = ['', '01 · 装船起航', '02 · 第一年', '03 · 季风变数', '04 · 三年全景', ''];
-    const label = labels[waypoint] ?? '';
-    const span = this.wayfinding.querySelector('span');
-    if (span && span.textContent !== label) span.textContent = label;
-    const d = Math.abs(p - waypoint / (ACT_COUNT - 1));
-    const wr = this.reduced ? 1 : Math.min(1, Math.max(0, 1 - (d - 0.04) / 0.14));
-    this.wayfinding.style.opacity = label && waypoint >= 1 && waypoint <= 4 ? String(0.25 + 0.75 * wr) : '0';
-    this.stage.classList.toggle('is-destination', p >= 0.86);
-    this.stage.classList.toggle('is-mooring', p >= 0.96);
+    this.stage.classList.toggle('is-charting', waypoint === 4);
+    this.stage.classList.toggle('is-destination', p >= 0.82);
+    this.stage.classList.toggle('is-mooring', p >= 0.92);
   }
 
   private placeSky(p: number): void {
     const travel = (ACT_COUNT - 1) * this.W;
     const screenX = this.W * (0.16 + p * 0.68);
-    const skyX = screenX + p * travel * 0.25;
-    const skyY = this.H * (0.58 + 0.04 * Math.pow(2 * p - 1, 2));
+    const skyX = screenX + p * travel * BG_PARALLAX;
+    let arcY: number;
+    if (p <= 0.86) {
+      const u = p / 0.86;
+      arcY = 0.56 - 0.30 * Math.sin(u * Math.PI);
+    } else {
+      const m = Math.min(1, (p - 0.86) / 0.14);
+      arcY = 0.54 - 0.24 * m;
+    }
+    const skyY = this.H * arcY;
     this.bg.style.setProperty('--celestial-x', `${skyX.toFixed(1)}px`);
     this.bg.style.setProperty('--celestial-y', `${skyY.toFixed(1)}px`);
     if (this.reflection) {
@@ -566,7 +729,8 @@ export class Voyage {
 
   private placeSea(p: number): void {
     const opening = Math.min(1, Math.max(0, p / 0.2));
-    this.seaRatio = PROLOGUE_SEA_RATIO + (SEA_RATIO - PROLOGUE_SEA_RATIO) * opening;
+    const baseRatio = !this.mobile && this.H <= 780 ? 0.83 : SEA_RATIO;
+    this.seaRatio = PROLOGUE_SEA_RATIO + (baseRatio - PROLOGUE_SEA_RATIO) * opening;
     const seaHeight = 1 - this.seaRatio;
     const scaleY = seaHeight / (1 - SEA_RATIO);
     const shiftY = (this.seaRatio - SEA_RATIO) * this.H;
@@ -593,15 +757,20 @@ export class Voyage {
   private placeBoats(p: number, t: number, dt: number): void {
     const launch = Math.min(1, Math.max(0, p / 0.16));
     const launchEase = 1 - Math.pow(1 - launch, 3);
-    const moor = Math.min(1, Math.max(0, (p - 0.96) / 0.04));
+    const moor = Math.min(1, Math.max(0, (p - 0.90) / 0.10));
     const seaY = this.H * this.seaRatio;
-    const x = this.W * (0.14 + p * 0.58 + launchEase * 0.02 - moor * 0.025);
+    const compact = !this.mobile && this.H <= 800;
+    const boatScale = compact ? 0.82 : 1;
+    const x = this.W * (0.17 + p * 0.58 + launchEase * 0.02 - moor * 0.045);
     const diverge = Math.min(1, Math.max(0, (p - 0.2) / 0.8)) * (1 - moor);
     const bob = this.reduced ? 0 : 1 - moor;
-    const bobA = Math.sin(t / 620) * 2.4 * bob;
-    const bobB = Math.sin(t / 700 + 1.4) * 2.4 * bob;
-    const yA = seaY - 34 * (1 - moor) - 8 + bobA;
-    const yB = seaY + 2 * (1 - moor) + 4 + bobB;
+    const phase = t / 1000;
+    const bobA = Math.sin(phase / 3.6 * Math.PI * 2) * 1.6 * bob;
+    const bobB = Math.sin((phase - 1.4) / 4.3 * Math.PI * 2) * 1.6 * bob;
+    const rollA = Math.sin(phase / 3.6 * Math.PI * 2) * 1.4 * bob;
+    const rollB = Math.sin((phase - 1.4) / 4.3 * Math.PI * 2) * 1.4 * bob;
+    const yA = compact ? (seaY - 12 * (1 - moor) - 2 + bobA) : (seaY - 34 * (1 - moor) - 8 + bobA);
+    const yB = compact ? (seaY + 12 * (1 - moor) + 4 + bobB) : (seaY + 2 * (1 - moor) + 4 + bobB);
 
     let [savA, savB] = this.savingsAtProgress(p);
     if (this.race) {
@@ -610,37 +779,43 @@ export class Voyage {
     }
     const targetLeadPx = p <= 0.2 && !this.race
       ? 0
-      : Math.tanh((savA - savB) / 250_000) * 68;
+      : Math.tanh((savA - savB) / 250_000) * 68 * (1 - moor);
+    this.targetLeadPx = targetLeadPx;
     this.curLeadPx += (targetLeadPx - this.curLeadPx) * (1 - Math.exp(-6 * dt));
     const leadX = this.curLeadPx;
     const n = leadX / 68;
 
     const velocity = this.target - this.cur;
-    const heelTarget = Math.max(-5, Math.min(5, velocity * 260));
+    const heelTarget = Math.max(-4.5, Math.min(4.5, velocity * 180));
     this.heel += (heelTarget - this.heel) * (1 - Math.exp(-9 * dt));
-    const speed = Math.min(1, Math.abs(velocity) * 18) * (1 - moor * 0.85);
+    const speed = Math.min(1, Math.abs(velocity) * 18) * (1 - moor);
     const dir = velocity >= 0 ? 1 : -1;
     const launchWake = p > 0.002 && p < 0.16 ? Math.sin((p / 0.16) * Math.PI) * 0.34 : 0;
-    const rows: Array<[HTMLElement, HTMLElement, number, number, number, number]> = [
-      [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0],
-      [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0],
+    const rows: Array<[HTMLElement, HTMLElement, number, number, number, number, number, number]> = [
+      [this.boatA, this.wakeA, yA, x + leadX, 1, n > 0 ? Math.abs(n) * 0.2 : 0, rollA, 0],
+      [this.boatB, this.wakeB, yB, x - 26 - leadX, 0.8, n < 0 ? Math.abs(n) * 0.2 : 0, rollB, 1],
     ];
-    for (const [boat, wake, y, bx, heelScale, leadWake] of rows) {
-      boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale).toFixed(2)}deg)`;
-      wake.style.opacity = Math.min(0.56, Math.abs(velocity) * 26 + leadWake + launchWake).toFixed(3);
+    for (const [boat, wake, y, bx, heelScale, leadWake, roll, wakeIndex] of rows) {
+      boat.style.transform = `translate3d(${bx.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${(this.heel * heelScale + roll).toFixed(2)}deg) scale(${boatScale})`;
+      const wakeTarget = this.reduced
+        ? 0
+        : Math.min(0.56, 0.16 * (1 - moor) + Math.abs(velocity) * 26 + leadWake + launchWake);
+      this.wakeLevel[wakeIndex] = (this.wakeLevel[wakeIndex] ?? 0) + (wakeTarget - (this.wakeLevel[wakeIndex] ?? 0)) * (1 - Math.exp(-8 * dt));
+      wake.style.opacity = (this.wakeLevel[wakeIndex] ?? 0).toFixed(3);
       wake.style.left = dir > 0 ? '-98px' : '90px';
       wake.style.transform = `scaleX(${dir * (0.4 + speed * 0.8)})`;
     }
   }
 
   goTo(index: number): void {
+    if (this.opts.isDrawerOpen?.()) return;
     const i = Math.min(ACT_COUNT - 1, Math.max(0, index));
-    this.lastInputT = performance.now();
     if (this.mobile) {
       this.acts[i]?.scrollIntoView({ behavior: this.reduced ? 'auto' : 'smooth', block: 'start' });
       return;
     }
-    this.startGlide(this.container.offsetTop + (i / (ACT_COUNT - 1)) * this.range, JUMP_GLIDE_MS);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    this.startGlide((i / (ACT_COUNT - 1)) * maxScroll, JUMP_GLIDE_MS);
   }
 
   next(): void {
@@ -653,7 +828,28 @@ export class Voyage {
     return Math.max(0, this.chapter);
   }
 
+  get progress(): number {
+    return this.cur;
+  }
+
+  get isSettled(): boolean {
+    if (this.mobile) {
+      return this.glide === null
+        && Math.abs(this.target - this.cur) < 0.0004
+        && Math.abs(this.heel) < 0.01
+        && Math.abs(this.targetLeadPx - this.curLeadPx) < 0.01
+        && Math.abs((this.storm ? 1 : 0) - this.stormK) < 0.001;
+    }
+    return this.glide === null
+      && Math.abs(this.target - this.cur) < 0.0004
+      && Math.abs(this.heel) < 0.01
+      && Math.abs(this.targetLeadPx - this.curLeadPx) < 0.01
+      && Math.abs((this.isStormActive(this.cur) ? 1 : 0) - this.stormK) < 0.001;
+  }
+
   destroy(): void {
+    window.clearTimeout(this.swanTimer);
+    this.stage.classList.remove('is-swan-pulse');
     cancelAnimationFrame(this.raf);
     window.removeEventListener('scroll', this.onScroll);
     window.removeEventListener('resize', this.layout);

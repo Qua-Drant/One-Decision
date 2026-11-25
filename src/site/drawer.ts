@@ -4,11 +4,10 @@
  * 修改任何字段实时驱动五幕重算；越界即中文提示，保留上一次合法结果。
  */
 import type { VoyageStore, Side } from './store';
-import { adaptRouteInput } from './analysis';
+import { adaptRouteInput, formatIntCNY } from './analysis';
 import {
   validateRouteInput,
   editableEventsOf,
-  formatCNY,
   EVENT_TYPE_LABELS,
   EVENT_TYPE_GROUPS,
   CAREER_STATUS_LABELS,
@@ -30,6 +29,10 @@ const FIELDS: Array<{ key: string; label: string; kind: 'text' | 'number' | 'per
   { key: 'monthlyIncome', label: '税后月薪（¥）', kind: 'number' },
   { key: 'monthlyExpense', label: '每月支出（¥）', kind: 'number' },
   { key: 'incomeGrowthRate', label: '年薪涨幅（%）', kind: 'percent' },
+  { key: 'annualBonusMonths', label: '年终奖（月薪倍数）', kind: 'number' },
+  { key: 'savingsYieldRate', label: '理财年化（%）', kind: 'percent' },
+  { key: 'debtInterestRate', label: '透支借款利率（%）', kind: 'percent' },
+  { key: 'expenseInflationRate', label: '支出年通胀（%）', kind: 'percent' },
 ];
 
 interface ImpactField {
@@ -125,7 +128,8 @@ export class Drawer {
       <p class="panel-note">直接填写真实数字；越界会给出中文提示，画面保留上一次合法结果。</p>
       <div class="field-rows">
         ${FIELDS.map((f) => {
-          const v = f.kind === 'percent' ? Math.round((route as unknown as Record<string, number>)[f.key]! * 1000) / 10 : (route as unknown as Record<string, string | number>)[f.key];
+          const rawValue = (route as unknown as Record<string, string | number>)[f.key] ?? 0;
+          const v = f.kind === 'percent' ? Math.round(Number(rawValue) * 1000) / 10 : rawValue;
           return `<div class="field-row">
             <label for="df-${side}-${f.key}">${f.label}</label>
             <input id="df-${side}-${f.key}" data-field="${f.key}" data-kind="${f.kind}" type="${f.kind === 'text' ? 'text' : 'number'}" ${f.kind !== 'text' ? 'step="any"' : ''} value="${esc(String(v))}">
@@ -167,7 +171,8 @@ export class Drawer {
       this.panels[side]!.querySelectorAll<HTMLInputElement>('input[data-field]').forEach((input) => {
         if (input === document.activeElement || input.getRootNode() instanceof ShadowRoot && (input.getRootNode() as ShadowRoot).activeElement === input) return;
         const key = input.dataset.field!;
-        const v = input.dataset.kind === 'percent' ? Math.round((route as unknown as Record<string, number>)[key]! * 1000) / 10 : (route as unknown as Record<string, string | number>)[key];
+        const rawValue = (route as unknown as Record<string, string | number>)[key] ?? 0;
+        const v = input.dataset.kind === 'percent' ? Math.round(Number(rawValue) * 1000) / 10 : rawValue;
         if (input.value !== String(v)) input.value = String(v);
       });
     }
@@ -331,15 +336,15 @@ export class Drawer {
         const evTitles = m.appliedEventIds.map((id) => res.events.find((e) => e.eventId === id)?.title ?? '').filter(Boolean).join('、');
         return `<tr class="${m.closingSavings < 0 ? 'is-deficit' : ''}">
           <td class="num">${m.month}</td>
-          <td class="num">${formatCNY(m.effectiveIncome)}</td>
-          <td class="num">${formatCNY(m.livingExpense)}</td>
-          <td class="num">${m.extraExpense ? formatCNY(m.extraExpense) : '—'}</td>
-          <td class="num strong">${formatCNY(m.closingSavings)}</td>
-          <td>${CAREER_STATUS_LABELS[m.careerStatus]}${evTitles ? `<span class="row-event" title="${esc(evTitles)}">◈</span>` : ''}</td>
+          <td class="num">${formatIntCNY(m.effectiveIncome)}${m.bonusIncome > 0 ? `<span class="meta"> +奖${formatIntCNY(m.bonusIncome)}</span>` : ''}</td>
+          <td class="num">${formatIntCNY(m.livingExpense)}</td>
+          <td class="num">${m.extraExpense ? formatIntCNY(m.extraExpense) : '—'}</td>
+          <td class="num strong">${formatIntCNY(m.closingSavings)}</td>
+          <td>${CAREER_STATUS_LABELS[m.careerStatus]}${Math.abs(m.interestDelta) >= 1 ? `<span class="meta"> ${m.interestDelta > 0 ? '息+' : '借−'}${formatIntCNY(Math.abs(m.interestDelta))}</span>` : ''}${evTitles ? `<span class="row-event" title="${esc(evTitles)}">◈</span>` : ''}</td>
         </tr>`;
       }).join('');
       return `<div class="monthly-block">
-        <h3 class="monthly-title side-${side === 0 ? 'a' : 'b'}">航线 ${side === 0 ? 'A' : 'B'} · ${esc(name)} <span class="meta">三年末 ${formatCNY(res.totals.finalSavings)}</span></h3>
+        <h3 class="monthly-title side-${side === 0 ? 'a' : 'b'}">航线 ${side === 0 ? 'A' : 'B'} · ${esc(name)} <span class="meta">三年末 ${formatIntCNY(res.totals.finalSavings)}</span></h3>
         <div class="monthly-scroll">
           <table class="monthly-table">
             <thead><tr><th>月</th><th>入账收入</th><th>生活支出</th><th>一次性</th><th>月末结余</th><th>状态</th></tr></thead>
@@ -353,7 +358,12 @@ export class Drawer {
 
   /* —— 开合 —— */
 
-  open(): void {
+  open(side?: Side, tab?: number): void {
+    if (side !== undefined && side !== this.eventSide) {
+      this.eventSide = side;
+      this.renderEvents();
+    }
+    if (tab !== undefined) this.selectTab(tab);
     if (this.isOpen) return;
     this.isOpen = true;
     this.syncForms();

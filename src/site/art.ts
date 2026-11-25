@@ -11,7 +11,7 @@ export const PROLOGUE_SEA_RATIO = 0.80;
 export const CHART_PAD = { l: 62, r: 26, t: 26, b: 36 };
 
 /** 各场景水线距 SVG 底边的偏移（acts 锚定用） */
-export const ART_WATER = { coast: 46, islands: 26, mast: 30, dest: 40 } as const;
+export const ART_WATER = { coast: 46, islands: 26, dest: 40 } as const;
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -35,9 +35,29 @@ export function sharedDefs(): string {
       <line x1="0" y1="0" x2="0" y2="7" stroke="var(--od-risk)" stroke-width="0.8" opacity="0.14"/>
     </pattern>
     <radialGradient id="od-beam-glow">
-      <stop offset="0%" style="stop-color:var(--od-beam)" stop-opacity=".55"/>
+      <stop offset="0%" stop-color="#FFF5D6" stop-opacity=".85"/>
+      <stop offset="32%" style="stop-color:var(--od-beam)" stop-opacity=".38"/>
+      <stop offset="72%" style="stop-color:var(--od-beam)" stop-opacity=".09"/>
       <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
     </radialGradient>
+    <linearGradient id="od-beam-grad" x1="1" y1="0.5" x2="0" y2="0.5">
+      <stop offset="0%" style="stop-color:var(--od-beam)" stop-opacity=".72"/>
+      <stop offset="22%" style="stop-color:var(--od-beam)" stop-opacity=".38"/>
+      <stop offset="58%" style="stop-color:var(--od-beam)" stop-opacity=".11"/>
+      <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="od-beam-core" x1="1" y1="0.5" x2="0" y2="0.5">
+      <stop offset="0%" stop-color="#FFF6D8" stop-opacity=".82"/>
+      <stop offset="30%" style="stop-color:var(--od-beam)" stop-opacity=".28"/>
+      <stop offset="78%" style="stop-color:var(--od-beam)" stop-opacity=".04"/>
+      <stop offset="100%" style="stop-color:var(--od-beam)" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="od-beam-soft" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="6.5"/>
+    </filter>
+    <filter id="od-beam-core-soft" x="-20%" y="-40%" width="140%" height="180%">
+      <feGaussianBlur stdDeviation="2.4"/>
+    </filter>
     <linearGradient id="od-sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" style="stop-color:var(--od-sky-top)"/>
       <stop offset="100%" style="stop-color:var(--od-sky-bottom)"/>
@@ -46,13 +66,11 @@ export function sharedDefs(): string {
       <stop offset="0%" style="stop-color:var(--od-sea)"/>
       <stop offset="100%" style="stop-color:var(--od-sea-deep)"/>
     </linearGradient>
-    <linearGradient id="od-mast-fade-paint" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="70%" stop-color="white"/>
-      <stop offset="100%" stop-color="black"/>
+    <linearGradient id="od-flame-outer" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#D95B38"/>
+      <stop offset="55%" stop-color="#F09A3A"/>
+      <stop offset="100%" stop-color="#F8D26A"/>
     </linearGradient>
-    <mask id="od-mast-fade-mask" maskUnits="userSpaceOnUse" x="0" y1="0" width="10000" height="10000">
-      <rect width="10000" height="10000" fill="url(#od-mast-fade-paint)"/>
-    </mask>
     <filter id="od-wobble" x="-8%" y="-8%" width="116%" height="116%">
       <feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="1" seed="7" result="n"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="1.2"/>
@@ -60,16 +78,16 @@ export function sharedDefs(): string {
   </defs></svg>`;
 }
 
-/** 天空：六幕天色、天体、云、海鸥与低对比海图刻度。 */
+/** 天空：七幕天色、天体、云、海鸥与低对比海图刻度。 */
 export function bgLayer(w: number, h: number): string {
   const horizon = h * SEA_RATIO;
   const r = rng(41);
-  let stars = '';
+  let stars = ['', '', ''];
   for (let i = 0; i < 110; i++) {
     const sx = r() * w;
     const sy = r() * horizon * 0.62;
     const sr = 0.5 + r() * 1.1;
-    stars += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="var(--od-ink)" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
+    stars[i % 3] += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="var(--od-ink)" opacity="${(0.25 + r() * 0.6).toFixed(2)}"/>`;
   }
   let clouds = '';
   for (let i = 0; i < 8; i++) {
@@ -88,26 +106,33 @@ export function bgLayer(w: number, h: number): string {
   const compassX = w * 0.54;
   const compassY = h * 0.34;
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+    <defs><linearGradient id="od-mist-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" style="stop-color:var(--od-paper)" stop-opacity="0"/><stop offset="55%" style="stop-color:var(--od-paper)" stop-opacity=".32"/><stop offset="100%" style="stop-color:var(--od-paper)" stop-opacity="0"/></linearGradient></defs>
     <rect width="${w}" height="${h}" fill="url(#od-sky)"/>
-    <g class="sky-stars" style="opacity:var(--od-star-op)">${stars}</g>
+    <g style="opacity:var(--od-star-op)">${stars.map((group, i) => `<g class="sky-stars-tier sky-stars-tier-${i}">${group}</g>`).join('')}</g>
+    <line class="sky-meteor" x1="${w * 0.28}" y1="${h * 0.08}" x2="${w * 0.28 + 90}" y2="${h * 0.08 + 38}" stroke="var(--od-beam)" stroke-width="1" stroke-linecap="round"/>
     <g class="sky-chart" fill="none" stroke="var(--od-tick)" stroke-width="0.7" opacity=".13">
       <path d="M0 ${h * 0.47} Q ${w * 0.25} ${h * 0.36} ${w * 0.5} ${h * 0.47} T ${w} ${h * 0.47}"/>
       <path d="M0 ${h * 0.55} Q ${w * 0.25} ${h * 0.44} ${w * 0.5} ${h * 0.55} T ${w} ${h * 0.55}"/>
-      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.13}"/>
-      <circle cx="${compassX}" cy="${compassY}" r="${h * 0.105}" stroke-dasharray="2 7"/>
-      <path d="M${compassX} ${compassY - h * 0.17} V${compassY + h * 0.17} M${compassX - h * 0.17} ${compassY} H${compassX + h * 0.17}"/>
-      <path d="M${compassX} ${compassY - h * 0.15} l${h * 0.018} ${h * 0.075} l${-h * 0.018} ${h * 0.075} Z" fill="var(--od-now)" fill-opacity=".2" stroke="none"/>
-      <path d="M${compassX} ${compassY + h * 0.15} l${h * 0.018} ${-h * 0.075} l${-h * 0.018} ${-h * 0.075} Z" fill="var(--od-b)" fill-opacity=".18" stroke="none"/>
+      <g class="sky-compass-rose" style="transform-origin:${compassX}px ${compassY}px">
+        <circle cx="${compassX}" cy="${compassY}" r="${h * 0.13}"/>
+        <circle cx="${compassX}" cy="${compassY}" r="${h * 0.105}" stroke-dasharray="2 7"/>
+        <path d="M${compassX} ${compassY - h * 0.17} V${compassY + h * 0.17} M${compassX - h * 0.17} ${compassY} H${compassX + h * 0.17}"/>
+        <path d="M${compassX} ${compassY - h * 0.15} l${h * 0.018} ${h * 0.075} l${-h * 0.018} ${h * 0.075} Z" fill="var(--od-now)" fill-opacity=".2" stroke="none"/>
+        <path d="M${compassX} ${compassY + h * 0.15} l${h * 0.018} ${-h * 0.075} l${-h * 0.018} ${-h * 0.075} Z" fill="var(--od-b)" fill-opacity=".18" stroke="none"/>
+      </g>
     </g>
     ${clouds}
     ${gull(w * 0.18, h * 0.22, 0.8, -1.2)}
     ${gull(w * 0.43, h * 0.17, 0.62, -3.8)}
     ${gull(w * 0.43 + 46, h * 0.17 + 18, 0.48, -4.2)}
     ${gull(w * 0.79, h * 0.25, 0.72, -2.4)}
+    <path d="M0 ${horizon - 17}Q${w * 0.12} ${horizon - 48} ${w * 0.25} ${horizon - 24}T${w * 0.52} ${horizon - 20}T${w * 0.78} ${horizon - 34}T${w} ${horizon - 18}V${horizon}H0Z" fill="var(--od-mtn1)" opacity=".62"/>
+    <path d="M0 ${horizon - 8}Q${w * 0.17} ${horizon - 39} ${w * 0.34} ${horizon - 15}T${w * 0.6} ${horizon - 13}T${w * 0.82} ${horizon - 28}T${w} ${horizon - 9}V${horizon}H0Z" fill="var(--od-mtn2)" opacity=".7"/>
+    <rect class="sky-mist" x="-40" y="${horizon - 74}" width="${w + 80}" height="74" fill="url(#od-mist-grad)"/>
     <g class="wind-streaks" fill="none" stroke="var(--od-tick)" stroke-width="0.8" stroke-linecap="round" opacity="0">
-      <path d="M${w * 0.1} ${h * 0.38} q${w * 0.05} -8 ${w * 0.11} 0 t${w * 0.11} 0"/>
-      <path d="M${w * 0.58} ${h * 0.31} q${w * 0.04} -7 ${w * 0.09} 0 t${w * 0.09} 0"/>
-      <path d="M${w * 0.77} ${h * 0.43} q${w * 0.045} -6 ${w * 0.1} 0 t${w * 0.1} 0"/>
+      <path d="M${w * 0.1} ${h * 0.38} q${w * 0.05} -8 ${w * 0.11} 0 t${w * 0.11} 0" pathLength="100" stroke-dasharray="28 72"/>
+      <path d="M${w * 0.58} ${h * 0.31} q${w * 0.04} -7 ${w * 0.09} 0 t${w * 0.09} 0" pathLength="100" stroke-dasharray="28 72"/>
+      <path d="M${w * 0.77} ${h * 0.43} q${w * 0.045} -6 ${w * 0.1} 0 t${w * 0.1} 0" pathLength="100" stroke-dasharray="28 72"/>
     </g>
   </svg><div class="sky-celestial" aria-hidden="true"><i></i></div>`;
 }
@@ -120,12 +145,66 @@ function pine(x: number, baseY: number, scale = 1): string {
 }
 
 function cottage(x: number, baseY: number, scale = 1): string {
-  return `<g transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round">
+  return `<g class="destination-cottage" transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round">
     <path d="M-19 0V-21L0-34L20-21V0Z" fill="var(--od-paper)" fill-opacity=".52"/>
     <path d="M-23-20L0-37L24-20" fill="var(--od-wash-strong)"/>
     <path d="M-4 0V-13H5V0M9-27V-36H14V-22" fill="var(--od-beam)" fill-opacity=".3"/>
     <path class="destination-window" d="M-14-16H-8V-10H-14Z" fill="var(--od-beam)" fill-opacity=".42"/>
   </g>`;
+}
+
+function cottageSmoke(x: number, y: number): string {
+  return `<g class="cottage-smoke" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    <circle class="smoke-puff smoke-puff-0" cx="0" cy="-6" r="3.1" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-1" cx="5" cy="-16" r="4.4" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-2" cx="12" cy="-28" r="5.8" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+    <circle class="smoke-puff smoke-puff-3" cx="20" cy="-40" r="7.1" fill="var(--od-cloud)" stroke="var(--od-tick)" stroke-width="0.65"/>
+  </g>`;
+}
+
+function windmill(x: number, baseY: number, scale = 1, delay = 0): string {
+  return `<g class="coastal-windmill" transform="translate(${x.toFixed(1)} ${baseY.toFixed(1)}) scale(${scale})">
+    <path d="M-2.2 0 L-0.85 -36 L0.85 -36 L2.2 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9" stroke-linejoin="round"/>
+    <g transform="translate(0 -36)"><g class="windmill-blades" style="animation-delay:${delay}s">
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(0)"/>
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(120)"/>
+      <path d="M0 0 C1.6 -5 1.2 -11 0 -15.5 C-1 -11 -1.2 -5 0 0 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.85" transform="rotate(240)"/>
+      <circle cx="0" cy="0" r="1.7" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    </g></g>
+  </g>`;
+}
+
+function harborCampfire(x: number, y: number): string {
+  const embers = [
+    [-14, -38, 1.5, 2, -4.1], [-8, -61, 1.2, -5, -1.7], [-2, -82, 1.8, 3, -3.2],
+    [4, -48, 1.4, -7, -0.6], [9, -72, 1.7, 5, -4.5], [16, -34, 1.2, -2, -2.4],
+    [13, -54, 1.9, 8, -1.1], [1, -31, 1.3, -9, -3.7],
+  ].map(([cx, cy, r, ex, ey], i) => `<circle class="campfire-ember" cx="${cx}" cy="${cy}" r="${r}" fill="${i % 2 ? '#F8D26A' : '#F09A3A'}" style="--ex:${ex}px;--ey:${ey}px;animation-duration:${(2.9 + (i % 4) * 0.35).toFixed(2)}s;animation-delay:${(i * -0.47).toFixed(2)}s"/>`).join('');
+  return `<g class="harbor-campfire" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+    <ellipse cx="-17" cy="4" rx="9" ry="4" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="17" cy="4" rx="9" ry="4" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="-8" cy="8" rx="7" ry="3.5" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <ellipse cx="8" cy="8" rx="7" ry="3.5" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="0.85"/>
+    <path d="M-15 2 L12 -5 L14 -1 L-13 6 Z" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="1"/>
+    <path d="M-13 -5 L15 2 L13 6 L-15 -1 Z" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="1"/>
+    <path class="campfire-flame-outer" d="M0 -1 C-11 -3 -13 -15 -6 -25 C-2 -31 0 -37 1.5 -42 C5 -34 12 -26 12 -16 C12 -6 7 -1 0 -1 Z" fill="url(#od-flame-outer)" stroke="var(--od-risk)" stroke-width="0.8" stroke-opacity=".55"/>
+    <path class="campfire-flame-mid" d="M0 -1 C-7.5 -3 -8.5 -12 -3.5 -20 C-1 -24 0.5 -28 1 -31 C4 -25 8 -19 8 -11 C8 -4 4.5 -1 0 -1 Z" fill="#F6BE4F"/>
+    <path class="campfire-flame-core" d="M0 -2 C-4 -3 -4.5 -9 -1.5 -14 C0 -17 1 -19 1 -20 C3 -16 4.5 -12 4.5 -8 C4.5 -4 2.5 -2 0 -2 Z" fill="#FFF3C4" opacity=".92"/>
+    <g class="campfire-embers">${embers}</g>
+  </g>`;
+}
+
+export function milestoneBalloonSVG(tone: 'a' | 'b' | 'even'): string {
+  const fill = tone === 'a' ? 'var(--od-now-soft)' : tone === 'b' ? 'var(--od-b-soft)' : 'var(--od-wash-strong)';
+  const ink = tone === 'a' ? 'var(--od-now)' : tone === 'b' ? 'var(--od-b)' : 'var(--od-ink)';
+  return `<svg width="34" height="44" viewBox="0 0 34 44" fill="none" aria-hidden="true">
+    <path d="M17 3 C8 3 4 10 4 17 C4 24 11 29 13.5 32.5 H20.5 C23 29 30 24 30 17 C30 10 26 3 17 3 Z" fill="${fill}" fill-opacity=".7" stroke="${ink}" stroke-width="1.1"/>
+    <path d="M17 3C12 10 12 24 17 32.5M17 3C22 10 22 24 17 32.5" stroke="${ink}" stroke-width="0.7" opacity=".45"/>
+    <path d="M4 17H30" stroke="${ink}" stroke-width="0.7" opacity=".45"/>
+    <path d="M13.5 32.5L14.5 36.5M20.5 32.5L19.5 36.5" stroke="var(--od-ink)" stroke-width="0.8"/>
+    <rect x="13.5" y="36.5" width="7" height="5" rx="1" fill="var(--od-sand)" stroke="var(--od-ink)" stroke-width="0.9"/>
+    <path d="M14.5 38H19.5" stroke="var(--od-ink)" stroke-width="0.65" opacity=".5"/>
+  </svg>`;
 }
 
 function jetty(x: number, y: number, scale = 1): string {
@@ -146,21 +225,23 @@ function beaconTower(x: number, baseY: number): string {
   </g>`;
 }
 
-/** 六段远岸：0.6x 视差，水线随主海面统一为 80vh。 */
+/** 460vw 连续远岸：每幕占 60vw，随航程从 0 平滑移至 -360vw。 */
 export function terrainLayer(w: number, h: number): string {
-  const pw = w / 6;
+  const unit = w / 4.6;
+  const pw = unit * 0.6;
   const horizon = h * SEA_RATIO;
-  const far = (i: number): string => {
+  const far = (i: number, sw: number): string => {
     const r = rng(300 + i);
     let d = `M0 ${horizon}`;
-    for (let x = 0; x <= pw; x += pw / 8) {
-      const y = horizon - (12 + r() * 30) * (0.4 + Math.sin((x / pw) * Math.PI) * 0.6);
-      d += ` Q${(x - pw / 16).toFixed(1)} ${(y - 12).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
+    for (let x = 0; x <= sw; x += sw / 8) {
+      const y = horizon - (12 + r() * 30) * (0.4 + Math.sin((x / sw) * Math.PI) * 0.6);
+      d += ` Q${(x - sw / 16).toFixed(1)} ${(y - 12).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`;
     }
-    return `<path d="${d}L${pw} ${horizon + 3}H0Z" fill="var(--od-mtn3)" opacity=".58"/>`;
+    return `<path d="${d}L${sw} ${horizon + 3}H0Z" fill="var(--od-mtn3)" opacity=".58"/>`;
   };
-  const scenes = Array.from({ length: 6 }, (_, i) => {
+  const scenes = Array.from({ length: 7 }, (_, i) => {
     const x = i * pw;
+    const sw = i === 6 ? w - x : pw;
     let art = '';
     if (i === 0) {
       const cliff = `M0 ${horizon}V${horizon - 54}Q${pw * 0.08} ${horizon - 66} ${pw * 0.16} ${horizon - 42}Q${pw * 0.23} ${horizon - 74} ${pw * 0.32} ${horizon - 22}L${pw * 0.36} ${horizon}Z`;
@@ -168,12 +249,15 @@ export function terrainLayer(w: number, h: number): string {
         <path d="${cliff}" fill="url(#od-hatch45)" opacity=".7"/>
         ${lighthouse(pw * 0.06, horizon - 10, Math.min(128, h * 0.145))}
         ${pine(pw * 0.19, horizon - 37, 0.9)}${pine(pw * 0.235, horizon - 31, 0.68)}${pine(pw * 0.275, horizon - 24, 0.55)}
-        ${cottage(pw * 0.305, horizon - 16, 0.65)}`;
+        ${cottage(pw * 0.305, horizon - 16, 0.65)}${cottageSmoke(pw * 0.305 + 7.5, horizon - 39.4)}`;
     } else if (i === 1) {
       art = `<path d="M0 ${horizon}Q${pw * 0.12} ${horizon - 25} ${pw * 0.31} ${horizon - 5}T${pw * 0.55} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".38" stroke="var(--od-ink)" stroke-width="0.9"/>
         ${jetty(pw * 0.04, horizon - 5, 1.05)}${jetty(pw * 0.78, horizon - 1, 0.72)}
         <path d="M${pw * 0.56} ${horizon}q${pw * 0.1} -12 ${pw * 0.22} 0" fill="var(--od-mtn2)" stroke="none"/>
-        ${pine(pw * 0.88, horizon - 11, 0.6)}${pine(pw * 0.92, horizon - 8, 0.45)}`;
+        ${pine(pw * 0.88, horizon - 11, 0.6)}${pine(pw * 0.92, horizon - 8, 0.45)}
+        ${windmill(pw * 0.16, horizon - 18, 0.96, 0)}
+        ${windmill(pw * 0.245, horizon - 13, 0.74, -2.8)}
+        ${windmill(pw * 0.665, horizon - 7, 0.84, -5.1)}`;
     } else if (i === 2) {
       art = `${[0.1, 0.42, 0.76].map((p, k) => {
         const bx = pw * p;
@@ -196,30 +280,54 @@ export function terrainLayer(w: number, h: number): string {
         <path d="M${pw} ${horizon}V${horizon - 35}Q${pw * 0.91} ${horizon - 64} ${pw * 0.81} ${horizon - 18}L${pw * 0.77} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".48" stroke="var(--od-ink)" stroke-width="1"/>
         ${pine(pw * 0.1, horizon - 39, 0.7)}${pine(pw * 0.145, horizon - 24, 0.52)}
         ${pine(pw * 0.9, horizon - 43, 0.72)}${pine(pw * 0.855, horizon - 25, 0.5)}`;
+    } else if (i === 5) {
+      art = `<path d="M0 ${horizon}Q${pw * 0.18} ${horizon - 21} ${pw * 0.38} ${horizon - 4}T${pw * 0.72} ${horizon - 3}T${pw} ${horizon}Z" fill="var(--od-sand)" fill-opacity=".28" stroke="var(--od-ink)" stroke-width="0.8"/>
+        ${pine(pw * 0.17, horizon - 17, 0.48)}${pine(pw * 0.23, horizon - 12, 0.36)}
+        <path d="M${pw * 0.58} ${horizon + 3}q${pw * 0.1} -5 ${pw * 0.2} 0t${pw * 0.2} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.8" opacity=".4"/>`;
     } else {
-      const steps = `M${pw * 0.7} ${horizon}L${pw * 0.73} ${horizon - 16}H${pw * 0.79}V${horizon - 31}H${pw * 0.85}V${horizon - 47}H${pw}V${horizon}Z`;
-      art = `<path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
-        <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
-        ${lighthouse(pw * 0.93, horizon - 49, Math.min(118, h * 0.132))}
-        ${cottage(pw * 0.815, horizon - 47, 0.82)}
-        ${jetty(pw * 0.63, horizon - 1, 0.62)}`;
+      art = '';
     }
-    return `<g transform="translate(${x.toFixed(1)} 0)">${far(i)}${art}<path d="M0 ${horizon}H${pw}" fill="none" stroke="var(--od-ink)" stroke-width="0.8" opacity=".24"/></g>`;
+    return `<g class="terrain-scene terrain-scene-${i}" data-terrain-scene="${i}" transform="translate(${x.toFixed(1)} 0)">${far(i, sw)}${art}<path d="M0 ${horizon}H${sw}" fill="none" stroke="var(--od-ink)" stroke-width="0.8" opacity=".24"/></g>`;
   });
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${scenes.join('')}</svg>`;
 }
 
-/** 终局目的地：独立视口锚点，避免 0.6x 远岸把灯塔带出画面。 */
+/** 终局目的地：124vw 独立图层，从右侧余量平滑驶入，保持 24vw 防白边。 */
 export function destinationLayer(w: number, h: number): string {
+  const canvas = w * 1.24;
   const horizon = h * SEA_RATIO;
-  const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${w}V${horizon}Z`;
-  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <ellipse class="destination-haze" cx="${w * 0.86}" cy="${horizon - 40}" rx="${w * 0.22}" ry="${h * 0.14}" fill="var(--od-beam)" opacity=".08"/>
+  const steps = `M${w * 0.68} ${horizon}L${w * 0.71} ${horizon - 16}H${w * 0.77}V${horizon - 31}H${w * 0.83}V${horizon - 47}H${canvas}V${horizon}Z`;
+  const fireRng = rng(618);
+  let fireflies = '';
+  let flyCount = 0;
+  while (flyCount < 12) {
+    const fx = w * (0.08 + fireRng() * 0.86);
+    const fy = h * 0.16 + fireRng() * (horizon - 56 - h * 0.16);
+    if (Math.abs(fx - w * 0.5) < w * 0.23 && fy < h * 0.45) continue;
+    const dx = Math.round((fireRng() - 0.5) * 26);
+    const dy = Math.round(-8 - fireRng() * 18);
+    fireflies += `<circle class="harbor-firefly" cx="${fx.toFixed(1)}" cy="${fy.toFixed(1)}" r="${(1.2 + fireRng() * 0.9).toFixed(1)}" fill="var(--od-beam)" style="--fx:${dx}px;--fy:${dy}px;animation-delay:${(-flyCount * 0.73).toFixed(2)}s"/>`;
+    flyCount += 1;
+  }
+  const aurora = `<g class="harbor-aurora">
+    <path d="M${w * 0.04} ${h * 0.29} C${w * 0.2} ${h * 0.12} ${w * 0.36} ${h * 0.2} ${w * 0.52} ${h * 0.15} S${w * 0.82} ${h * 0.13} ${w * 0.96} ${h * 0.24} L${w * 0.96} ${h * 0.34} C${w * 0.75} ${h * 0.23} ${w * 0.58} ${h * 0.25} ${w * 0.42} ${h * 0.25} S${w * 0.16} ${h * 0.23} ${w * 0.04} ${h * 0.36} Z" fill="var(--od-now)"/>
+    <path d="M${w * 0.04} ${h * 0.35} C${w * 0.24} ${h * 0.22} ${w * 0.38} ${h * 0.31} ${w * 0.57} ${h * 0.23} S${w * 0.82} ${h * 0.2} ${w * 0.96} ${h * 0.31} L${w * 0.96} ${h * 0.38} C${w * 0.76} ${h * 0.3} ${w * 0.55} ${h * 0.34} ${w * 0.35} ${h * 0.34} S${w * 0.16} ${h * 0.3} ${w * 0.04} ${h * 0.41} Z" fill="var(--od-b)"/>
+  </g>`;
+  const fireX = w * 0.852;
+  const reflection = [10, 19, 29, 39].map((offset, i) => {
+    const len = 28 - i * 6;
+    return `<path d="M${(fireX - len / 2).toFixed(1)} ${horizon + offset}h${len}"/>`;
+  }).join('');
+  return `<svg width="${canvas}" height="${h}" viewBox="0 0 ${canvas} ${h}" aria-hidden="true">
+    ${aurora}
+    <g class="harbor-fireflies">${fireflies}</g>
     <path d="${steps}" fill="var(--od-sand)" fill-opacity=".58" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
     <path d="${steps}" fill="url(#od-hatch45)" opacity=".55"/>
     ${lighthouse(w * 0.91, horizon - 49, Math.min(118, h * 0.132))}
     ${cottage(w * 0.795, horizon - 47, 0.82)}
+    ${harborCampfire(fireX, horizon - 47)}
     ${jetty(w * 0.61, horizon - 1, 0.62)}
+    <g class="campfire-water-reflect" fill="none" stroke="#F6BE4F" stroke-width="0.9" stroke-linecap="round">${reflection}</g>
     <g class="destination-reflection" fill="none" stroke="var(--od-beam)" stroke-linecap="round" opacity=".3">
       <path d="M${w * 0.87} ${horizon + 8}h26M${w * 0.86} ${horizon + 18}h44M${w * 0.875} ${horizon + 30}h22"/>
     </g>
@@ -244,26 +352,28 @@ export function seaLayer(w: number, h: number): string {
     }
     return `<path d="${d}" fill="none" stroke="var(--od-tick)" stroke-width="${0.7 + i * 0.1}" opacity="${0.1 + i * 0.025}"/>`;
   }).join('');
-  let waves = '';
+  let waves = ['', '', ''];
   const density = Math.max(42, Math.floor(w / 34));
   for (let i = 0; i < density; i++) {
     const wx = r() * w;
     const wy = horizon + 5 + r() * (seaH - 10);
+    const depth = (wy - horizon) / seaH;
+    const tier = depth < 1 / 3 ? 0 : depth < 2 / 3 ? 1 : 2;
     const ww = 14 + r() * 32;
-    waves += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
+    waves[tier] += `<path d="M ${wx.toFixed(1)} ${wy.toFixed(1)} q ${(ww * 0.25).toFixed(1)} -2.2 ${(ww * 0.5).toFixed(1)} 0 q ${(ww * 0.25).toFixed(1)} 2.2 ${(ww * 0.5).toFixed(1)} 0" fill="none" stroke="var(--od-tick)" stroke-width="0.85" opacity="${(0.18 + r() * 0.26).toFixed(2)}" stroke-linecap="round"/>`;
   }
-  let reflection = '';
+  let reflection = ['', '', ''];
   for (let i = 0; i < 18; i++) {
     const y = horizon + 5 + (i / 17) * (seaH - 10);
     const spread = 8 + i * 2.1;
     const len = 4 + r() * (7 + i * 0.65);
     const x = (r() - 0.5) * spread;
-    reflection += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
+    reflection[i % 3] += `<path d="M${(x - len).toFixed(1)} ${y.toFixed(1)}h${(len * 2).toFixed(1)}" stroke="var(--od-beam)" stroke-width="${(0.7 + r() * 0.4).toFixed(2)}" stroke-linecap="round" opacity="${(0.18 + r() * 0.28).toFixed(2)}"/>`;
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
     <rect x="0" y="${horizon}" width="${w}" height="${seaH}" fill="url(#od-sea-grad)"/>
-    ${grid}${bands}<g class="od-waves">${waves}</g>
-    <g class="od-reflection">${reflection}</g>
+    ${grid}${bands}${['far', 'mid', 'near'].map((name, i) => `<g class="od-waves od-waves-${name}">${waves[i]}</g>`).join('')}
+    <g class="od-reflection">${reflection.map((group, i) => `<g class="od-glint-g od-glint-${i}">${group}</g>`).join('')}</g>
     <path d="M 0 ${horizon} Q ${w * 0.25} ${horizon - 1.6} ${w * 0.5} ${horizon} T ${w} ${horizon}" fill="none" stroke="var(--od-ink)" stroke-width="1.2" opacity="0.5" stroke-linecap="round"/>
   </svg>`;
 }
@@ -296,15 +406,21 @@ export function fgLayer(w: number, h: number): string {
 export function boatSVG(color: 'magenta' | 'ink', size: number): string {
   const sailColor = color === 'magenta' ? 'var(--od-now)' : 'var(--od-b)';
   const sailFill = color === 'magenta' ? 'var(--od-now-soft)' : 'var(--od-b-soft)';
-  return `<svg width="${size}" height="${size * 0.9}" viewBox="0 0 72 64" aria-hidden="true">
+  return `<svg width="${size}" height="${size * 0.944}" viewBox="0 0 72 68" aria-hidden="true">
     <path d="M36 6 L36 44" stroke="var(--od-ink)" stroke-width="1.2" stroke-linecap="round"/>
     <path class="boat-mast-flag" d="M36 7L47 10L36 13Z" fill="${sailColor}" stroke="none"/>
-    <path d="M36 8 Q54 22 50 42 L36 42 Z" fill="${sailFill}" stroke="${sailColor}" stroke-width="1.2" stroke-linejoin="round"/>
+    <path class="boat-main-sail" d="M36 8 Q54 22 50 42 L36 42 Z" fill="${sailFill}" stroke="${sailColor}" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M36 12 Q23 25 27 42 L36 42 Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round" opacity="0.92"/>
     <path d="M36 6 L44 9 L36 12 Z" fill="${sailColor}" stroke="none"/>
     <path d="M16 46 Q36 57 56 46 L51 54 Q36 61 21 54 Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.2" stroke-linejoin="round"/>
     <path d="M20 48 Q36 55 52 48" fill="none" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.5"/>
-    <path d="M10 60 q8 -3.4 16 0 q8 3.4 16 0 q8 -3.4 16 0" fill="none" stroke="var(--od-tick)" stroke-width="1" stroke-linecap="round"/>
+    <g class="water-reflection" stroke="${sailColor}" stroke-width="0.7" stroke-linecap="round" opacity="0.12">
+      <path d="M28 64h7M38 67h5M45 64h3"/>
+    </g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9">
+      <ellipse cx="36" cy="60" rx="27" ry="1.8" opacity="0.26"/>
+      <ellipse cx="36" cy="64" rx="20" ry="1.25" opacity="0.14"/>
+    </g>
   </svg>`;
 }
 
@@ -330,8 +446,11 @@ function lighthouse(x: number, baseY: number, towerH: number): string {
   }
   const shade = `<path d="M ${x + 3} ${topY + 20} L ${x + halfAt(baseY)} ${baseY} L ${x + halfAt(baseY) - 6} ${baseY} L ${x + 1} ${topY + 20} Z" fill="url(#od-hatch45)" stroke="none"/>`;
   return `<g class="od-lighthouse" role="button" tabindex="0" aria-label="灯塔：点击触发光束扫射">
-    <path d="M ${x - 165} ${lampY - 26} L ${x} ${lampY - 5} L ${x} ${lampY + 5} L ${x - 165} ${lampY + 30} Z" class="od-beam" fill="var(--od-beam)" stroke="none"/>
-    <circle cx="${x}" cy="${lampY}" r="17" fill="url(#od-beam-glow)" class="od-lamp-glow"/>
+    <g class="od-beam">
+      <path class="od-beam-outer" d="M ${x - 270} ${lampY - 52} L ${x} ${lampY - 5} L ${x} ${lampY + 5} L ${x - 270} ${lampY + 56} Z" fill="url(#od-beam-grad)" filter="url(#od-beam-soft)" stroke="none"/>
+      <path class="od-beam-core" d="M ${x - 205} ${lampY - 19} L ${x} ${lampY - 2.4} L ${x} ${lampY + 2.4} L ${x - 205} ${lampY + 21} Z" fill="url(#od-beam-core)" filter="url(#od-beam-core-soft)" stroke="none"/>
+    </g>
+    <circle cx="${x}" cy="${lampY}" r="28" fill="url(#od-beam-glow)" class="od-lamp-glow"/>
     <path d="M ${x - 22} ${baseY} L ${x - 12} ${topY + 20} L ${x + 12} ${topY + 20} L ${x + 22} ${baseY} Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.2" stroke-linejoin="round"/>
     ${stripes}${shade}
     <path d="M ${x - 16} ${topY + 20} L ${x + 16} ${topY + 20} M ${x - 15} ${topY + 15} L ${x + 15} ${topY + 15}" stroke="var(--od-ink)" stroke-width="1" opacity="0.8"/>
@@ -384,22 +503,6 @@ export function islandsSVG(w: number, h: number): string {
   }
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${islands}
     <line x1="0" y1="${waterY}" x2="${w}" y2="${waterY}" stroke="var(--od-ink)" stroke-width="0.8" opacity="0.3"/></svg>`;
-}
-
-/** 第 3 幕信号桅：左立细桅 + 横桁拉索，桅脚渐隐进海雾 */
-export function mastSVG(w: number, h: number): string {
-  const waterY = h - ART_WATER.mast;
-  const x = w * 0.07;
-  const topY = h * 0.06;
-  const yardY = h * 0.1;
-  return `<svg class="mast-bg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
-    <path d="M ${x - 4} ${waterY} L ${x - 2} ${topY} L ${x + 2} ${topY} L ${x + 4} ${waterY} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1.1" stroke-linejoin="round" mask="url(#od-mast-fade-mask)"/>
-    <path d="M ${x - 1} ${waterY - 8} L ${x - 0.6} ${topY + 10}" stroke="var(--od-ink)" stroke-width="0.6" opacity="0.4" mask="url(#od-mast-fade-mask)"/>
-    <path d="M ${x - 2} ${yardY + 4} L ${w * 0.97} ${yardY - 6} L ${w * 0.97} ${yardY - 3} L ${x - 2} ${yardY + 7} Z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width="1" stroke-linejoin="round"/>
-    <path d="M ${x} ${topY} L ${x - w * 0.05} ${waterY - 6}" stroke="var(--od-ink)" stroke-width="0.7" opacity="0.55" fill="none"/>
-    <circle cx="${x}" cy="${topY - 3}" r="2.2" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1"/>
-    <path d="M ${x - 16} ${waterY} Q ${x} ${waterY - 6} ${x + 16} ${waterY}" fill="var(--od-sand)" fill-opacity="0.6" stroke="var(--od-ink)" stroke-width="1"/>
-  </svg>`;
 }
 
 /** 规整整数刻度：1/2/5×10^n 步进，始终包含 ¥0 */
@@ -527,12 +630,12 @@ export function destSVG(w: number, h: number, towerH?: number): string {
 /** 原创双帆交汇标记：品红与海蓝两面帆，下方两道圆头潮汐。 */
 export function logoSVG(): string {
   return `<svg class="brand-logo" width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true">
-    <path d="M14 3.5V20.5" stroke="#1F5C7A" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="rgba(196,62,107,.13)" stroke="#C43E6B" stroke-width="1.15" stroke-linejoin="round"/>
-    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="rgba(31,92,122,.1)" stroke="#1F5C7A" stroke-width="1.15" stroke-linejoin="round"/>
-    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="#C43E6B" stroke-width="1.2" stroke-linecap="round"/>
-    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="#1F5C7A" stroke-width="1.4" stroke-linecap="round"/>
-    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="#C43E6B" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M14 3.5V20.5" stroke="var(--od-b)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M13.4 4.4C17.6 7.7 18.8 11.5 17.8 16.8H13.4Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M14.6 7.2C10.6 10.1 9.4 13.7 10.5 18.4H14.6Z" fill="var(--od-b-soft)" stroke="var(--od-b)" stroke-width="1.15" stroke-linejoin="round"/>
+    <path d="M8.2 19.1Q11.1 17.7 14 19.1T19.8 19.1" stroke="var(--od-now)" stroke-width="1.2" stroke-linecap="round"/>
+    <path d="M5 22.3Q8.5 20.8 12 22.3T19 22.3T26 22.3" stroke="var(--od-b)" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M8.5 24.7Q12 23.6 15.5 24.7T22.5 24.7" stroke="var(--od-now)" stroke-width="1.4" stroke-linecap="round"/>
   </svg>`;
 }
 
@@ -543,23 +646,25 @@ export interface SeaEcologyData {
 
 function bottleSVG(tone: 'magenta' | 'blue'): string {
   const color = tone === 'magenta' ? 'var(--od-now)' : 'var(--od-b)';
-  return `<svg width="24" height="54" viewBox="0 0 24 54" fill="none" aria-hidden="true">
+  return `<svg width="24" height="64" viewBox="0 0 24 64" fill="none" aria-hidden="true">
     <path d="M9.5 3h5v5.5c0 1.8 4.5 4.2 4.5 9.2v24.6c0 3.6-2.4 6.2-6 6.2h-2.5c-3.6 0-6-2.6-6-6.2V17.7c0-5 4.5-7.4 4.5-9.2V3Z" fill="var(--od-panel)" stroke="${color}" stroke-width="1.1" stroke-linejoin="round"/>
     <path d="M9 3h6v4H9z" fill="var(--od-wash-strong)" stroke="var(--od-ink)" stroke-width=".9"/>
     <path d="M10.5 18.5h3v13h-3z" fill="var(--od-paper)" stroke="${color}" stroke-width=".9" transform="rotate(8 12 25)"/>
     <path d="M8 35.5c2.5-1.6 5.2 1.6 8 0" stroke="${color}" stroke-width=".8" stroke-linecap="round" opacity=".7"/>
     <path d="M7.5 18c-1.2 3-1.2 6.5-.6 9.5" stroke="var(--od-paper)" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+    <g class="water-reflection" stroke="${color}" stroke-width="0.7" stroke-linecap="round" opacity="0.12"><path d="M9 55h5M14 59h4"/></g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9"><ellipse cx="12" cy="52" rx="10" ry="1.5" opacity="0.26"/><ellipse cx="12" cy="56" rx="7.5" ry="1.1" opacity="0.14"/></g>
   </svg>`;
 }
 
 function buoySVG(): string {
-  return `<svg width="54" height="78" viewBox="0 0 54 78" fill="none" aria-hidden="true">
+  return `<svg width="54" height="82" viewBox="0 0 54 82" fill="none" aria-hidden="true">
     <path d="M27 4v43" stroke="var(--od-ink)" stroke-width="1.05" stroke-linecap="round"/>
     <path d="M27 7l17 5-17 6Z" fill="var(--od-now-soft)" stroke="var(--od-now)" stroke-width="1" stroke-linejoin="round"/>
     <path d="M14 43c0-7 5.8-12 13-12s13 5 13 12-5.8 13-13 13-13-6-13-13Z" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="1.1"/>
     <path d="M14 43h26M18 50h18" stroke="var(--od-now)" stroke-width="1.1"/>
-    <path d="M7 61q6-3.5 12 0t12 0 12 0" stroke="var(--od-tick)" stroke-width=".9" stroke-linecap="round"/>
-    <path d="M12 67q5-2.8 10 0t10 0 10 0" stroke="var(--od-tick)" stroke-width=".8" stroke-linecap="round" opacity=".65"/>
+    <g class="water-reflection" stroke="var(--od-ink)" stroke-width="0.7" stroke-linecap="round" opacity="0.12"><path d="M23 73h8M30 77h5"/></g>
+    <g class="water-ripples" fill="none" stroke="var(--od-tick)" stroke-width="0.9"><ellipse cx="27" cy="62" rx="22" ry="1.8" opacity="0.26"/><ellipse cx="27" cy="67" rx="16" ry="1.2" opacity="0.14"/></g>
     <circle cx="27" cy="4" r="1.8" fill="var(--od-now)"/>
   </svg>`;
 }
@@ -611,9 +716,9 @@ function glintSVG(_w: number, h: number): string {
 /** 海面生态：四个可探查漂流瓶、三座年度浮标、码头、海鸥与天气层。 */
 export function seaEcologyHTML(data: SeaEcologyData, w: number, h: number): string {
   return `<div class="sky-gulls" aria-hidden="true">
-      <span style="left:12%;top:21%;animation-delay:-1.2s">${gullSVG()}</span>
-      <span style="left:18%;top:25%;animation-delay:-3.8s">${gullSVG()}</span>
-      <span style="left:71%;top:17%;animation-delay:-2.4s">${gullSVG()}</span>
+      <span style="left:12%;top:62%;animation-delay:-1.2s">${gullSVG()}</span>
+      <span style="left:18%;top:66%;animation-delay:-3.8s">${gullSVG()}</span>
+      <span style="left:71%;top:60%;animation-delay:-2.4s">${gullSVG()}</span>
     </div>
     <div class="sea-ecology-band">
       <div class="sea-dock" aria-hidden="true">${dockSVG()}</div>
@@ -630,10 +735,14 @@ export function seaEcologyHTML(data: SeaEcologyData, w: number, h: number): stri
 
 /** 导航昼夜罗盘小图标 */
 export function compassSVG(): string {
-  return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="9.5" fill="none" stroke="var(--od-ink)" stroke-width="1.1"/>
-    <path d="M12 4.5 L14 12 L12 19.5 L10 12 Z" fill="var(--od-now)" stroke="none" opacity="0.85"/>
-    <circle cx="12" cy="12" r="1.6" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9"/>
+  return `<svg class="compass-icon" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.5" fill="none" stroke="var(--od-ink)" stroke-width="1.05"/>
+    <path d="M12 2.8v1.6M12 19.6v1.6M2.8 12h1.6M19.6 12h1.6" stroke="var(--od-tick)" stroke-width="0.8" stroke-linecap="round"/>
+    <g class="compass-needle">
+      <path d="M12 4.4 L14.1 12 L9.9 12 Z" fill="var(--od-now)" stroke="none"/>
+      <path d="M12 19.6 L14.1 12 L9.9 12 Z" fill="var(--od-beam)" stroke="none" opacity="0.92"/>
+      <circle cx="12" cy="12" r="1.55" fill="var(--od-paper)" stroke="var(--od-ink)" stroke-width="0.9"/>
+    </g>
   </svg>`;
 }
 

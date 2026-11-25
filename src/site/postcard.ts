@@ -88,7 +88,7 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<boolean> {
   ctx.font = `16px ${mono}`;
   ctx.textAlign = 'right';
   const windSummary = activeShockSummary(snap.shocks, snap.swan);
-  ctx.fillText(windSummary ? `含风向测试：${windSummary}` : '航海判决明信片 · 第 36 月终局', W - 64, 82);
+  ctx.fillText(windSummary ? `含风向测试：${windSummary}` : '三年航线对比手记 · 第 36 月复盘', W - 64, 82);
   ctx.textAlign = 'left';
   ctx.strokeStyle = tick;
   ctx.lineWidth = 1.2;
@@ -273,9 +273,9 @@ export async function exportPostcard(snap: VoyageSnapshot): Promise<boolean> {
   ctx.globalAlpha = 1;
   ctx.fillStyle = label;
   ctx.font = `13px ${sans}`;
-  ctx.fillText('100% 纯前端本地计算 · 免 API · 数据不出浏览器', 64, H - 30);
+  ctx.fillText('One Decision · 另一条航线', 64, H - 30);
   ctx.textAlign = 'right';
-  ctx.fillText('One Decision · 36 个月平行人生模拟器', W - 64, H - 30);
+  ctx.fillText('三十六个月平行推演手记', W - 64, H - 30);
   ctx.textAlign = 'left';
 
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
