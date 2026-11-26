@@ -1,254 +1,223 @@
-# One Decision · Decision Engine（feature/decision-engine）
+<div align="center">
 
-36 个月人生路线财务模拟引擎。纯 TypeScript 计算逻辑，无框架依赖，
-产物为单文件 `dist/decision-engine.js`（IIFE），页面直接：
+# ⛵ One Decision · 另一条航线
 
+**36 个月人生选择与财务航线可视化推演器**  
+*在出发之前，先看清两条路各自驶向的港湾。*
+
+<p>
+  <a href="https://one-decision-xbqiwby15n7.qoder.zone/">
+    <img src="https://img.shields.io/badge/Live_Demo-Qoder_Sites-C43E6B?style=for-the-badge&logo=compass&logoColor=white" alt="Live Demo on Qoder Sites" />
+  </a>
+  <img src="https://img.shields.io/badge/2026_Qoder_%E9%AB%98%E6%A0%A1%E5%88%9B%E9%80%A0%E5%8A%9B%E5%A4%A7%E8%B5%9B-LifeHack-1F5C7A?style=for-the-badge" alt="2026 Qoder 高校创造力大赛 LifeHack" />
+  <img src="https://img.shields.io/badge/Pure_Static-292.3_KB-2B3036?style=for-the-badge" alt="Pure Static 292.3 KB" />
+  <img src="https://img.shields.io/badge/Tests-131%2F131_Passed-2E7D32?style=for-the-badge" alt="131/131 Tests Passed" />
+  <img src="https://img.shields.io/badge/Visual_QA-18%2F18_Scenes-8A5A1E?style=for-the-badge" alt="18/18 Visual QA Scenes" />
+</p>
+
+<p>
+  <a href="https://one-decision-xbqiwby15n7.qoder.zone/"><strong>🌐 立即在线体验（免登录 · 零 API Key · 点开即用）</strong></a>
+  &nbsp;·&nbsp;
+  <a href="#-七幕交互航程">七幕体验</a>
+  &nbsp;·&nbsp;
+  <a href="#-视觉演进">演进对比</a>
+  &nbsp;·&nbsp;
+  <a href="#-纯前端架构">架构设计</a>
+  &nbsp;·&nbsp;
+  <a href="#-本地运行与测试">本地运行</a>
+</p>
+
+<br />
+
+<img src="docs/assets/demo-voyage-compact.gif" alt="One Decision 完整七幕航程交互演示" width="880" />
+
+</div>
+
+---
+
+## 💡 为什么做 One Decision？
+
+> “临近毕业，我也开始面临许多现实的人生选择：是继续升学还是尽早就业？是留在一线城市追求职业机会，还是回到熟悉的城市寻求稳定？这些选择看似只是一个决定，却可能影响未来几年的收入、生活方式和发展空间。我常常想，如果能提前看到不同选择背后的可能结果，是否就能做出更适合自己的决定？”
+
+做人生决定时，人们往往卡在两种工具之间：
+- **Excel 财务表格**太冰冷，也很难手工处理年终奖按在职月折算、支出通胀、理财复利、透支借贷利息、跳槽空窗与突发医疗等真实变量；
+- **对话式 AI 建议**容易陷入宏大空话，且大语言模型并不擅长做精确的 36 个月逐月复利核算。
+
+**One Decision · 另一条航线** 希望给每一个站在路口的人提供一个**算得准、看得懂、有温度**的纯前端沙盘：不用填复杂长表，不需要注册账号，花 **3 分钟**在浏览器里滑完一场 36 个月的双船航行，就能把两条人生路线的存款走向、最低谷风险与逆转条件看得一清二楚。
+
+---
+
+## ✨ 核心亮点
+
+| 维度 | 设计与工程落地 |
+| :--- | :--- |
+| **🎨 原创视觉体系** | 原创 **「钢笔版画 × 水彩手绘海图（纸本 / 夜航双主题）」**，结合 Apple 液态玻璃质感浮层与手绘 SVG 滤镜，在桌面端呈现沉浸式横向视差航海，在移动端自适应纵向阅读 |
+| **🌗 随航程自动由昼入夜** | 无需手动寻觅开关——从第 00 幕暖纸晨曦启航，随阅读进度自然过渡到暮色黄昏与第 06 幕星港篝火夜航；顶栏双色罗盘磁针同步从 `0° → 180°` 平滑偏转，亦支持手动锁定纸本或夜航 |
+| **🧮 36 个月真实财务引擎** | 纯 TypeScript 零依赖计算内核，支持 **18 类人生事件管线**（入职、晋升、跳槽空窗、考公/考研备考与上岸、房租变动、城市迁移、大额消费、医疗突发等），内置逐月复利理财、透支借贷利息、支出通胀与按在职月折算年终奖 |
+| **⚖️ 二分法逆向临界分析** | 不只告诉你“哪条路攒得多”，还通过本地确定性二分法反推 **「落后方加薪追平线」** 与 **「领先方降薪警戒线」**，并支持一键代入试算与一键撤销 |
+| **🔒 极速纯净 · 零隐私负担** | 完整静态发布包 `site-dist/` 仅 **292.3 KB**（1 个 HTML + 1 个 CSS + 1 个 JS），**0 外部请求、0 Cookie/localStorage、0 API Key**，所有推演 100% 在本地内存完成 |
+| **📮 航程明信片导出** | 抵达终章后可在本地离屏 Canvas 一键生成并下载高清「航程明信片」，记录本次推演的航线数据与个人注脚 |
+
+---
+
+## 🧭 七幕交互航程
+
+内置 **4 套真实剧本**（`一线大厂 vs 省会体制内`、`直接工作 vs 脱产考研`、`高薪大厂 vs 自由职业`、`自定义我的人生`），按时间轴拆解为七幕渐进式交互：
+
+| 幕次 | 章节名称 | 核心交互与体验 |
+| :---: | :--- | :--- |
+| **00** | **序幕 · 启航选本** | 一键切换 4 套经典人生剧本或空白自定义，即刻开启双航线对照 |
+| **01** | **设定 · 装船起航** | 直观拖动起点存款、税后月薪与月生活支出，实时驱动底部账本与双船启航 |
+| **02** | **第一年 · 近海试航** | 无损调整首年生活节奏（如压缩开支、副业增收、首年调薪），观察初期分叉 |
+| **03** | **季风 · 现实风浪** | 一键挂起压力旗（裁员空窗、房租普涨、突发医疗等）或投掷「随机黑天鹅」，直观检验抗风险底线 |
+| **04** | **曲线 · 36 月全景** | 双航线 36 个月存款曲线全景叠绘，精准标出交叉节点、安全缓冲月数与现金流最低谷 |
+| **05** | **结论 · 临界试算** | 给出存款优势与抗风险对比，并自动计算「加薪追平线 / 降薪警戒线」，支持一键试算与撤销 |
+| **06** | **终章 · 星港夜泊** | 页面柔和沉入星港夜航，伴随灯塔光束与港湾篝火生成专属航程明信片并下载留念 |
+
+<br />
+
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="shots/v3-01-prologue-paper.png" alt="00 序幕 · 纸本晨曦启航" />
+      <br /><sub><strong>00 序幕</strong> · 纸本晨曦与四大真实人生剧本</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="shots/v3-04-act4-paper.png" alt="04 曲线 · 36 个月双航线全景" />
+      <br /><sub><strong>04 曲线</strong> · 36 个月双航线资产与风险谷底全景</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="shots/v3-05-act5-paper.png" alt="05 结论 · 液态玻璃与临界试算" />
+      <br /><sub><strong>05 结论</strong> · 液态玻璃双卡与加薪追平 / 降薪警戒试算</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="shots/v3-06-finale-night.png" alt="06 终章 · 自动夜航星港与明信片" />
+      <br /><sub><strong>06 终章</strong> · 自动过渡星港夜航与专属明信片导出</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 🎨 视觉演进
+
+在 **Qoder** 辅助下，项目经历了 8 轮系统化迭代，从早期机械感十足的静态输入表单，一步步打磨成兼具手绘叙事感与确定性核算能力的七幕交互绘本：
+
+<div align="center">
+  <img src="docs/assets/evolution-compare.png" alt="早期原型与终版七幕交互绘本演进对比" width="880" />
+</div>
+
+---
+
+## 🏗️ 纯前端架构
+
+<div align="center">
+  <img src="docs/assets/architecture.png" alt="One Decision 纯前端四层架构与本地推演管线" width="840" />
+</div>
+
+### 目录结构
+
+```text
+One-Decision/
+├── site-dist/                 # 冻结的纯静态发布包（292.3 KB，直接托管至 Qoder Sites）
+│   ├── index.html
+│   └── assets/
+│       ├── voyage.css         # 完整设计令牌、液态玻璃与昼夜渐变样式
+│       └── voyage.js          # 引擎 + 状态源 + 分析器 + 七幕交互单一打包产物
+├── src/
+│   ├── types.ts               # 核心财务与 18 类人生事件类型定义
+│   ├── validate.ts            # 强契约输入校验（杜绝 NaN / Infinity）
+│   ├── engine.ts              # 36 个月真实财务引擎（复利、借贷息、通胀、年终奖）
+│   ├── events.ts              # 18 类人生事件归一化与优先级管线
+│   ├── whatif.ts              # 不可变情景分支引擎
+│   ├── site/                  # 七幕交互站点源码
+│   │   ├── presets.ts         # 4 套贴近真实人生的内置剧本
+│   │   ├── store.ts           # 纯内存单一状态源（VoyageStore）与无损节奏派生层
+│   │   ├── analysis.ts        # 确定性二分法反推临界加薪线 / 降薪警戒线
+│   │   ├── art.ts             # 原创钢笔版画 × 水彩海图 SVG 插画与罗盘
+│   │   ├── acts.ts            # 七幕视图编排与交互绑定
+│   │   ├── nav.ts             # 悬浮胶囊导航、自动昼夜与罗盘 0°→180° 联动
+│   │   ├── drawer.ts          # 侧滑「参数与事件」精细调参抽屉
+│   │   ├── postcard.ts        # 离屏 Canvas 航程明信片生成器
+│   │   └── voyage.ts          # 视差舞台、平滑阻尼滚动与昼夜插值控制器
+│   └── ui/                    # 零依赖 Web Components 调参组件库
+├── scripts/
+│   ├── build-static.mjs       # 纯静态发布包构建与离线零请求自检脚本
+│   └── verify-voyage.mjs      # 18 场景确定性 Chrome 实机视觉回归与几何断言验收器
+├── test/                      # 131 项自动化单元测试（引擎、事件、场景、逆向分析）
+├── shots/                     # 18 场景视觉回归验收基线截图
+└── DESIGN.md                  # 原创手绘航海视觉设计规范与色彩令牌契约
+```
+
+---
+
+## 🚀 本地运行与测试
+
+> 环境要求：**Node.js >= 20**（零运行时第三方依赖，开发仅需 TypeScript 与 esbuild）
+
+```bash
+# 1. 安装开发构建依赖
+npm install
+
+# 2. 类型检查与全量自动化测试（131/131）
+npm run typecheck
+npm test
+
+# 3. 构建全部产物与纯静态部署包（site-dist/）
+npm run build:engine && npm run build:analysis && npm run build:site && npm run build:static
+
+# 4. 本地启动预览服务（默认 http://127.0.0.1:8787/site-dist/index.html）
+npm run dev
+```
+
+如需运行 **18 场景确定性实机视觉与交互回归验收**（需要本机已安装 Chrome/Edge）：
+
+```bash
+npm run verify:voyage
+```
+
+<details>
+<summary><strong>📖 展开查看：财务计算口径、18 类人生事件与引擎 API 说明</strong></summary>
+
+<br />
+
+### 核心财务公式
+- **逐月现金流（第 1–36 月）**：  
+  `月末存款 = 月初存款 + 当月有效收入 + 当月折算年终奖 + 正余额理财月息 − 透支借贷月息 − 通胀后月生活支出 − 一次性大额支出`
+- **年度调薪**：第 13、25 月自动按 `incomeGrowthRate` 复利上调工资基数；备考/读研阶段基数冻结，失业/空窗期恢复工作后延续应有调薪轨迹。
+- **年终奖折算**：每年第 12、24、36 月按当年实际在职月数比例折算 `annualBonusMonths`。
+- **安全缓冲月数**：`当前存款 ÷ 当月生活支出`（负存款记 `0`，连续透支月份自动记入风险预警）。
+
+### 18 类内置人生事件（`LifeEvent`）
+| 分组 | 事件类型 |
+| :--- | :--- |
+| **职业变动** | `job_start` 入职、`promotion` 升职、`pay_raise` 加薪、`pay_cut` 降薪、`civil_success` 考公上岸、`job_change` 跳槽（含空窗期）、`unemployment` 失业、`reemployment` 再就业 |
+| **升学备考** | `postgrad_prep` 考研备考、`civil_prep` 考公备考、`postgrad_success` 考研上岸、`postgrad_failure` 考研失利、`civil_failure` 考公失利 |
+| **生活变量** | `relocation` 异地搬迁、`major_purchase` 大额购置、`medical_expense` 医疗突发、`rent_change` 房租变动、`city_migration` 城市迁移 |
+
+### 独立引擎调用示例（IIFE）
 ```html
-<script src="decision-engine.js"></script>
+<script src="dist/decision-engine.js"></script>
 <script>
   const result = OneDecision.simulateRoute(routeInput);
-  const cmp = OneDecision.compareRoutes(routeA, routeB);
+  const comparison = OneDecision.compareRoutes(routeA, routeB);
 </script>
 ```
 
-`<script type="module">` 加载同样可用（引擎内部会注册 `globalThis.OneDecision`）。
+</details>
 
-## 公式与口径
+---
 
-每月（1-36）：`月末存款 = 月初存款 + 当月有效收入 − 生活支出 − 当月大额支出`
+## 👥 关于团队
 
-- **有效收入** = `monthlyIncome × (1 + incomeGrowthRate)^已完成调薪次数`；
-  调薪在第 12、24 月末生效（第 1-12 月 0 次、13-24 月 1 次、25-36 月 2 次）。
-- **失业**：事件区间内收入归零，之后按原薪（含累计调薪）恢复；超出第 36 月的部分截断并警告；重叠事件合并为连续区间。
-- **现金不足**：余额允许为负（视为需借款/消耗储备），每月生成 `negative_balance` 风险事件。
-- **安全缓冲月数** = `存款 ÷ 月生活支出`；负存款记 0，月支出为 0 时输出 `null`。
-- 全部金额为人民币、税后口径；输出金额保留 2 位小数，缓冲月数保留 1 位；
-  校验保证结果不含 NaN/Infinity。
-- `EXAMPLE_ROUTES` 为虚构演示数据，不代表真实就业或薪酬统计。
+本项目由 **近岸团队** 面向 **2026 Qoder 高校创造力大赛（LifeHack 生活娱乐赛道）** 原创开发，从核心财务引擎、七幕交互视觉打磨、131 项单测与 18 场景自动化验收，到最终纯静态公网托管，全流程由 **Qoder** 与 **Qoder Sites** 协作完成。
 
-## 人生事件（LifeEvent）
+- **团队成员**：武汉大学 测绘工程专业（队长） × 香港中文大学（深圳）信息管理专业（队员）
+- **在线体验**：[https://one-decision-xbqiwby15n7.qoder.zone/](https://one-decision-xbqiwby15n7.qoder.zone/)
 
-`RouteInput.lifeEvents?: LifeEvent[]` 为可选事件数组，与旧版 `unemploymentEvents` /
-`majorExpenses` 可共存（旧字段内部归一化为事件，进入同一管线）。每个事件含
-`eventId` / `eventType` / `month`(1-36) / `title` / `description?` / `financialImpact` / `parameters?`，
-`eventType` 与 `financialImpact.kind` 均为判别联合类型，非法组合在校验期拒绝。
-
-18 种事件类型：
-
-| 分组 | 类型 | 财务影响 |
-|---|---|---|
-| 职业 | `job_start` 入职 / `promotion` 升职 / `pay_raise` 加薪 / `pay_cut` 降薪 / `civil_success` 考公成功 | `income_change`：当月起设定新月收入（绝对值） |
-| 职业 | `job_change` 跳槽 | `job_change`：`gapMonths` 个月空窗无工资，之后按新薪入账（0=无缝） |
-| 职业 | `unemployment` 失业 | `income_pause`：`durationMonths` 个月归零；`null`=直到再就业或模拟结束 |
-| 职业 | `reemployment` 再就业 | `income_resume`：`monthlyIncome` 为 `null` 时恢复原工资基数 |
-| 考试 | `postgrad_prep` / `civil_prep` 备考 | `exam_prep`：备考期收入**由用户设定**（可为 0），`prepCostPerMonth` 计入月支出 |
-| 考试 | `postgrad_success` 考研成功 | `income_change`：进入读研阶段（设定补贴不参与年度调薪），可选一次性学费 |
-| 考试 | `postgrad_failure` / `civil_failure` 失败 | `exam_failure`：`plan='work'` 按设定收入就业；`plan='continue_prep'` 继续备考 |
-| 生活 | `relocation` 搬家 / `major_purchase` 大额消费 / `medical_expense` 医疗突发 | `one_time_expense`：仅事件当月扣一次 |
-| 生活 | `rent_change` 租金变化 | `expense_change`：当月起调整月生活支出 |
-| 生活 | `city_migration` 城市迁移 | `expense_change`：调整月支出 + 可选一次性搬迁费 |
-
-处理规则：
-
-1. 事件按（月份, 优先级, 输入顺序）处理：**职业/考试状态事件 → 支出水平变化 → 一次性支出**；
-   同月同优先级按输入顺序，后处理的收入事件覆盖先处理的。
-2. 第 13/25 月先对工资基数做年度调薪，再处理当月事件；失业/空窗期调薪照常累计
-   （恢复工作时含累计调薪），备考/读研期间基数冻结。
-3. 失业/空窗的零收入优先于备考/读研收入；入职、再就业、考公成功、开始备考会结束失业/空窗状态；
-   跳槽空窗以事件设定为准。重叠失业区间合并为连续区间。
-4. 考试成功/失败是**用户显式设定的情景结果**，引擎不模拟任何真实考试概率。
-5. 一次性支出只在事件月份扣除一次；每个事件的影响可在 `eventTimeline` 与
-   逐月 `appliedEventIds` 中追溯。
-
-`RouteResult` 在原有字段之外新增：`events`（含旧字段归一化后的完整事件记录）、
-`eventTimeline`（按月影响摘要与前后状态）、`monthlySnapshots`（= `months`）、
-`careerStatus` / `monthlyIncome` / `monthlyExpense` / `savings`（第 36 月末状态）、`risks`（= `riskEvents`）。
-`MonthRecord` 新增 `careerStatus`（employed/unemployed/job_gap/exam_prep/student）与 `appliedEventIds`。
-
-## API
-
-| 函数 | 说明 |
-|---|---|
-| `simulateRoute(input)` | 校验并模拟单条路线，返回 `RouteResult`（36 逐月明细、12/24/36 年度快照、三年累计、最低余额、缓冲月数、风险事件、事件时间线） |
-| `compareRoutes(a, b)` | 模拟并对比两条路线，差值统一为 A − B，含 `prosCons` 中文要点 |
-| `validateRouteInput(input)` | 不抛错的校验：`{ valid, errors, warnings }`，建议输入组件实时调用 |
-| `formatCNY(x)` | 金额格式化为 `¥1,234.50` |
-| `effectiveIncomeAt(route, month, unemployed)` | 单月有效收入（供图表逐点取数） |
-
-非法输入时 `simulateRoute`/`compareRoutes` 抛出 `RouteInputError`（`error.validation.errors` 可展示给用户）。
-参数修改后直接重新调用即可，引擎无内部状态。
-
-## 输入参数（RouteInput）
-
-`routeId` `routeName` `city` `occupation`（后两者仅展示）｜`initialSavings`（第 0 月存款，元）｜
-`monthlyIncome`（税后，元/月）｜`monthlyExpense`（元/月）｜`incomeGrowthRate`（0.05=年涨5%，-0.9~1.0）｜
-`unemploymentEvents: [{startMonth, durationMonths, reason?}]`｜`majorExpenses: [{month, amount, label?}]`｜
-`lifeEvents?: LifeEvent[]`（见上节）
-
-## 本地开发
-
-```bash
-npm install   # typescript + esbuild（仅开发用，产物零依赖）
-npm run typecheck
-npm run build # -> dist/decision-engine.js + dist/decision-ui.js + dist/od-tokens.css
-npm test      # node:test 针对 dist 产物（引擎 + 展示层 + 场景 oracle + 事件 + AI Schema + What If 分支 + AI What If Schema 共 91 例）
-```
-
-## 参数输入与结果展示组件（decision-ui.js）
-
-Web Components 实现，零框架依赖；所有计算调用 `OneDecision` 引擎，组件本身不做模拟。
-加载顺序：`od-tokens.css` → `decision-engine.js` → `decision-ui.js`。
-
-```html
-<link rel="stylesheet" href="od-tokens.css">
-<script src="decision-engine.js"></script>
-<script src="decision-ui.js"></script>
-
-<!-- 方式一：整块编排组件（双输入面板 + 双结果面板 + 对比区，自动重算） -->
-<od-simulator id="sim"></od-simulator>
-<script>
-  const sim = document.getElementById('sim');
-  sim.routes = [routeInputA, routeInputB];   // Props：初始参数（可选，默认虚构示例）
-  sim.defaults = [defaultA, defaultB];       // Props：「恢复默认参数」的目标（可选）
-  const { resultA, resultB, comparison } = sim.getResults(); // 取回真实计算结果
-</script>
-
-<!-- 方式二：单独使用，全部通过 Props 接收数据 -->
-<od-route-form id="form"></od-route-form>
-<od-route-result id="res"></od-route-result>
-<od-comparison id="cmp"></od-comparison>
-<script>
-  const form = document.getElementById('form');
-  form.value = routeInputA;        // Props：RouteInput
-  form.defaults = defaultA;        // Props：重置目标
-  form.title = '路线 A 参数';
-  form.addEventListener('od-change', (e) => {
-    const { value, validation } = e.detail;   // 每次输入即触发
-    if (validation.valid) {
-      document.getElementById('res').result = OneDecision.simulateRoute(value);
-    }
-  });
-  document.getElementById('res').result = OneDecision.simulateRoute(routeInputA); // Props：RouteResult
-  document.getElementById('cmp').comparison = OneDecision.compareRoutes(a, b);    // Props：ComparisonResult
-</script>
-```
-
-组件清单：
-
-| 元素 | Props | 说明 |
-|---|---|---|
-| `od-route-form` | `value` / `defaults` / `title` | 九类参数输入、实时校验提示、失业/大额支出增删、人生事件编辑器、恢复默认；派发 `od-change`（含 value 与 validation） |
-| `od-event-editor` | `events` | 人生事件添加/类型切换/月份与参数修改/删除；派发 `od-events-change`（已嵌入 od-route-form） |
-| `od-route-result` | `result` / `error` | 第 36 月末状态摘要、三年快照、累计收支、最终存款、最低余额、安全缓冲、事件时间线、36 月逐月明细（折叠）、风险记录 |
-| `od-comparison` | `comparison` | 存款胜者、安全性胜者（含判定理由）、双方主要风险、双方机会成本 |
-| `od-simulator` | `routes` / `defaults` | 编排以上组件与 What If 面板，参数变更自动重算；`getResults()` 取回结果 |
-| `od-whatif` | `getBaseRoutes` / `routes` | What If 分支面板：基于路线 A/B 创建独立情景分支、差异对比、分支航线图、多分支切换/删除/返回原始路线；localStorage 持久化，刷新后重算恢复；派发 `od-branches-change`（已嵌入 od-simulator） |
-
-展示层纯函数在 `OneDecisionUI.present`（`pickSavingsWinner` / `pickSaferRoute` /
-`mainRisksOf` / `opportunityCostOf`），只消费引擎结果，可在 Node 中单测。
-
-**设计令牌**：`od-tokens.css` 实现原创「手绘航海速写本风格」（纸本 + `[data-theme="night"]` 夜航），
-组件内部一律 `var(--od-*)` 引用并带同值回退，规范见根目录 DESIGN.md，仅替换该文件即可整体换肤。
-独立组件预览页见 `preview/index.html`。
-
-## AI 人生决策顾问（第二阶段）
-
-自然语言描述困境 → AI 提取信息（区分 明确/推断/未知）→ 关键补充问题（≤3 个）→
-生成两条候选路线（LifeEvent 结构）→ 用户编辑并确认 → 交给现有引擎模拟。
-**LLM 不做任何财务计算**；AI 输出经 `validateAIResponse` 严格校验，非法数据绝不进入引擎。
-
-### 启动与配置
-
-```bash
-cp .env.example .env   # 在 .env 填入 DEEPSEEK_API_KEY（.env 已被 git 忽略，严禁提交）
-npm run build
-npm run dev            # http://localhost:8787/ （静态页面 + /api/ai 代理）
-```
-
-零运行时依赖：`server/index.mjs` 用 node:http + Node 原生 fetch + `process.loadEnvFile`。
-API Key 只存在于服务端环境变量：浏览器只调用同源 `/api/ai`，由服务端附 Key 转发 DeepSeek，
-前端代码与页面不含任何密钥。可选变量：`DEEPSEEK_MODEL`（默认 deepseek-chat）、
-`DEEPSEEK_TIMEOUT_MS`（默认 60000）、`PORT`（默认 8787）。
-
-### 服务端 API
-
-| 端点 | 说明 |
-|---|---|
-| `GET /api/health` | `{ ok, aiConfigured }`，页面加载时探测 AI 可用性 |
-| `POST /api/ai` | `{ task: 'analyze'\|'refine', text, answers?, previous? }` 或 `{ task: 'whatif', text, baseRoute }` → `{ ok, data }`；失败 `{ ok:false, error:{ code, message } }` |
-
-错误码：`BAD_REQUEST` / `MISSING_API_KEY`(503) / `AUTH` / `RATE_LIMIT` / `TIMEOUT`(504) /
-`NETWORK` / `UPSTREAM` / `EMPTY_RESPONSE` / `INVALID_MODEL_JSON` / `INTERNAL`。
-超时与网络/限流/空内容/坏 JSON 自动重试一次；请求体上限 64KB。
-静态服务禁止访问点文件（`.env`/`.git`）、`node_modules`、`server` 目录。
-
-### AI 模块（src/ai/，与财务计算完全隔离）
-
-| 函数 | 说明 |
-|---|---|
-| `extractDecisionContext(text)` | analyze：提取 userProfile / decisionContext / 补充问题（路线可为 null） |
-| `generateClarificationQuestions(response)` | 本地取影响最大的前 3 个问题 |
-| `generateCandidateRoutes(text, answers, previous)` | refine：必须产出两条通过校验的路线 |
-| `validateAIResponse(raw)` | JSON 解析 + 逐字段 Schema 校验 + 复用 `validateRouteInput`；`routes` 仅在两条路线均合法时非 null |
-| `checkAIHealth()` | 探测服务可用性，失败不阻塞手动模式 |
-
-响应契约（`src/ai/types.ts`，与 `server/prompt.mjs` 同步维护）：
-`userProfile`（10 个字段均含 `value` + `source: stated/inferred/unknown` + `basis`）、
-`decisionContext`、`routeA` / `routeB`（RouteInput 字段 + `events: LifeEvent[]` + `assumptions`）、
-`missingInformation`、`assumptions`、`clarificationQuestions`。
-`unknown` 字段 value 必须为 null；考试成功等不确定结果必须标注为情景假设。
-
-### od-advisor 组件
-
-```html
-<od-advisor id="advisor" target="sim"></od-advisor>
-<od-simulator id="sim"></od-simulator>
-```
-
-`target` 指向确认后载入的 od-simulator。确认后派发 `od-advisor-confirm`（detail.routes）；
-错误态「改用手动输入」派发 `od-advisor-manual`。AI 不可用（未启动服务 / 缺 Key / 断网 / 超时 /
-输出非法）时给出明确提示，手动创建路线入口始终可用。离线单文件试用版
-`dist/one-decision-trial.html` 不含 AI 组件，双击即用不受影响。
-
-## What If 人生情景分支模拟（第三阶段）
-
-在不改动原始路线的前提下，修改某个财务参数或人生事件，生成独立「情景分支」，
-调用**同一套引擎**重新运行 36 个月模拟，与原路线对比。原路线输入与结果始终保留；
-每条分支持有创建时的原路线快照（`baseRouteInput`）与独立输入（`routeInput`），
-分支之间、分支与原路线之间无任何共享引用（所有边界深拷贝）。
-
-### 引擎 API（OneDecision.whatif）
-
-| 函数 / 类 | 说明 |
-|---|---|
-| `createScenarioBranch(baseRoute, spec, options?)` | 校验原路线 → 深拷贝 → 应用参数/事件修改 → `simulateRoute` 重算 → 返回 `ScenarioBranch`；原路线对象不被触碰 |
-| `buildBranchInput(baseRoute, spec, branchId)` | 只构建分支输入不模拟（AI 提议的引擎闸门也复用它） |
-| `compareScenarioBranch(branch)` | 复用 `compareRoutes(快照, 分支输入)`，附 `firstDivergenceMonth`（逐月规范化比较的首个差异月） |
-| `describeBranchChanges(branch)` | 修改条件的中文摘要（全局参数标注「自第 1 月重新计算」） |
-| `diffEvents(baseEvents, editedEvents)` | 按 eventId + 规范化 JSON 自动识别增/改/删，键顺序无关 |
-| `editableEventsOf(route)` | 旧版失业/大额支出字段归一化为可编辑事件（id `legacy-*`） |
-| `BranchStore(storage?, key?)` | localStorage 持久化（key `od-whatif-branches-v1`，可注入适配器）；**存储不携带计算结果，恢复时一律重算**；损坏条目丢弃并记入 `restoreIssues`；`list/get` 返回深拷贝 |
-
-`ScenarioBranch`：`branchId` / `parentScenarioId` / `baseScenarioId`（v1 两者同为原路线 id）/
-`branchName` / `description` / `createdAt` / `baseRouteInput` / `routeInput` /
-`modifiedParameters`（before→after）/ `modifiedEvents`（op + before/after）/ `simulationResult`。
-
-可修改参数：`initialSavings` / `monthlyIncome` / `monthlyExpense` / `incomeGrowthRate`（全局，自第 1 月重算）；
-事件修改支持全部 18 种 LifeEvent 的增/改/删（时间点修改只影响该月及以后，之前月份历史逐月一致）。
-
-### od-whatif 面板
-
-已嵌入 `od-simulator`（对比区下方），也可独立使用。选择路线 A/B → 「＋ 探索另一种可能」→
-年份节点（第1/2/3年）联动新增事件默认月份 → 修改参数/事件 → 生成 → 差异表
-（三年后存款 / 累计收支 / 最低余额 / 安全缓冲，差异 = 分支 − 原始）+ 分支航线图
-（原路线实线主色、分支虚线强调色、分叉点标注实际月份）→ 返回原始路线 / 删除分支。
-对比文案只陈述「两次模拟仅相差上述条件」，**不把相关性描述成因果关系**。
-
-### AI What If 提议（可选，手动面板始终可用）
-
-自然语言（如「如果我第二年跳槽呢？空窗两个月」）→ `POST /api/ai { task:'whatif', text, baseRoute }`
-→ LLM 输出结构化修改提议（`WhatIfProposal`：parameterChanges / eventChanges / assumptions / explanation）
-→ `validateWhatIfProposal` 严格 Schema 校验 + `buildBranchInput` 引擎闸门
-→ **预填可编辑表单，用户核对确认后**才 `createScenarioBranch` 模拟。
-AI 只理解意图，不做任何计算、不触碰模拟结果；提示词含「忠实原文」最高优先级规则与示例，
-用户明说的数字不得改写，估计值必须进 assumptions。AI 不可用时手动创建分支不受影响。
+<div align="center">
+  <br />
+  <sub>愿每一个站在岔路口的人，都能看清风浪，笃定启航。⛵</sub>
+</div>
