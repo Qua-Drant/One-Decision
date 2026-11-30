@@ -2,9 +2,10 @@
 // 启动：npm run dev（自动读取仓库根目录 .env）。API Key 仅存在于服务端环境变量。
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chatJSON, DeepSeekError } from './deepseek.mjs';
+import { isRealPathWithin, resolveStaticPath } from './static-path.mjs';
 import { buildSystemPrompt, buildUserMessage, buildWhatIfSystemPrompt, buildWhatIfUserMessage } from './prompt.mjs';
 
 const ROOT = resolve(fileURLToPath(new URL('.', import.meta.url)), '..');
@@ -113,24 +114,16 @@ async function handleAI(req, res) {
 }
 
 async function serveStatic(req, res, pathname) {
-  let rel;
-  try {
-    rel = decodeURIComponent(pathname);
-  } catch {
-    sendJSON(res, 400, { ok: false, error: { code: 'BAD_REQUEST', message: '非法路径。' } });
+  const resolved = resolveStaticPath(ROOT, pathname);
+  if (!resolved.ok) {
+    const [code, message] = resolved.status === 400 ? ['BAD_REQUEST', '非法路径。'] : ['FORBIDDEN', '禁止访问。'];
+    sendJSON(res, resolved.status, { ok: false, error: { code, message } });
     return;
   }
-  if (rel === '/') rel = '/preview/index.html';
-  // 敏感文件绝不静态暴露：.env / .git 等点文件、node_modules、server 源码。
-  // 注意 path.normalize 会把 /../ 折叠进根目录，因此必须在段级别拦截，不能只靠根目录边界检查。
-  const segments = rel.split('/').filter(Boolean);
-  if (segments.some((s) => s.startsWith('.') || s === 'node_modules' || s === 'server')) {
-    sendJSON(res, 403, { ok: false, error: { code: 'FORBIDDEN', message: '禁止访问。' } });
-    return;
-  }
-  const filePath = resolve(join(ROOT, normalize(rel)));
-  if (filePath !== ROOT && !filePath.startsWith(ROOT + sep)) {
-    sendJSON(res, 403, { ok: false, error: { code: 'FORBIDDEN', message: '禁止访问。' } });
+  const { filePath, baseDir } = resolved;
+  if (!(await isRealPathWithin(filePath, baseDir))) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('404 Not Found');
     return;
   }
   try {
