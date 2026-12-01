@@ -1,0 +1,26 @@
+# 修复后：纯函数边界断言汇总
+# 命令: node --test --test-reporter=spec test/static-path.test.mjs
+# 被测实现: server/static-path.mjs（显式 STATIC_DIRS 白名单 + realpath 包含检查）
+# 输入全部为合成路径（合成根目录、合成文件名），不做文件 I/O，realpath 用例只用空临时目录。
+
+category                             | total | pass | fail
+posix | allow (in allowlist)         |     8 |    8 |    0
+posix | reject outside-allowlist     |     6 |    6 |    0
+posix | reject dot-segment           |     6 |    6 |    0
+posix | reject encoded-separator     |     3 |    3 |    0
+posix | reject trailing-dot-or-space |     3 |    3 |    0
+posix | reject drive-stream-control  |     5 |    5 |    0
+posix | reject malformed             |     4 |    4 |    0
+win32 | allow (in allowlist)         |     8 |    8 |    0
+win32 | reject outside-allowlist     |     6 |    6 |    0
+win32 | reject dot-segment           |     6 |    6 |    0
+win32 | reject encoded-separator     |     3 |    3 |    0
+win32 | reject trailing-dot-or-space |     3 |    3 |    0
+win32 | reject drive-stream-control  |     5 |    5 |    0
+win32 | reject malformed             |     4 |    4 |    0
+any   | allowlist                    |     1 |    1 |    0
+any   | realpath                     |     1 |    1 |    0
+TOTAL                                |    72 |   72 |    0
+
+# 命令: node scripts/check-static-scope.mjs
+check-static-scope: OK (4 server files, STATIC_DIRS = site-dist, site, preview, dist, src/site)

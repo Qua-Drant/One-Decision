@@ -1,0 +1,24 @@
+# 修复前：纯函数边界断言汇总
+# 命令: node --test --test-reporter=spec test/static-path.test.mjs
+# 被测实现: 修复前 serveStatic() 的路径解析逻辑（基线 ada51a3），原样抽成与修复后相同的接口；
+#   修复前没有显式白名单（STATIC_DIRS 视为空），也没有 realpath 检查（isRealPathWithin 视为恒真）。
+# 输入全部为合成路径（合成根目录、合成文件名），不做文件 I/O，realpath 用例只用空临时目录。
+
+category                             | total | pass | fail
+posix | allow (in allowlist)         |     8 |    0 |    8
+posix | reject outside-allowlist     |     6 |    0 |    6
+posix | reject dot-segment           |     6 |    6 |    0
+posix | reject encoded-separator     |     3 |    1 |    2
+posix | reject trailing-dot-or-space |     3 |    0 |    3
+posix | reject drive-stream-control  |     5 |    0 |    5
+posix | reject malformed             |     4 |    1 |    3
+win32 | allow (in allowlist)         |     8 |    0 |    8
+win32 | reject outside-allowlist     |     6 |    0 |    6
+win32 | reject dot-segment           |     6 |    6 |    0
+win32 | reject encoded-separator     |     3 |    1 |    2
+win32 | reject trailing-dot-or-space |     3 |    0 |    3
+win32 | reject drive-stream-control  |     5 |    0 |    5
+win32 | reject malformed             |     4 |    1 |    3
+any   | allowlist                    |     1 |    0 |    1
+any   | realpath                     |     1 |    0 |    1
+TOTAL                                |    72 |   16 |   56
